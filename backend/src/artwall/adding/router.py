@@ -14,15 +14,13 @@ from starlette.requests import ClientDisconnect
 
 from artwall.adding.alike.recognizing import Recognizer
 from artwall.adding.exceptions import (
-    PICTURE_GONE,
     PictureGoneError,
     PictureRefusedError,
-    RefusalKind,
     SavingProblemError,
-    SavingProblemKind,
 )
 from artwall.adding.folders import Destination
-from artwall.adding.saving import Saving, TypedName
+from artwall.adding.name_to_get import TypedName
+from artwall.adding.saving import Saving
 from artwall.adding.schemas import (
     ArtFolderOut,
     FoldersToChooseOut,
@@ -36,25 +34,30 @@ from artwall.adding.schemas import (
 from artwall.adding.waiting import PicturesToAdd, PictureToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.addresses import Addressed
+from artwall.core.codes import by_code, refused
+from artwall.languages.asked import AskedLanguage
 
-_STATUS = {
-    RefusalKind.FORMAT: 415,
-    RefusalKind.DAMAGED: 422,
-    RefusalKind.TOO_LARGE: 413,
-    RefusalKind.TOO_MANY_PIXELS: 413,
-    RefusalKind.DISK_FULL: 507,
-    RefusalKind.ART_FOLDER_EMPTY: 409,
-}
-# Every other problem is one with what is there now.
-_PROBLEM_STATUS = {
-    SavingProblemKind.FOLDER_REFUSED: 422,
-    SavingProblemKind.FOLDER_NAME_REFUSED: 422,
-    SavingProblemKind.KIND_MISSING: 422,
-    SavingProblemKind.HOLDS_MISSING: 422,
-    SavingProblemKind.CROP_REFUSED: 422,
-    SavingProblemKind.FOLDER_FULL: 507,
-    SavingProblemKind.OWN_DISK_FULL: 507,
-}
+_STATUS = by_code(
+    {
+        "format-unknown": 415,
+        "format-not-read": 415,
+        "picture-damaged": 422,
+        "picture-too-large": 413,
+        "picture-over-limit": 413,
+        "too-many-pixels": 413,
+        "folder-refused": 422,
+        "folder-name-skipped": 422,
+        "folder-name-unusable": 422,
+        "kind-missing": 422,
+        "holds-missing": 422,
+        "crop-refused": 422,
+        "disk-almost-full": 507,
+        "folder-full": 507,
+        "own-disk-full": 507,
+    }
+)
+_CONFLICT = 409
+"""Every other problem is one with what is there now."""
 
 
 def _told_size(request: Request) -> int | None:
@@ -64,17 +67,13 @@ def _told_size(request: Request) -> int | None:
 
 
 def _gone() -> HTTPException:
-    return HTTPException(
-        404,
-        {"kind": PICTURE_GONE, "message": "This picture is not there any more"},
-    )
+    """Tell the page to send the picture again, unlike a 404 of something in between."""
+    return refused(404, "picture-gone")
 
 
-def _problem(problem: SavingProblemError) -> HTTPException:
-    return HTTPException(
-        status_code=_PROBLEM_STATUS.get(problem.kind, 409),
-        detail={"kind": problem.kind, "message": str(problem)},
-    )
+def _problem(problem: PictureRefusedError | SavingProblemError) -> HTTPException:
+    status = _STATUS.get(problem.reason["code"], _CONFLICT)
+    return HTTPException(status, problem.reason)
 
 
 def create_adding_router(
@@ -86,36 +85,31 @@ def create_adding_router(
     """Build the routes about the pictures to add, with the app's artwork serializer."""
     router = APIRouter(prefix="/api/pictures-to-add", tags=["adding"])
 
-    def told(picture: PictureToAdd) -> PictureToAddOut:
-        return PictureToAddOut.of(picture, saving.known(picture.stored), serialize)
+    def told(picture: PictureToAdd, language: str | None) -> PictureToAddOut:
+        known = saving.known(picture.stored, language)
+        return PictureToAddOut.of(picture, known, serialize)
 
     @router.post("", status_code=201)
     async def receive(
-        request: Request, name: Annotated[Addressed, Query(max_length=4096)]
+        request: Request,
+        name: Annotated[Addressed, Query(max_length=4096)],
+        language: AskedLanguage | None = None,
     ) -> PictureToAddOut:
-        """Receive a file, which is the body as it is."""
+        """Receive a file, which is the body as it is. The language is that of the form
+        that is to show what is stored of a missing work."""
         try:
             picture = await pictures.receive(
                 request.stream(), name, _told_size(request)
             )
         except PictureRefusedError as refusal:
-            # The kind tells this from what a proxy answers with the same status.
-            raise HTTPException(
-                status_code=_STATUS[refusal.kind],
-                detail={
-                    "kind": refusal.kind,
-                    "title": refusal.title,
-                    "advice": refusal.advice,
-                    "note": refusal.note,
-                },
-            ) from refusal
+            raise _problem(refusal) from refusal
         except ClientDisconnect as error:
             # Nobody hears it. Artwall's own log need not have it as a failure.
-            raise HTTPException(400, "The file did not arrive whole") from error
+            raise refused(400, "request-left") from error
         if await request.is_disconnected():
             # The page was left before it heard the ID, so nobody could drop it.
             await run_in_threadpool(pictures.drop, picture.id)
-        answer = await run_in_threadpool(told, picture)
+        answer = await run_in_threadpool(told, picture, language)
         if answer.known is None or answer.known.was_in is not None:
             # The page asks for what comes of it later, so that nothing waits for it.
             recognizer.begin(picture.id)
@@ -167,22 +161,27 @@ def create_adding_router(
 
     # After the addresses above, which it would take for an ID.
     @router.get("/{picture_id}")
-    def waiting(picture_id: str) -> PictureToAddOut:
+    def waiting(
+        picture_id: str, language: AskedLanguage | None = None
+    ) -> PictureToAddOut:
         """Tell again what was told when the picture arrived. It counts as using it."""
         try:
-            return told(pictures.waiting(picture_id))
+            return told(pictures.waiting(picture_id), language)
         except PictureGoneError as error:
             raise _gone() from error
 
     @router.get("/{picture_id}/alike")
-    async def alike(picture_id: str) -> WorksLikeOut:
-        """Tell which works on the wall show the same in another file. While that is not
-        known, the answer waits a while, and is then to be asked for again."""
+    async def alike(
+        picture_id: str, language: AskedLanguage | None = None
+    ) -> WorksLikeOut:
+        """Tell which works on the wall show the same in another file, as a form in this
+        language has them. While that is not known, the answer waits a while, and is
+        then to be asked for again."""
         try:
             await run_in_threadpool(pictures.waiting, picture_id)
         except PictureGoneError as error:
             raise _gone() from error
-        works = await recognizer.works_like(picture_id)
+        works = await recognizer.works_like(picture_id, language)
         return WorksLikeOut(
             works=[serialize(work) for work in works or ()], done=works is not None
         )
@@ -195,13 +194,14 @@ def create_adding_router(
         artist: Annotated[Addressed | None, Query(max_length=4096)] = None,
         year: Annotated[Addressed | None, Query(max_length=100)] = None,
         cropped: bool = False,
+        language: AskedLanguage | None = None,
     ) -> NameToGetOut:
         """Tell the name that a picture would get in a folder, or in any without one,
-        with these details, whole or cropped. One that is left out is as the picture
-        came."""
+        with these details, whole or cropped. One that is left out is as the form started
+        in its language."""
         try:
             found = saving.name_in(
-                picture_id, folder, TypedName(title, artist, year), cropped
+                picture_id, folder, TypedName(title, artist, year), cropped, language
             )
         except PictureGoneError as error:
             raise _gone() from error
@@ -233,6 +233,7 @@ def create_adding_router(
             already=saved.already,
             returned=saved.returned,
             waits=saved.work.curation_status == "waiting",
+            one_artist_now=saved.one_artist_now,
         )
 
     return router

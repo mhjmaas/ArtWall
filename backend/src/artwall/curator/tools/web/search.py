@@ -12,8 +12,10 @@ from collections.abc import Sequence
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
-from artwall.curator.exceptions import ToolProblemError
+from artwall.core.codes import told
+from artwall.curator.exceptions import CouldNotError
 from artwall.curator.situations import Situation
+from artwall.curator.steps import Step, Why, web_not_searched, why_of
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import (
     Like,
@@ -27,9 +29,9 @@ from artwall.curator.tools.web.pictures import (
     recognized_on,
 )
 from artwall.curator.tools.words import Words, usable
-from artwall.curator.web_task import SEARCHING, Lead
+from artwall.curator.web_task import Lead
 from artwall.curator.workbench import Workbench
-from artwall.lookup.search import SourceResult
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.web.exceptions import (
     MonthSpentError,
     ServiceError,
@@ -40,7 +42,7 @@ from artwall.lookup.web.found import Found, WebPage
 from artwall.lookup.web.sites import site_of, website
 
 MAX_LEADS = 10
-NO_TIME = "There was no time left to wait for an answer."
+NO_TIME = Why(told("no-time-for-web"), "There was no time left to wait for an answer.")
 
 
 async def search_web(
@@ -53,10 +55,10 @@ async def search_web(
     with same_picture shows the same work.
     """
     workbench = ctx.deps
-    words = usable(words, SEARCHING)
+    words = usable(words, web_not_searched)
     workbench.order.check("web", await run_in_threadpool(workbench.in_use))
-    users = await users_work(workbench, like, SEARCHING)
-    workbench.doing(f"Searching the web for “{words}”")
+    users = await users_work(workbench, like, web_not_searched)
+    workbench.doing(told("searching-web", words=words))
     web = workbench.web
     try:
         web.tried = True
@@ -66,19 +68,20 @@ async def search_web(
     except ServiceError as error:
         # It goes on without the web, and the notes name the service.
         web.silent = await run_in_threadpool(workbench.library.web.service_name)
-        raise ToolProblemError(SEARCHING, str(error), "no web") from error
+        raise CouldNotError(web_not_searched, why_of(error), "no web") from error
     except TimeoutError as error:
         # The task has no more time, which says nothing about the service.
-        raise ToolProblemError(SEARCHING, NO_TIME, "no web") from error
+        raise CouldNotError(web_not_searched, NO_TIME, "no web") from error
     except WebSearchError as error:
         if isinstance(error, SwitchedOffError | MonthSpentError):
             web.tried = web.searched
-        raise ToolProblemError(SEARCHING, str(error)) from error
+        raise CouldNotError(web_not_searched, why_of(error)) from error
     web.searched, web.silent = True, ""
     leads, groups = await _leads(workbench, found, words, users)
-    told = [_told(lead, group) for lead, group in zip(leads, groups, strict=True)]
     answer: dict[str, object] = {
-        "leads": told,
+        "leads": [
+            _shown(lead, group) for lead, group in zip(leads, groups, strict=True)
+        ],
         "searches_left": await run_in_threadpool(_searches_left, workbench),
     }
     sites = [
@@ -86,7 +89,7 @@ async def search_web(
         for lead, group in zip(leads, groups, strict=True)
         if group.best and group.best[1].same
     ]
-    steps = [f"Searched the web for “{words}”"]
+    steps = [Step(told("web-searched", words=words), f"Searched the web for “{words}”")]
     if sites:
         steps.append(recognized_on(list(dict.fromkeys(sites))))
     situation = _situation(leads, groups)
@@ -151,8 +154,8 @@ def _remembered(
     return lead
 
 
-def _told(lead: Lead, group: Group) -> dict[str, object]:
-    told: dict[str, object] = {
+def _shown(lead: Lead, group: Group) -> dict[str, object]:
+    shown: dict[str, object] = {
         "reference": lead.reference,
         "title": lead.title or None,
         "site": lead.site,
@@ -160,7 +163,7 @@ def _told(lead: Lead, group: Group) -> dict[str, object]:
         "can_read": lead.page is not None,
         "has_picture": lead.picture is not None,
     }
-    return told | how_close(group.best[1]) if group.best else told
+    return shown | how_close(group.best[1]) if group.best else shown
 
 
 def _situation(leads: Sequence[Lead], groups: Sequence[Group]) -> Situation:

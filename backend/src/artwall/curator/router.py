@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Annotated, Any
@@ -10,37 +10,30 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
-from artwall.curator.connection import Limits
 from artwall.curator.log import CuratorLog
-from artwall.curator.names import look_up_names
-from artwall.curator.problems import Problem
-from artwall.curator.schemas import LogSwitch, ModelInput, NamesInput
-from artwall.curator.settings import applied, key_for
-from artwall.curator.store import (
+from artwall.curator.model.connection import Limits
+from artwall.curator.model.names import look_up_names
+from artwall.curator.model.problems import Problem
+from artwall.curator.model.settings import applied, key_for
+from artwall.curator.model.store import (
     ModelStore,
     NothingToChooseError,
     StoredModel,
     UnreadableModelError,
 )
-from artwall.curator.trial import NAMES, TrialResult, try_model
+from artwall.curator.model.trial import TrialResult, try_model
+from artwall.curator.schemas import LogSwitch, ModelInput, NamesInput
 
 
 def _public_result(result: TrialResult) -> dict[str, Any]:
-    """Return a test's lines with their names, and what they mean together."""
+    """Return a test's lines, and whether they are enough."""
     return {
         "ready": result.ready,
-        "summary": result.summary,
         "problem": result.problem and result.problem.part,
-        "lines": [
-            {
-                "id": line.id,
-                "name": NAMES[line.id],
-                "passed": line.passed,
-                "note": line.note,
-            }
-            for line in result.lines
-        ],
+        "lines": [asdict(line) for line in result.lines],
+        "writing": result.writing and asdict(result.writing),
     }
 
 
@@ -65,20 +58,21 @@ def store_problems() -> Iterator[None]:
     try:
         yield
     except NothingToChooseError as error:
-        raise HTTPException(
-            409, "Only a model that missed something in its test can be used anyway."
-        ) from error
+        raise refused(409, "model-missed-nothing") from error
     except UnreadableModelError as error:
-        raise HTTPException(500, str(error)) from error
+        raise HTTPException(500, error.reason) from error
     except OSError as error:
-        raise HTTPException(500, "The Curator's model could not be stored.") from error
+        raise refused(500, "model-not-stored") from error
 
 
 def create_curator_model_router(
-    store: ModelStore, limits: Limits, lookup_limits: Limits
+    store: ModelStore,
+    limits: Limits,
+    lookup_limits: Limits,
+    language: Callable[[], str],
 ) -> APIRouter:
     """Build the routes for the Curator's model. Only its test and the names of
-    its models contact it."""
+    its models contact it. Language returns the one that Artwall is in."""
     router = APIRouter(prefix="/api/curator/model")
 
     @router.get("")
@@ -123,13 +117,15 @@ def create_curator_model_router(
 
     @router.post("/test")
     async def run_test() -> dict[str, Any]:
-        """Try the stored model out, and keep what came of it."""
+        """Try the stored model out in the language of Artwall, and keep what came of
+        it. The result belongs to that language, also when Artwall is switched while the
+        test runs."""
         with store_problems():
             stored = await run_in_threadpool(store.get)
         if not stored.connection.complete:
-            raise HTTPException(409, "Enter an address and a model first.")
+            raise refused(409, "model-not-complete")
         tested = stored.connection
-        result = await try_model(tested, limits)
+        result = await try_model(tested, limits, await run_in_threadpool(language))
         with store_problems():
             await run_in_threadpool(
                 store.change, lambda now: now.with_test(tested, result)
@@ -174,7 +170,7 @@ def create_curator_log_router(log: CuratorLog) -> APIRouter:
         """Return one task in full."""
         task = log.task(task_id)
         if task is None:
-            raise HTTPException(404, "This task is not in the log.")
+            raise refused(404, "logged-task-gone")
         return asdict(task)
 
     @router.put("")
@@ -183,9 +179,7 @@ def create_curator_log_router(log: CuratorLog) -> APIRouter:
         try:
             log.switch(payload.on)
         except OSError as error:
-            raise HTTPException(
-                500, "The Curator's log could not be changed."
-            ) from error
+            raise refused(500, "log-not-changed") from error
         return listed()
 
     return router

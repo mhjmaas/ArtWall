@@ -27,6 +27,23 @@ def connect_database(data_dir: Path, db_path: Path) -> Iterator[sqlite3.Connecti
         connection.close()
 
 
+def change_mark(db_path: Path) -> tuple[int, bytes] | None:
+    """Return what is another one after anybody wrote to a database, without opening it,
+    or None when that is not known.
+
+    It is the counter that SQLite keeps in the file (at 24, 4 bytes), which goes up with
+    every transaction that writes. That is so without a write-ahead log, which a catalog
+    never has. Read it before what it is to tell about: a transaction that ends meanwhile
+    then only costs reading that again."""
+    try:
+        with db_path.open("rb") as file:
+            header = file.read(28)
+            inode = os.fstat(file.fileno()).st_ino
+    except OSError:
+        return None
+    return None if len(header) < 28 else (inode, header[24:])
+
+
 def save_copy(connection: sqlite3.Connection, copy: Path) -> None:
     """Copy the database, in place of an earlier copy once the new one is complete."""
     new = copy.with_suffix(".new")

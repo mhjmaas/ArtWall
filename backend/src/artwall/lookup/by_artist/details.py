@@ -19,7 +19,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
-from artwall.lookup.picture import opened_picture
+from artwall.lookup.results.picture import opened_picture
 
 SAME_WORK = 10
 """From so many shared details on, two pictures are of the same work. With real

@@ -2,15 +2,15 @@
 
 /** What the wall can be grouped by, in the order of the choices. */
 export const GROUPINGS = [
-  { group: "folder", name: "Folder" },
-  { group: "style", name: "Style" },
-  { group: "artist", name: "Artist" },
-  { group: "year", name: "Year" },
-  { group: "tag", name: "Tag" },
-  { group: "collection", name: "Collection" },
+  "folder",
+  "style",
+  "artist",
+  "year",
+  "tag",
+  "collection",
 ] as const;
 
-export type Grouping = (typeof GROUPINGS)[number]["group"];
+export type Grouping = (typeof GROUPINGS)[number];
 
 /** A section of the wall in one way of grouping it. */
 export interface SectionId {
@@ -19,7 +19,7 @@ export interface SectionId {
 }
 
 export function isGroup(value: unknown): value is Grouping {
-  return GROUPINGS.some(({ group }) => group === value);
+  return GROUPINGS.some((group) => group === value);
 }
 
 /** Whether a work hangs in every section that it belongs to. */

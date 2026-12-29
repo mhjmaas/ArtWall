@@ -7,9 +7,10 @@ from typing import Annotated
 
 from pydantic import Field
 
-from artwall.curator.exceptions import NOT_THERE, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_THERE
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 # Longer than a reference, because models write the title of the result beside it.
 Reference = Annotated[str, Field(max_length=2_000)]

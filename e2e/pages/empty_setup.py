@@ -12,7 +12,7 @@ from pages.first_setup import heading, press, step_count, summary_row
 
 
 def choose_first(page: Page, chosen: FilePayload | None = None) -> None:
-    """Choose a picture in the first step or the last one."""
+    """Choose a picture in the step with the folders or the last one."""
     button = page.get_by_role("button", name="Add a picture")
     choose(page, button, chosen or picture(800, 600))
     label(page).wait_for()
@@ -31,9 +31,9 @@ def path_of(page: Page) -> str:
     return urlsplit(page.url).path
 
 
-def expect_empty_step(page: Page) -> None:
+def expect_empty_step(page: Page, count: str = "Step 2 of 7") -> None:
     expect(heading(page)).to_have_text("Your art folder is empty")
-    expect(step_count(page)).to_have_text("Step 1 of 6")
+    expect(step_count(page)).to_have_text(count)
     assert path_of(page) == "/first-setup"
 
 

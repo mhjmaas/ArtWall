@@ -11,15 +11,28 @@ from artwall.artworks.search_text import search_paths
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.table import StoredFile, add_files
+from artwall.catalog.lists.entry_ids import EntryIds
+from artwall.catalog.lists.on_works import find_or_add_in_row, next_number, update_names
+from artwall.catalog.records import delete_works
+from artwall.catalog.texts.works import update_texts
 
 
 def hang(
-    connection: sqlite3.Connection, work: ArtworkRecord, mark: ArtworkKind | None
+    connection: sqlite3.Connection,
+    work: ArtworkRecord,
+    mark: ArtworkKind | None,
+    known: tuple[int, EntryIds] | None = None,
 ) -> None:
-    """Add a work with its only file, and the mark that this has by its folder."""
+    """Add a work with its only file, and the mark that this has by its folder. One that
+    the catalog knew before keeps its number, and the entries that it had."""
     rank = _make_room(connection, work.relative_path)
+    number, ids = known or (
+        next_number(connection),
+        EntryIds(connection, language=work.shown_in),
+    )
     values = {
-        **row_from_record(work),
+        **row_from_record(work, find_or_add_in_row(work, ids)),
+        "number": number,
         "catalog_order": rank,
         "search_paths": search_paths([work.relative_path]),
     }
@@ -28,6 +41,8 @@ def hang(
         f" VALUES ({', '.join(f':{column}' for column in values)})",
         values,
     )
+    update_names(connection, number, work, ids)
+    update_texts(connection, number, work)
     file = StoredFile(
         artwork_id=work.id,
         relative_path=work.relative_path,
@@ -52,7 +67,7 @@ def take_off(connection: sqlite3.Connection, artwork_id: str) -> None:
         " ORDER BY file_order DESC",
         (artwork_id,),
     ).fetchall()
-    connection.execute("DELETE FROM artworks WHERE id = ?", (artwork_id,))
+    delete_works(connection, "artworks", artwork_id)
     connection.execute("DELETE FROM artwork_files WHERE artwork_id = ?", (artwork_id,))
     for (rank,) in ranks:
         _move_after(connection, rank, -1)

@@ -243,19 +243,6 @@
     overflow-wrap: anywhere;
   }
 
-  .wall-notice {
-    position: absolute;
-    bottom: 8px;
-    left: max(12px, var(--safe-left));
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    max-width: min(46rem, 100% - 24px);
-    margin: 0;
-    padding: 8px 14px 9px;
-    overflow-wrap: anywhere;
-  }
-
   /* The space before the label is as wide as the artwork's distance from the
      screen's edge, and gives way when the label would not fit after it. */
   .hanging-label-line {

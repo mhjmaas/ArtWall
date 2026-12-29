@@ -132,6 +132,16 @@ that includes the media folder, together with the small copies in `.artwall-data
 can make it large. Art on a network share or a disk of its own is in neither, so back
 it up yourself.
 
+## The language
+
+Artwall speaks English and Dutch. A new Artwall starts in the language that Home Assistant is
+in, under **Settings > System > General**, or in that of your browser when Home Assistant is
+in English. The first-time setup asks whether that is right, and you can change it later in
+Artwall's Settings, under **Language**. It is for everybody who uses this Artwall, whatever
+language they use Home Assistant in. Artwall needs no permission for this.
+
+This page and the options of the app follow the language of Home Assistant instead.
+
 ## Start over
 
 **Start over** in Artwall's Settings empties the catalog, and also your settings and keys

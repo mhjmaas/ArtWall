@@ -128,3 +128,8 @@ def stored_source(page: Page, name: str) -> dict[str, Any]:
     [found] = [one for one in sources if one["name"] == name]
     assert isinstance(found, dict)
     return found
+
+
+def about(page: Page) -> Locator:
+    """Return the words about the source that is open."""
+    return page.locator(".source-about")

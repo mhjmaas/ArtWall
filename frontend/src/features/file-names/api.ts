@@ -1,11 +1,7 @@
 /** Reading the artist, title, and year from the names of files. */
 
-import {
-  isCount,
-  isNullableString,
-  isRecord,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isCount, isNullableString, isRecord } from "@/lib/guards";
 
 const ADDRESS = "/api/file-names";
 

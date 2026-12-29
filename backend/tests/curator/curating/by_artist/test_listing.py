@@ -5,11 +5,11 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
 from artwall.curator import workbench
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError
+from artwall.curator.steps import UNREADABLE, artist_not_listed
 from artwall.curator.tools import artist_works, compared
-from artwall.curator.tools.art import UNREADABLE
 from support.by_artist import (
     ARTIST,
     RIGHT_TITLE,
@@ -37,7 +37,7 @@ def unreadable(monkeypatch: pytest.MonkeyPatch) -> None:
     """The picture of the user's work cannot be read."""
 
     async def fails(*_: object) -> None:
-        raise ToolProblemError("look", UNREADABLE)
+        raise CouldNotError(artist_not_listed, UNREADABLE)
 
     monkeypatch.setattr(compared, "picture_of", fails)
 

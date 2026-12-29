@@ -10,11 +10,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import EVERYTHING, Choices, chosen
+from artwall.catalog.saving.choices import EVERYTHING, Choices, chosen
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.tools import describing
-from artwall.lookup.client import SourceRefusesError
+from artwall.lookup.exceptions import SourceRefusesError
 from support.by_artist import ARTIST, RIGHT, RIGHT_TITLE, give_sisleys
 from support.curating import CHOSEN, curated, details, edit, saving
 from support.evidence import evidence_of
@@ -107,7 +108,10 @@ def test_the_article_is_there_to_describe_the_match_by_at_once(
     after = details(client, winter)
     assert after["description"] == REWRITTEN
     assert after["origins"]["description"]["name"] == "Wikipedia"
-    assert f"Read about “{RIGHT_TITLE}” in Wikipedia" in after["curator_steps"]
+    assert (
+        told("read-about", title=RIGHT_TITLE, source="Wikipedia")
+        in after["curator_steps"]
+    )
 
 
 @pytest.mark.usefixtures("no_article")
@@ -176,7 +180,11 @@ def test_a_wikipedia_that_refuses_is_not_worth_asking_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def refuse(*_: object) -> None:
-        raise SourceRefusesError("address", "Wikipedia lets Artwall have nothing.")
+        raise SourceRefusesError(
+            "address",
+            told("source-refuses", source="Wikipedia"),
+            "Wikipedia lets Artwall have nothing.",
+        )
 
     monkeypatch.setattr(describing, "article_about", refuse)
 

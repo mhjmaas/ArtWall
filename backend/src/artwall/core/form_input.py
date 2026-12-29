@@ -1,22 +1,27 @@
-"""Checking what a user filled in, with words for whoever reads them by a field."""
+"""Checking what a user filled in, and telling what is wrong with each field.
+
+A problem is a code with values, which the browser makes words of.
+"""
 
 from __future__ import annotations
 
 import unicodedata
-from typing import TypeVar
+from collections.abc import Sequence
+from typing import Any, TypeVar
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
-from pydantic_core import PydanticCustomError
+from pydantic_core import ErrorDetails, PydanticCustomError
 
+from artwall.core.codes import ToldCode, told
 from artwall.core.text import tidy_name
 
 _Input = TypeVar("_Input", bound=BaseModel)
 
 
-def validated(
-    model: type[_Input], payload: object, context: object = None
-) -> _Input:
+def validated(model: type[_Input], payload: object, context: object = None) -> _Input:
     """Check a payload, telling what is wrong with each field."""
     try:
         return model.model_validate(payload, context=context)
@@ -25,22 +30,22 @@ def validated(
         raise refusal(error) from None
 
 
-def problem(message: str) -> PydanticCustomError:
-    """Make an error with words for the person who filled in the form."""
-    return PydanticCustomError("details", "{message}", {"message": message})
+def problem(told_code: ToldCode) -> PydanticCustomError:
+    """Make an error for the person who filled in the form."""
+    return PydanticCustomError("details", "{told}", {"told": told_code})
 
 
 def tidy_text(value: object, line_breaks: bool = False) -> str:
     """Return text in the form that is stored, without surrounding spaces."""
     if not isinstance(value, str):
-        raise problem("Enter text.")
+        raise problem(told("text-expected"))
     text = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
     for character in text:
         # Control characters, and halves of characters that cannot be stored.
         if unicodedata.category(character) in ("Cc", "Cs") and not (
             line_breaks and character == "\n"
         ):
-            raise problem("Remove the characters that cannot be shown.")
+            raise problem(told("characters-not-shown"))
     return text.strip() if line_breaks else tidy_name(text)
 
 
@@ -49,18 +54,35 @@ def refusal(error: ValidationError) -> HTTPException:
 
     Without the input, which may be text that no answer can hold, or a key.
     """
-    return HTTPException(
-        status_code=422,
-        detail=[
-            {"loc": ["body", *one["loc"]], "msg": one["msg"], "type": one["type"]}
-            for one in error.errors()
-        ],
-    )
+    detail = [
+        {**one, "loc": ["body", *one["loc"]]} for one in wrong_fields(error.errors())
+    ]
+    return HTTPException(status_code=422, detail=detail)
 
 
-def refused_field(field: str, message: str) -> HTTPException:
+def wrong_fields(errors: Sequence[ErrorDetails]) -> list[dict[str, Any]]:
+    """Return what is wrong with each field, without the input."""
+    return [{"loc": one["loc"], "type": one["type"], **_wrong(one)} for one in errors]
+
+
+async def tell_wrong_request(_: Request, error: Exception) -> JSONResponse:
+    """Tell what is wrong with a request that FastAPI itself refused, as with one that
+    a router checked."""
+    if not isinstance(error, RequestValidationError):
+        raise error
+    return JSONResponse({"detail": wrong_fields(error.errors())}, status_code=422)
+
+
+def refused_field(field: str, told_code: ToldCode) -> HTTPException:
     """Tell what is wrong with one field, when only the stored data can tell."""
     return HTTPException(
         status_code=422,
-        detail=[{"loc": ["body", field], "msg": message, "type": "details"}],
+        detail=[{"loc": ["body", field], "type": "details", **told_code}],
     )
+
+
+def _wrong(one: ErrorDetails) -> dict[str, object]:
+    if one["type"] == "details":
+        return {**one["ctx"]["told"]}
+    # Pydantic's own words are for whoever writes a program that uses the API.
+    return {"msg": one["msg"], **told("not-accepted")}

@@ -1,5 +1,5 @@
 """Starting over: an empty catalog that the art is scanned into, and the first-time
-setup from its first step.
+setup from its beginning.
 
 The art is never touched, and neither are the thumbnails, which are named by what is in
 a picture and so fit the new catalog as well.
@@ -16,6 +16,7 @@ from artwall.catalog.store import Catalog
 from artwall.curator.lists.proposing import ListProposing
 from artwall.curator.log import CuratorLog
 from artwall.curator.queue.runner import CuratorQueue
+from artwall.curator.translating.runner import TranslationOrders
 from artwall.first_setup.store import SetupStore
 from artwall.scanning.lifecycle import ScanManager
 from artwall.sending.frames.household import Household
@@ -33,6 +34,7 @@ class StartingOver:
         catalog: Catalog,
         scan_manager: ScanManager,
         queue: CuratorQueue,
+        translating: TranslationOrders,
         proposing: ListProposing,
         curator_log: CuratorLog,
         setup: SetupStore,
@@ -45,6 +47,7 @@ class StartingOver:
         self._catalog = catalog
         self._scan_manager = scan_manager
         self._queue = queue
+        self._translating = translating
         self._proposing = proposing
         self._curator_log = curator_log
         self._setup = setup
@@ -61,8 +64,8 @@ class StartingOver:
         """
         async with self._turn:
             await self._proposing.forget()
-            # The Curator may not save what it found in the old catalog.
-            async with self._queue.at_rest():
+            # Nobody may save what they found in the old catalog.
+            async with self._queue.at_rest(), self._translating.at_rest():
                 # First, because only this can fail for lack of space for the copy.
                 await run_in_threadpool(
                     self._scan_manager.start_over, self._catalog.start_over

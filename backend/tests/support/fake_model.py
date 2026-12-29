@@ -20,6 +20,13 @@ from typing import Any
 
 # What a model that sees the test picture says about it.
 PICTURE_ANSWER = "It is red."
+# How it translates the text of the test into Dutch.
+DUTCH_TRANSLATION = (
+    "Vier vrouwen herstellen hun netten op het strand, terwijl de boten op het tij"
+    " wachten. De schilder begon in 1874 aan dit schilderij en voltooide het in 1879,"
+    " na een lang verblijf in het dorp. In de jaren tachtig van die eeuw hing het in de"
+    " school bij de haven, waar de kinderen elk gezicht kenden."
+)
 # A program as a model writes it: it calls the tool in the sandbox three times.
 PROGRAM = (
     "import asyncio\n"
@@ -53,6 +60,8 @@ class FakeModel:
     refuses_long: bool = False
     sees: bool = True
     writes_programs: bool = True
+    # What it saves when it is asked to translate, or nothing when that is None.
+    translation: str | None = DUTCH_TRANSLATION
     delay: float = 0.0
     # What the server does in place of answering.
     broken: str | None = None  # "garbage", "cut_off", "silent", "close", "error"
@@ -90,6 +99,10 @@ class FakeModel:
         if tools:
             if not self.uses_tools:
                 return 200, _said("The title is “The Blue Harbour”.")
+            if tools[0] == "save_translation":
+                if self.translation is None:
+                    return 200, _said("Here it is.")
+                return 200, _called(tools[0], {"text": self.translation})
             return 200, _called(tools[0], _example_values(text))
         if len(text) > 2000:
             # It repeats the start and the end of what it kept.

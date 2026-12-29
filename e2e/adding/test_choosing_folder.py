@@ -85,13 +85,15 @@ def test_the_list_works_with_keys_alone(
         folder_button(page).press("Enter")
         search = page.get_by_label("Find a folder")
         search.press_sequentially("ROCO")
-        assert names_in_list(page) == ["Rococo"]
+        # The folders can come after what is typed.
         expect(folder_row(page, "Rococo")).to_contain_text("By Style")
+        assert names_in_list(page) == ["Rococo"]
         search.fill("no such")
         expect(folder_list(page)).to_contain_text("No folder is called “no such”.")
         search.press("Escape")
         expect(folder_button(page)).to_be_focused()
         folder_button(page).press("Enter")
+        expect(folder_row(page, ROOT)).to_be_visible()
         search.press("ArrowDown")
         expect(folder_row(page, ROOT)).to_be_focused()
         page.keyboard.press("ArrowDown")

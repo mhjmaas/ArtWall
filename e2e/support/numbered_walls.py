@@ -68,9 +68,17 @@ def fake_catalog(page: Page, sections: list[tuple[str, int]]) -> None:
         "snapshot": 1,
         "group": "folder",
         "sections": [
-            {"key": folder, "name": folder, "count": count}
+            {
+                "key": folder,
+                "name": folder,
+                "language": None,
+                "other_name": None,
+                "count": count,
+            }
             for folder, count in sections
         ],
+        "renamed": {},
+        "called": {},
     }
     page.route("**/api/art?*", batch)
     page.route("**/api/art/sections?*", lambda route: route.fulfill(json=payload))

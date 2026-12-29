@@ -6,7 +6,8 @@
    every now and then, so it is asked again after a few seconds.
 3. One request for each 50 has their details, about 20KB for every work. Only what a
    list needs of them is kept.
-4. One more has the names of the styles and genres that they have most.
+4. One more has the names of the styles and genres that they have most, and those of the
+   artist in every language.
 """
 
 from __future__ import annotations
@@ -18,26 +19,28 @@ from collections import Counter
 from pydantic import TypeAdapter, ValidationError
 from typing_extensions import TypedDict
 
+from artwall.languages.offered import ENGLISH
+from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.by_artist.listed import MAX_WORKS, NOTHING, Listed, same_artist
-from artwall.lookup.client import SourceClient
-from artwall.lookup.source import WikidataSites
-from artwall.lookup.wikidata import (
-    CREATOR,
-    GENRE,
-    LANGUAGES,
-    MAX_NAMES,
-    MOVEMENT,
-    ONLY_ART,
+from artwall.lookup.results.result import NamedArtist
+from artwall.lookup.sources.source import WikidataSites
+from artwall.lookup.wikidata.asking import (
     answered,
     api_address,
     entities_of,
-    label_of,
-    own_details,
-    referred_ids,
     unexpected,
-    unique,
     value_at,
 )
+from artwall.lookup.wikidata.items import (
+    CREATOR,
+    GENRE,
+    MOVEMENT,
+    own_details,
+    referred_ids,
+    unique,
+)
+from artwall.lookup.wikidata.names import ARTICLES, label_of, names_of
+from artwall.lookup.wikidata.search import MAX_NAMES, ONLY_ART
 
 
 class _Work(TypedDict):
@@ -45,6 +48,7 @@ class _Work(TypedDict):
 
     id: str
     title: str
+    titles: dict[str, str]
     names: list[str]
     year: list[str]
     picture: list[str]
@@ -68,14 +72,14 @@ async def list_on_wikidata(
 ) -> Listed:
     """Return the artist's works, with the fields of Wikidata's mapping."""
     api = f"{sites.wikidata}/w/api.php"
-    for artist_id, name in await _called(client, api, artist):
-        ids, total = await _page(client, api, artist_id, 0)
+    for artist_id, name in await artists_called(client, api, artist):
+        ids, total = await page_of_works(client, api, artist_id, 0)
         if ids:
             break
     else:
         return NOTHING
     while len(ids) < min(total, MAX_WORKS):
-        more, _ = await _page(client, api, artist_id, len(ids))
+        more, _ = await page_of_works(client, api, artist_id, len(ids))
         if not more:
             break
         ids += more
@@ -84,12 +88,13 @@ async def list_on_wikidata(
     for start in range(0, len(ids), BATCH_SIZE):
         batch = ids[start : start + BATCH_SIZE]
         works += await _details(client, sites, api, batch)
-    names = await _names(client, api, works)
+    names, artist = await _names(client, api, works, artist_id)
     return Listed(
         [
             {
                 **work,
                 "artist": name,
+                "artists": [NamedArtist(id=artist_id, names=artist or {ENGLISH: name})],
                 "style": [names.get(one, "") for one in work["style"]],
                 "tags": [names.get(one, "") for one in work["tags"]],
             }
@@ -99,15 +104,18 @@ async def list_on_wikidata(
     )
 
 
-async def _called(client: SourceClient, api: str, artist: str) -> list[tuple[str, str]]:
-    """Return the IDs and names of the items with this name or alias."""
+async def artists_called(
+    client: SourceClient, api: str, artist: str, language: str = ENGLISH
+) -> list[tuple[str, str]]:
+    """Return the IDs and names of the items with this name or alias in a language, or
+    in those that Wikidata takes in its place, such as English."""
     answer = await client.fetch(
         api_address(
             api,
             action="wbsearchentities",
             search=artist,
-            language=LANGUAGES[0],
-            uselang=LANGUAGES[0],
+            language=language,
+            uselang=language,
             type="item",
             limit=_MOST_NAMESAKES,
         ),
@@ -130,7 +138,7 @@ async def _called(client: SourceClient, api: str, artist: str) -> list[tuple[str
     return called
 
 
-async def _page(
+async def page_of_works(
     client: SourceClient, api: str, artist_id: str, start: int
 ) -> tuple[list[str], int]:
     """Return the IDs of a page of works by the artist, and how many works there
@@ -172,7 +180,13 @@ async def _details(
         except ValidationError:
             pass  # Damaged, so it is asked again.
     items = await entities_of(
-        client.fetch, api, ids, "labels|claims", "details", keep=False
+        client.fetch,
+        api,
+        ids,
+        "labels|claims",
+        "details",
+        articles=ARTICLES,
+        keep=False,
     )
     try:
         works = _WORKS.validate_python(
@@ -192,11 +206,23 @@ async def _details(
     return works
 
 
-async def _names(client: SourceClient, api: str, works: list[_Work]) -> dict[str, str]:
-    """Return the names of the styles and genres that the works have most."""
+async def _names(
+    client: SourceClient, api: str, works: list[_Work], artist_id: str
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return the names of the styles and genres that the works have most, and those of
+    the artist by language. Without a style or genre, there is no request for them, and
+    so none for the artist."""
     counted = Counter(one for work in works for one in [*work["style"], *work["tags"]])
-    most = sorted(one for one, _ in counted.most_common(MAX_NAMES))
+    most = [one for one, _ in counted.most_common(MAX_NAMES - 1)]
     if not most:
-        return {}
-    items = await entities_of(client.fetch, api, most, "labels", "names")
-    return {one: label_of(item) for one, item in items.items()}
+        return {}, {}
+    items = await entities_of(
+        client.fetch,
+        api,
+        sorted({artist_id, *most}),
+        "labels",
+        "names",
+        articles=ARTICLES,
+    )
+    names = {one: label_of(item) for one, item in items.items()}
+    return names, names_of(items.get(artist_id))

@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { RequestError } from "@/lib/api";
-import { folderName } from "@/lib/wallSections";
-import { NO_ANSWER } from "@/features/adding/problems";
+import { messages as addingMessages } from "@/features/adding/language/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, RequestError } from "@/lib/requestErrors";
+import { folderName } from "@/lib/folderPaths";
+import { inPlainWords } from "@/lib/told";
 import {
   requestNamedFolder,
-  savingProblemOf,
   type FolderToChoose,
   type NamedFolder,
 } from "@/features/adding/savingApi";
+import {
+  savingProblemOf,
+  savingProblemWords,
+} from "@/features/adding/savingProblems";
+import { messages, type FolderWords } from "./messages";
 
 const WHILE_TYPING_MS = 250;
 
@@ -21,7 +28,7 @@ interface Typed {
 interface Told {
   about: Typed;
   named: NamedFolder | null;
-  error: string | null;
+  error: Error | null;
 }
 
 export interface NewFolder {
@@ -48,35 +55,31 @@ async function ask(about: Typed, signal?: AbortSignal): Promise<Told> {
     const named = await requestNamedFolder(about.parent, about.name, signal);
     return { about, named, error: null };
   } catch (error: unknown) {
-    return {
-      about,
-      named: null,
-      error:
-        error instanceof RequestError
-          ? savingProblemOf(error).message
-          : NO_ANSWER,
-    };
+    return { about, named: null, error: asError(error) };
   }
 }
 
-function wordsAbout({ parent, name }: Typed, told: Told | null): string {
-  const where = parent ? `“${folderName(parent)}”` : "your art folder";
-  const { named, error } = told ?? {};
-  if (error || named?.problem) {
-    return error ?? named?.problem ?? "";
-  }
+/** What the name becomes, once nothing is wrong with it. */
+function wordsAbout(
+  { parent, name }: Typed,
+  named: NamedFolder | null,
+  words: FolderWords["new"],
+): string {
   if (named && !named.folder?.isNew) {
-    return `“${named.name}” is there already, so the picture goes into that folder.`;
+    return words.isThere(named.name);
   }
   if (named && named.name !== name.trim().normalize("NFC")) {
-    return `It will be called “${named.name}”.`;
+    return words.called(named.name);
   }
-  return `In ${where}. It is made when you add the picture.`;
+  return words.in(folderName(parent));
 }
 
 /** Naming a new folder in another one. It is only made once the picture is added, and the
  * server tells what the name becomes. */
 export function useNewFolder(parent: string): NewFolder {
+  const shared = useMessages(sharedMessages);
+  const adding = useMessages(addingMessages);
+  const words = useMessages(messages).new;
   const [name, setName] = useState<string | null>(null);
   const [lastTold, setTold] = useState<Told | null>(null);
   const isBlank = !name?.trim();
@@ -112,10 +115,27 @@ export function useNewFolder(parent: string): NewFolder {
     [],
   );
 
+  const problem = told?.named?.problem ?? null;
+  let wrong: string | null = null;
+  if (told?.error) {
+    wrong =
+      told.error instanceof RequestError
+        ? savingProblemWords(savingProblemOf(told.error), adding, shared)
+        : adding.noAnswer;
+  } else if (problem) {
+    wrong = inPlainWords(problem, shared);
+  }
+
   return {
     name,
-    words: wordsAbout(told?.about ?? { parent, name: "" }, told),
-    wrong: Boolean(told?.error ?? told?.named?.problem),
+    words:
+      wrong ??
+      wordsAbout(
+        told?.about ?? { parent, name: "" },
+        told?.named ?? null,
+        words,
+      ),
+    wrong: wrong !== null,
     isUsable: !isBlank && !(isCurrent && told.named?.problem),
     start: () => setName(""),
     type: setName,

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.adding.writing import FileBeingAdded
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan
 from support.copies import copy_to
@@ -83,10 +84,7 @@ def test_without_a_mark_around_it_the_question_has_to_be_answered(
     id = a_picture(client)
     answer = put(client, id, **where)
     assert answer.status_code == 422
-    assert answer.json()["detail"] == {
-        "kind": "holds-missing",
-        "message": "Choose what this folder holds.",
-    }
+    assert answer.json()["detail"] == told("holds-missing")
     # Only what Artwall made goes.
     assert (settings.art_root / "Albums" / "Klee").exists() is not is_new
     assert put(client, id, **where, holds="art").status_code == 200
@@ -105,7 +103,7 @@ def test_the_art_root_is_never_marked_by_adding(
     with client_factory() as client:
         assert list(folders(client)) == [""]
         id = a_picture(client)
-        assert put(client, id, "").json()["detail"]["kind"] == "kind-missing"
+        assert put(client, id, "").json()["detail"]["code"] == "kind-missing"
         work = put(client, id, "", holds="art").json()["artwork"]
         assert (work["kind"], work["folder_kind"]) == ("art", "other")
         assert marks(client) == {"": None}
@@ -211,7 +209,10 @@ def test_the_server_refuses_a_name_whatever_the_page_sent(
     before = sorted(settings.art_root.rglob("*"))
     answer = put(client, a_picture(client), new_folder=name, holds="art")
     assert answer.status_code == 422
-    assert answer.json()["detail"]["kind"] == "folder-name-refused"
+    assert answer.json()["detail"]["code"] in (
+        "folder-name-skipped",
+        "folder-name-unusable",
+    )
     assert sorted(settings.art_root.rglob("*")) == before
 
 
@@ -220,8 +221,7 @@ def test_the_folder_around_a_new_one_is_not_made_again(
 ) -> None:
     answer = put(client, a_picture(client), "Gone", new_folder="Klee", holds="art")
     assert answer.status_code == 409
-    assert answer.json()["detail"]["kind"] == "folder-gone"
-    assert "“Gone” is not there now." in answer.json()["detail"]["message"]
+    assert answer.json()["detail"] == told("folder-gone", folder="Gone")
     assert not (settings.art_root / "Gone").exists()
 
 

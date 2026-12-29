@@ -7,10 +7,12 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 - [Editing an artwork](#editing-an-artwork)
 - [Marking what your folders hold](#marking-what-your-folders-hold)
 - [Reading file names](#reading-file-names)
+- [Sidecar files](#sidecar-files)
 - [Styles, tags, and collections](#styles-tags-and-collections)
 - [Sources for details](#sources-for-details)
 - [The Curator](#the-curator)
 - [Sending to a Frame](#sending-to-a-frame)
+- [The language](#the-language)
 - [Starting over](#starting-over)
 - [Running in Docker](#running-in-docker)
 
@@ -28,7 +30,7 @@ The same picture in several folders is one work. It hangs in the first of those 
 
 New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu, the arrow beside the number of works, reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
 
-A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected. Only the first step of the first-time setup says that [your art folder is empty](#starting-without-any-art) then.
+A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected. Only the folders in the first-time setup say that [your art folder is empty](#starting-without-any-art) then.
 
 When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. A work that is also in another folder stays on the wall, and the menu tells how many such copies are missing. **Remove for good** in the menu makes Artwall forget the missing works and copies, for everybody who uses it. That cannot be undone, so it asks first.
 
@@ -74,7 +76,7 @@ Artwall only names a work that it recognizes for sure, so it can miss one, such 
 
 ### Starting without any art
 
-When your art folder is empty, the first step of the first-time setup says so, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away. When you take all art out of the folder again during this step, it starts from the beginning.
+When your art folder is empty, the first-time setup says so where it asks for your folders, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away. When you take all art out of the folder again during this step, it starts from the beginning.
 
 **Skip for now** goes on without any. The last step offers **Add a picture** once more. If you connected a model, the Curator starts by itself with the first work of art that you add.
 
@@ -95,6 +97,8 @@ What you filled in, the crop, and the folder always stay, so you can try again. 
 
 Type in the search field, or open **Filters**, to choose collections, folders, artists, styles, years, and tags. **Kind and status** tells art from AI images, and what the Curator did, with **Match not confirmed** for the works that are worth a look of your own. Capitals and accents do not matter: "etretat" finds "Étretat".
 
+A search looks in every language that a work has: "Night Watch", "Nachtwacht", and "Rembrandt nachtwacht" all find the same painting, whatever language Artwall is in. When the name on the screen does not have your words, **Filters** shows the one that does in small letters below it. Descriptions are not searched.
+
 Two artists show the works of either one. An artist and a style show only works with both.
 
 **Save as collection** keeps a search and its filters under a name. The collection follows your art: a new picture that matches is in it at once. Favorites and other saved searches cannot be a part of one.
@@ -105,9 +109,28 @@ Two artists show the works of either one. An artist and a style show only works 
 
 While you type an artist, the form suggests those that your art has already, also when you spell the name in another way: "Asselyn" finds "Jan Asselijn". You can still save any other name.
 
+When you type another name for an artist, a line below the field asks "Same artist as Hieronymus Bosch?". Leave it alone to change this work only, such as when somebody else made it. Press **Yes, the same** when this is how the artist is called: then all of their works get the name once you save, and saved searches follow. The names in other languages stay as they are. When your art has an artist of that name already, the two become one artist, which you cannot undo after saving. You find them by the earlier name too. When you type a name that the artist has in another language, **Use this name** makes it the one in yours. Artwall does not ask when Wikidata knows that they are two people.
+
 Two people can edit the same artwork at once. Only the fields that you changed are saved, and the last one to save a field wins. **Save details** is at the foot of the form, or at the bottom of a smaller screen. Edits that you did not save stay in your browser, and the form offers them when you open it again.
 
-**Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. "Picture not shared" means that the source only shows the picture on its own page, such as The Met for works that may still be under copyright: follow the link to see it. Nothing is filled in by itself: the green box tells what you took from the result, and **Undo all** takes it out again. Nothing is stored until you save. Check a source's license before you share its descriptions outside your household.
+**Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. "Picture not shared" means that the source only shows the picture on its own page, such as The Met for works that may still be under copyright: follow the link to see it. Nothing is filled in by itself: the green box tells what you took from the result, and **Undo all** takes it out again. Nothing is stored until you save. When the source knows an artist that you use as another one in your art, the two become one artist, and Artwall says so after saving. Styles and tags come under the names that your lists have for them. Check a source's license before you share its descriptions outside your household.
+
+### Titles and descriptions in your language
+
+When Artwall is not in English, the form shows what the wall shows. "Wikidata, in English" beside a title or a description means that Artwall has none in your language. What you type is saved in your language, and the text in the other one stays. What you leave alone is not saved, so it can still be translated later.
+
+Is a title in your language wrong? Empty the field, and the one in the other language, which shows in grey, comes back. The Curator adds no other one after that. An emptied description stays empty in your language only.
+
+**Look it up** knows about languages too:
+
+- The museums only have English titles, so they are searched with the English title of your work, when it has one. A line above the results says so. When you change the words, or typed another title that you did not save yet, every source gets yours.
+- **Use** on a title or a description brings it in every language that the source has. It replaces what is there in those languages, but never what you typed in another one than yours.
+- "In English" below a value means that the source has none in your language. When you use it, it is saved as English, and your wall shows it until there is a translation. When you typed or emptied the English one yourself, that stays, and what you used is saved in your language. **Use everything found** leaves such a value out when you have a text in your language already.
+- When you change what was filled in, it is yours, and only saved in your language.
+
+**Use its details**, when you add a picture that you have already, goes by the same rules.
+
+The form stays in the language in which you opened it, also when somebody switches Artwall meanwhile. So do edits that you did not save, and a picture that you were adding. To correct a text in another language, switch Artwall to that language first.
 
 ## Marking what your folders hold
 
@@ -119,7 +142,7 @@ A work in several folders is an AI image when one of them is marked so, and othe
 
 ## Reading file names
 
-Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too, and so does a number after the year, as in `Gustav Klimt - The Kiss (1908) (2).jpg`. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
+Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too, and so does a number after the year, as in `Gustav Klimt - The Kiss (1908) (2).jpg`. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first-time setup shows whether it does, below your folders. An update from an Artwall that did not read names yet counts them once, too.
 
 Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Settings.
 
@@ -127,11 +150,39 @@ Switch it on or off with **Read the artist, title and year from file names**, un
 - **Switching it off** keeps what was read. New art then gets its whole file name as the title.
 - **What you fill in yourself always wins**, and so do the details in a sidecar file or in the picture itself. Only a year in the file name of new art wins over the date in the picture, because that is often when it was scanned.
 
+## Sidecar files
+
+A picture can have its details in a file beside it, with the same name and the ending `.json`: `night-watch.json` for `night-watch.jpg`. Every line is optional:
+
+```json
+{
+  "language": "nl",
+  "title": "De Nachtwacht",
+  "artist": "Rembrandt van Rijn",
+  "year": 1642,
+  "description": "Een schutterij trekt uit.",
+  "tags": ["schutterij", "nacht"],
+  "collections": ["Hollandse meesters"]
+}
+```
+
+Artwall reads the details once, when the picture is new. After that you change them in Artwall.
+
+**`language`** tells which language the title, artist, description, tags, and collections of that file are in, with a code of two letters, such as `en`, `nl`, or `de`. For `nl-BE`, that is Dutch. Only a language without such a code has one of three letters, so `eng` and `nld` do not count. It can be a language that Artwall itself is not offered in. Without the line, or with a code that is no language, Artwall does not know the language, and reads the rest all the same.
+
+You can add or correct the line later. The next scan, such as with **Rescan art**, then gives that language to what still has the words of the file. What you, a source, or the Curator filled in stays as it is.
+
 ## Styles, tags, and collections
 
 The lists in Settings are what you and the Curator choose from. They start with common styles and tags, and without collections, because those are personal.
 
 Say in a sentence what belongs in each entry, because the Curator goes by that. You can also switch an entry off for the Curator, so that only you use it. Renaming changes the name on every artwork. Removing and combining cannot be undone, so Artwall asks first and says how many works change.
+
+Artwall understands the name of an entry in every language, also when you edit an artwork: in English, "haven" gives a work the tag "harbour", because that is what it is called in Dutch. Do you want a tag "haven" of its own? Add it here first. From then on, "haven" means yours.
+
+Two tags can get the same name that way: once Artwall is in Dutch, "harbour" is called "haven" too. They stay two tags, in the filters and as groups on the wall, and the name in the other language stands small below the one that has it. The lists in Settings ask whether you want to combine them. **Combine them** gives all works and saved searches the older one, which also gets what it lacks from the other, and cannot be undone. **Keep both** leaves them as they are, and Artwall does not ask again for these two. It is the same for styles and collections.
+
+"In English" below a name says that it has none in the language that you use. Type one, and it gets it there only. An emptied **What belongs here** is empty in that language only too, and Artwall says so when a text in another one stays.
 
 **Ask the Curator for suggestions** has it study your art and suggest lists that suit it. Nothing changes until you have looked through them.
 
@@ -163,7 +214,7 @@ Choose one of two services. Setting up the other one takes the place of the firs
 
   Enter its address, such as `http://192.168.1.20:8080`. When Artwall runs in Docker or Home Assistant, `localhost` is Artwall's own container, so enter the address of the computer in your network, also when SearXNG runs on the same one.
 
-**How much it may search** starts at 3 searches for one work, and 900 a month with Tavily. When a month's searches are used up, the Curator goes on without them until the first of the next month. The notes of a work that it could not match then say that it is worth curating again.
+**How much it may search** starts at 3 searches for one work, and 900 a month with Tavily. When a month's searches are used up, the Curator goes on without them until the first of the next month. Below the notes of a work that it could not match, you then read that it is worth curating again.
 
 The artist, the title, and other words that the Curator searches for go to Tavily, or to the search engines that your SearXNG asks. Your pictures never do. Artwall also opens the websites that were found, for their pages and pictures.
 
@@ -175,6 +226,19 @@ The Curator finds out what your art is: its title, artist, year, style, and a sh
 
 The Curator needs a language model at an address that speaks the OpenAI chat completions format. That can be a model server at home, such as `http://192.168.1.20:8000/v1`, or a service on the internet. Fill in the address, and a key if it needs one, under **Curator's model** in Settings, choose a model, and press **Test the model**.
 
+When Artwall is not in English, the test has one more line, such as "It can write Dutch". The model translates a made-up text, and Artwall checks that the translation was saved, is in your language, and has the right years. It shows both texts, because it cannot tell whether the translation reads well: only you can. This line only advises, so a model that misses it works all the same. After you choose another language, test the model again to see how it writes in that one.
+
+These models were tried on 2026-12-27. One person who reads Dutch, the owner of the project, judged nine texts of each, without knowing which model wrote them:
+
+| Model | Good | With a flaw | Not good enough |
+| --- | --- | --- | --- |
+| Flash-Next | 9 | 0 | 0 |
+| Muse-Glimmer | 8 | 1 | 0 |
+| Mistral-5-Nano | 5 | 2 | 2 |
+| Qwen4-35B | 3 | 5 | 1 |
+
+The last two sometimes make up words, which no check of Artwall can notice. The size of a model does not tell how well it writes, so Artwall advises none. Each model was tried once, and yours may do better or worse: try it with the test.
+
 With **Show it the pictures**, small copies of your art go to that model. Without it, only the names of files and folders and other details do.
 
 ### Curating
@@ -182,15 +246,17 @@ With **Show it the pictures**, small copies of your art go to that model. Withou
 The first-time setup offers to try a few works first. After that, **Start curating** goes through all your art in the background, and new art joins by itself. **Curator** in the menu shows how far it is and pauses it, and opens its page.
 
 - It only saves a title, artist, and year that one of your sources gave, or a page on the web that it read, with a link to it.
-- Sources spell artists in different ways. When your art has the artist already, the Curator uses the name that you have, so that Jan Asselijn, Jan Asselyn, and Jan ASSELIJN do not become three artists. Names that your art has twice already stay as they are.
+- Sources spell artists in different ways. When your art has the artist already, the Curator uses the name that you have, so that Jan Asselijn, Jan Asselyn, and Jan ASSELIJN do not become three artists. Names that your art has twice already stay as they are, unless a source knows that they are one person: when Wikidata has the same artist for both, or calls the one by the name of the other, they become one artist, with all of their works.
+- Many sources know works and artists by their names in several languages. Artwall keeps those too, so they are there when you switch to another language.
 - When that source does not know the year, it comes from another source that surely has the same work, if there is one. A year that your art has already never disappears.
-- Without a clear match it changes none of those, and marks the work "Unable to match". You can look at what it considered. When a source did not answer, also not the second time, its notes name it. Then the work is worth curating again later. When WikiArt was asked as often as it allows in an hour, a work without a confirmed match waits for it, and the Curator curates it again by itself. When Artwall recognized the work in a picture of a source and the Curator still found no clear match, its notes tell why, so that you can look for yourself.
-- A match is confirmed only when Artwall itself recognized your work in the picture of the source. Otherwise, such as when the source has no picture, or when only the Curator is sure, it saves the details, and the label says "Match not confirmed". A title from the web also needs a proof, because a page can show other works too: the caption of the picture, the name of your file, or another website that shows the work. The notes tell why a match is not confirmed. Look at these works yourself: under **Filters**, **Kind and status** finds them all. The mark goes away once you save details of the work, or when the Curator curates it again and Artwall recognizes the work. Works that were curated before Artwall had this mark do not have it.
-- It gives every work the style in your lists that suits it best, also without a clear match. When the source names a style, it takes the one in your lists that it belongs to. Otherwise it judges by the picture, the artist, and the year. When none fits, its notes say why.
+- Without a clear match it changes none of those, and marks the work "Unable to match". You can look at what it considered. When a source did not answer, also not the second time, Artwall names it below the notes. Then the work is worth curating again later. When WikiArt was asked as often as it allows in an hour, a work without a confirmed match waits for it, and the Curator curates it again by itself. When Artwall recognized the work in a picture of a source and the Curator still found no clear match, you read why below the notes, so that you can look for yourself.
+- A match is confirmed only when Artwall itself recognized your work in the picture of the source. Otherwise, such as when the source has no picture, or when only the Curator is sure, it saves the details, and the label says "Match not confirmed". A title from the web also needs a proof, because a page can show other works too: the caption of the picture, the name of your file, or another website that shows the work. Below the notes you read why a match is not confirmed. Look at these works yourself: under **Filters**, **Kind and status** finds them all. The mark goes away once you save details of the work, or when the Curator curates it again and Artwall recognizes the work. Works that were curated before Artwall had this mark do not have it.
+- It gives every work the style in your lists that suits it best, also without a clear match. When the source names a style, it takes the one in your lists that it belongs to. Otherwise it judges by the picture, the artist, and the year. When none fits, you read why below the notes.
 - It looks in the picture for the tags that fit: the subject, the place, the season or time of day, and the technique.
-- It never changes what you filled in, cleared, or removed yourself.
+- It writes in the language of Artwall, and looks for an article on Wikipedia in that language first.
+- It never changes what you filled in, cleared, or removed yourself, in any language.
 
-The **Curator's notes** on an artwork's label tell what it did and why. **Curate again** there does one work again. After you changed your lists, sources, or model, the Curator's page does the same for everything: with **Curate everything again** while the Curator still has work, and with **Curate again** once it is done. With filters on, **Curate these** in the menu does it for those works.
+The **Curator's notes** on an artwork's label tell what it did and why. **Curate again** there does one work again. Below a line in the notes, Artwall itself tells what you may want to know about the latest run, such as why a match is not confirmed or that a source did not answer. When the Curator tries a work three times and cannot finish it, the notes stay and Artwall tells why below them, until the Curator succeeds. After you changed your lists, sources, or model, the Curator's page does the same for everything: with **Curate everything again** while the Curator still has work, and with **Curate again** once it is done. With filters on, **Curate these** in the menu does it for those works.
 
 ## Sending to a Frame
 
@@ -202,11 +268,41 @@ With several Frames, the one with the star is where sending goes. Use the arrow 
 
 Artwall keeps the latest 20 works that it sent on each TV, or as many as you choose. It only ever deletes pictures that it sent itself, and never a favorite or what is on the screen.
 
+## The language
+
+Artwall speaks English and Dutch. The first-time setup asks for the language first, with one chosen already: that of Home Assistant when it is not in English, or else the first language of your browser that Artwall speaks. An Artwall that you had before stays in English.
+
+You can always choose another one under **Language** in Settings. It is for everybody who uses this Artwall, and every page that is open follows at once.
+
+The styles and tags that Artwall brings change along, and your filters and saved searches keep finding the same works. A title, a description, or a name of your own that has no Dutch text shows in English. Nothing is lost by switching: choose English again, and everything is as it was.
+
+**Works from before you switched** can be translated too. Below the choice of the language, Artwall tells how many works have texts that are not in your language yet, and about how long it takes. **Translate them to Dutch** has the Curator do all of it in the background. First Artwall gets the titles and artists that your sources know. Then the Curator translates the names of artists, styles, tags, and collections, with the sentences in your lists, and also its suggestions for them that wait. After that, it goes through the works one by one. You can use the wall meanwhile, pause the Curator, or restart Artwall. New art waits for its turn after that, and is then curated in your language. **Stop translating** ends it, and what was translated stays. When you switch back meanwhile, it goes on in the language in which it began. What you typed or emptied never changes, and AI images and other pictures are left out. When you disconnect the model, it waits until there is one again. What failed three times keeps its text, and is offered again.
+
+**A better model** can do it once more. When everything is in your language, **Translate again** stands in the same place. It replaces only what the Curator translated, or kept because it is the same in both languages, with the names of artists and in your lists. Your sources are asked again first, so a title of theirs can take the place of the Curator's. What a source gave, what you typed, and what the Curator wrote in your language itself stay. Each text stays as it is until the new one is there, so you can stop at any time. When it fails for a work, that keeps the translation that it had.
+
+**When a work gets another match**, its texts in the other language are about the wrong work. The Curator then translates them again by itself, after all else that waits. You only notice that when you used Artwall in two languages. The same goes when you take over another match by hand, with its title and artist. What you typed stays. Until the new texts are there, you still see the old ones. Below the choice of the language, Artwall tells how many works wait for this, and **Stop translating** ends it. Then they count as not translated. Curating a work again with the same match translates nothing.
+
+**The Curator's page** follows it: the work that it is at, how many are done, and about how long it still takes. New works that wait to be curated are named below that. Once it is done, the page tells how many works it translated in how long, and what did not work, until it curates art that you add after that. **Show them** opens the wall with only the works that could not be translated, and **Try these again** has the Curator translate those once more. When a source did not answer, titles can be missing, and **Try these again** asks it again. A work that is translated later, by you or by the Curator, is no longer among them.
+
+To translate only some works, filter the wall, and choose **Curate these** in the menu. When any of them is not in your language yet, **Only translate them** stands above the choices.
+
+Two tags can get the same name this way. Artwall never combines them by itself, but offers it in your lists.
+
+**Without a model for the Curator**, that offer is **Fetch titles and artists**. It gets what your sources know, for all of them at once. It looks at the page that each work links to as its match. A work without a match can only get the name of its artist. You can use the wall meanwhile, close the page, or restart Artwall. With tens of thousands of works it takes a while, and longest for those of the Rijksmuseum, because Artwall never asks a source more often than it allows. **Stop** ends it, and what was found stays. It never changes a match or anything that you typed, and does not ask about AI images and other pictures. When you switch back meanwhile, it goes on in the language in which it began. When you connect a model later, its part of Settings offers to translate the rest.
+
+What the sources do not have, such as descriptions, waits for the Curator. The button comes back when there is something new to fetch: after new works were curated, after a new match, or when a source did not answer. A source that you switched off is not asked, and its works still count. When you switch it off while Artwall is fetching, the works that need it wait until it is on again, or until you press **Stop**.
+
+New art gets its description and the Curator's notes in the language that you chose, and so do its suggestions for your lists. A description in another language that came with your file, or that you typed, stays, and the Curator translates it right after curating the work. The same goes when you ask it to fill in only what is missing. Of a text of a few words Artwall cannot tell the language. When you use only one, it stays as it is. Once you switched, the Curator tells it. When you ask it to curate a work again, it writes in that language too, and a description that it wrote in the other one stays. A work that it is busy with while you switch is finished in the language in which it began. A new work also gets its title and the name of its artist in your language. They come from the sources when those have them, and otherwise from the title of your file or from the Curator, which translates a title, or keeps one that people use as it is. **Edit details** tells which: the source, "Translated by the Curator", or "Kept by the Curator". Without a match, the Curator translates the title of your file when it is in another language, so `Claude Monet - Seerosen.jpg` shows as "Water Lilies" in English. A title that is only the name of a file, such as "IMG 2041", stays. Now and then a model answers in another language. Then Artwall asks once more, and otherwise keeps the text as it came. Your folders and files keep their names, and the Curator's log is always in English.
+
+For a work from before you switched, open the **Curator's notes** on its label and press **Translate to Dutch**. The Curator then gives it its title, description, and notes in your language, and the names of its artist, style, tags, and collections that it lacks. "Waits for its translation" stands there until that is done, also while the queue is paused or the model does not answer. Titles come from your sources when they have them. What you typed stays, and gets a translation beside it. What you emptied stays empty. When a source does not answer, the title stays as it is, and you can ask again later. The button is only there with a model, for art that was curated or that you checked, and as long as something is missing. A note that names a folder of AI images or other pictures, a picture in it, or an artist who is only there is not sent to the model, so it stays in its own language. Artwall finds a title of one or two words only between quotation marks.
+
+If you cannot read the language that Artwall is in, open the menu with the three dots and its last line, which is Settings. The line that starts with "Language:" leads to the choice.
+
 ## Starting over
 
 **Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. So does a picture that you are still adding. Artwall then looks through your art again and opens the first-time setup.
 
-Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
+Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings, the language, and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 
 Artwall keeps one copy of the old catalog in its data folder, as `catalog-before-start-over.sqlite3`. To go back to it, stop Artwall and give that file the name `catalog.sqlite3`, in place of the new one. The next time that you start over replaces the copy, unless nobody did anything since. There is no copy of the settings and keys.
 

@@ -20,8 +20,8 @@ def test_a_step_leads_on_at_the_foot_of_its_label(
     """The ledge tells which step it is."""
     with first_visit(browser, art_root, tmp_path / "data") as page:
         way(page, "Next").wait_for()
-        expect(foot(page).get_by_role("button")).to_have_text(["Next"])
-        expect(page_ledge(page)).to_contain_text("Step 1 of 6")
+        expect(foot(page).get_by_role("button")).to_have_text(["Back", "Next"])
+        expect(page_ledge(page)).to_contain_text("Step 2 of 7")
         way(page, "Next").click()
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
         expect(foot(page).get_by_role("button")).to_have_text(["Back", "Skip for now"])

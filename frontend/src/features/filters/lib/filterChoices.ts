@@ -2,9 +2,16 @@
 
 import type { CollectionOption } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
-import { kindName, statusName, type StatusFilter } from "@/lib/curation";
+import type { StatusFilter } from "@/lib/curation";
+import { collectionName, filterName, periodName, type Labels } from "@/lib/labels";
+import {
+  filterKey,
+  nameInFilter,
+  type FilterCalls,
+  type NameField,
+} from "@/lib/nameFilters";
 import { nameKey } from "@/lib/searchText";
-import { folderName, pathLabel } from "@/lib/wallSections";
+import { folderName, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
 
 export type FilterKind =
@@ -16,6 +23,9 @@ export type FilterKind =
   | "tags"
   | "status";
 
+/** The kinds that have a list of options, and not a few that are always the same. */
+export type ListedKind = Exclude<FilterKind, "status">;
+
 /** The kinds whose options are only names, which differ by more than letter case. */
 const NAMED = {
   artists: "selectedArtists",
@@ -26,26 +36,52 @@ const NAMED = {
 export type NamedKind = keyof typeof NAMED;
 const NAMED_KINDS: NamedKind[] = ["artists", "styles", "years", "tags"];
 
+/** The kinds that also find works without a name. The names of the others are what
+ * filters by them. */
+const FIELDS: Partial<Record<NamedKind, NameField>> = {
+  artists: "artist",
+  styles: "style",
+};
+
 export function selectedNames(filters: FilterState, kind: NamedKind): string[] {
   return filters[NAMED[kind]];
 }
 
-export function nameId(kind: NamedKind, name: string): string {
-  return `${kind}:${nameKey(name)}`;
+/** Tell the values of a kind apart. Works without a name have none in it. */
+export function nameId(kind: NamedKind, value: string): string {
+  const field = FIELDS[kind];
+  const key = field ? filterKey(field, value) : nameKey(value);
+  return `${kind}:${key ?? ""}`;
+}
+
+/** What the screen calls a value of a kind. */
+function shownName(
+  kind: NamedKind,
+  value: string,
+  labels: Labels,
+  called: FilterCalls,
+): string {
+  const field = FIELDS[kind];
+  if (field) {
+    return filterName(field, value, labels, called);
+  }
+  return kind === "years"
+    ? periodName(value, labels)
+    : nameInFilter(called, "tag", value);
 }
 
 export function toggleName(
   filters: FilterState,
   kind: NamedKind,
-  name: string,
+  value: string,
 ): FilterState {
   const selected = selectedNames(filters, kind);
-  const key = nameKey(name);
-  const others = selected.filter((other) => nameKey(other) !== key);
+  const id = nameId(kind, value);
+  const others = selected.filter((other) => nameId(kind, other) !== id);
   return {
     ...filters,
     [NAMED[kind]]:
-      others.length < selected.length ? others : [...selected, name],
+      others.length < selected.length ? others : [...selected, value],
   };
 }
 
@@ -96,6 +132,10 @@ export function toggleFolder(
   };
 }
 
+/** Tell the collections apart, as addresses do. */
+export const collectionId = ({ source, name }: CollectionOption): string =>
+  `${source}:${name}`;
+
 export function toggleCollection(
   filters: FilterState,
   collection: CollectionOption,
@@ -109,7 +149,7 @@ export function toggleCollection(
     selectedCollections:
       others.length < selectedCollections.length
         ? others
-        : [...selectedCollections, { source: collection.source, name: collection.name }],
+        : [...selectedCollections, collection],
   };
 }
 
@@ -126,17 +166,22 @@ export interface ActiveFilter {
 }
 
 /** List every filter that is on. A new kind of filter needs one entry here. */
-export function activeFilterList(filters: FilterState): ActiveFilter[] {
-  const collections = filters.selectedCollections.map((collection) => ({
-    kind: "collections" as const,
-    id: `${collection.source}:${collection.name}`,
-    name: collection.name,
-    fullName:
-      collection.source === "saved-search"
-        ? `${collection.name}, saved search`
-        : collection.name,
-    without: toggleCollection(filters, collection),
-  }));
+export function activeFilterList(
+  filters: FilterState,
+  labels: Labels,
+  called: FilterCalls,
+): ActiveFilter[] {
+  const collections = filters.selectedCollections.map((collection) => {
+    const name = collectionName(collection, called);
+    return {
+      kind: "collections" as const,
+      id: collectionId(collection),
+      name,
+      fullName:
+        collection.source === "saved-search" ? labels.savedSearch(name) : name,
+      without: toggleCollection(filters, collection),
+    };
+  });
   const folders = filters.selectedFolders.map((folder) => ({
     kind: "folders" as const,
     id: `folder:${folder}`,
@@ -149,20 +194,23 @@ export function activeFilterList(filters: FilterState): ActiveFilter[] {
         {
           id: "favorites",
           kind: "collections" as const,
-          name: "Favorites",
-          fullName: "Favorites",
+          name: labels.favorites,
+          fullName: labels.favorites,
           without: toggleFavorites(filters),
         },
       ]
     : [];
   const named = NAMED_KINDS.flatMap((kind) =>
-    selectedNames(filters, kind).map((name) => ({
-      kind,
-      id: nameId(kind, name),
-      name,
-      fullName: name,
-      without: toggleName(filters, kind, name),
-    })),
+    selectedNames(filters, kind).map((value) => {
+      const name = shownName(kind, value, labels, called);
+      return {
+        kind,
+        id: nameId(kind, value),
+        name,
+        fullName: name,
+        without: toggleName(filters, kind, value),
+      };
+    }),
   );
   // Both are in the "Kind and status" tab.
   const valueFilter = (id: string, name: string, without: FilterState) => ({
@@ -173,15 +221,27 @@ export function activeFilterList(filters: FilterState): ActiveFilter[] {
     without,
   });
   const kinds = filters.selectedKinds.map((kind) =>
-    valueFilter(`kind:${kind}`, kindName(kind), toggleKind(filters, kind)),
+    valueFilter(`kind:${kind}`, labels.kinds[kind], toggleKind(filters, kind)),
   );
   const statuses = filters.selectedStatuses.map((status) =>
     valueFilter(
       `status:${status}`,
-      statusName(status),
+      labels.statuses[status],
       toggleStatus(filters, status),
     ),
   );
+  const untranslated = filters.untranslated
+    ? [
+        {
+          ...valueFilter(
+            `untranslated:${filters.untranslated}`,
+            labels.notTranslated,
+            { ...filters, untranslated: null },
+          ),
+          fullName: labels.untranslated(filters.untranslated),
+        },
+      ]
+    : [];
   return [
     ...favorites,
     ...collections,
@@ -189,5 +249,6 @@ export function activeFilterList(filters: FilterState): ActiveFilter[] {
     ...named,
     ...kinds,
     ...statuses,
+    ...untranslated,
   ];
 }

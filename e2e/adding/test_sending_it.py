@@ -160,13 +160,7 @@ def test_a_full_disk_keeps_the_picture_in_view(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     full = True
-    detail = {
-        "kind": "disk-full",
-        "title": "Artwall’s own disk is almost full",
-        "advice": "Make room on the disk where Artwall keeps its catalog, and try "
-        "again.",
-        "note": "Artwall takes no picture when less than 500 MB would stay free.",
-    }
+    detail = {"code": "disk-almost-full", "values": {"least": 500}}
     chosen = picture(800, 600)
 
     def answer(route: Route) -> None:
@@ -178,9 +172,13 @@ def test_a_full_disk_keeps_the_picture_in_view(
     with wall_to_add_to(browser, art_root, tmp_path) as page:
         page.route(SENDING, answer)
         add(page, chosen)
-        heading(page, detail["title"])
-        expect(label(page)).to_contain_text(detail["advice"])
-        expect(label(page)).to_contain_text(detail["note"])
+        heading(page, "Artwall’s own disk is almost full")
+        expect(label(page)).to_contain_text(
+            "Make room on the disk where Artwall keeps its catalog, and try again."
+        )
+        expect(label(page)).to_contain_text(
+            "Artwall takes no picture when less than 500 MB would stay free."
+        )
         expect(hung(page)).to_be_visible()
         full = False
         page.get_by_role("button", name="Try again").click()

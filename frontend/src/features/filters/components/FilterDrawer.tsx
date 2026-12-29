@@ -1,7 +1,7 @@
 import { useState, type RefObject } from "react";
 import DrawerBar from "./DrawerBar";
 import { drawerTabs } from "./drawerTabContents";
-import DrawerTabs, { TAB_NAMES } from "./DrawerTabs";
+import DrawerTabs from "./DrawerTabs";
 import type { DrawerView } from "@/features/filters/lib/drawerView";
 import { activeFilterList } from "@/features/filters/lib/filterChoices";
 import FilterTokens from "./FilterTokens";
@@ -10,12 +10,20 @@ import { MATCH_LIMIT } from "./MatchList";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
 import { useOptionLists } from "@/features/filters/hooks/useOptionLists";
 import { useTitleMatches } from "@/features/filters/hooks/useTitleMatches";
-import { parentOf } from "@/lib/wallSections";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "@/features/filters/messages";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
+import { parentOf } from "@/lib/folderPaths";
+import type { FilterCalls } from "@/lib/nameFilters";
 import type { FilterState } from "@/lib/wallState";
 
 interface FilterDrawerProps {
   id: string;
   filters: FilterState;
+  /** What those are called that can end in an ID. */
+  called: FilterCalls;
   loaded: LoadedOptions;
   /** Closed for the user already, while it is still seen to go. */
   closing: boolean;
@@ -43,6 +51,7 @@ interface FilterDrawerProps {
 export default function FilterDrawer({
   id,
   filters,
+  called,
   loaded,
   closing,
   snapshot,
@@ -60,7 +69,10 @@ export default function FilterDrawer({
 }: FilterDrawerProps) {
   const { options, error, reload } = loaded;
   const query = filters.query.trim();
-  const active = activeFilterList(filters);
+  const words = useMessages(messages);
+  const sharedWords = useMessages(sharedMessages);
+  const langOf = useLangOf();
+  const active = activeFilterList(filters, sharedWords.labels, called);
   // Only where to start: what is chosen after that must not move the folders.
   const [startFolder] = useState(() =>
     parentOf(filters.selectedFolders[0] ?? ""),
@@ -75,6 +87,10 @@ export default function FilterDrawer({
           lists,
           titles,
           filters,
+          called,
+          langOf,
+          words,
+          sharedWords,
           view,
           sheet,
           narrow,
@@ -88,17 +104,17 @@ export default function FilterDrawer({
   const currentId = query ? (view.wordsTab ?? "matches") : view.tab;
   const current = tabs.find((tab) => tab.id === currentId);
   const title = !current
-    ? "Filters"
+    ? words.title
     : current.id === "matches"
-      ? `Anything matching “${query}”`
-      : TAB_NAMES[current.id];
+      ? words.matches.title(query)
+      : words.tabs.names[current.id];
 
   return (
     <section
       ref={ref}
       id={id}
       className="filter-drawer ledge"
-      aria-label="Artwork filters"
+      aria-label={words.drawer}
       tabIndex={-1}
       inert={closing}
       data-closing={closing || undefined}
@@ -147,19 +163,23 @@ export default function FilterDrawer({
                   })
                 }
               >
-                {view.order === "count" ? "Most works first" : "Sorted A to Z"}
+                {words.order[view.order]}
               </button>
             )}
           </DrawerBar>
           {/* Beside the bar, because a question can take the bar's place. */}
           <div className="drawer-close">
-            <IconButton name="Close filters" size={20} onPress={onClose}>
+            <IconButton name={words.close} size={20} onPress={onClose}>
               <path d="M4 4l12 12M16 4L4 16" />
             </IconButton>
           </div>
         </div>
         {view.allFilters && active.length > 0 && (
-          <div className="drawer-tokens" role="group" aria-label="Active filters">
+          <div
+            className="drawer-tokens"
+            role="group"
+            aria-label={words.active.title}
+          >
             <FilterTokens
               active={active}
               onFiltersChange={onFiltersChange}
@@ -169,16 +189,16 @@ export default function FilterDrawer({
         )}
         {error && (
           <p className="drawer-note" role="alert">
-            {error}{" "}
+            {words.notLoaded(reasonOf(error, sharedWords))}{" "}
             <button type="button" className="text-link" onClick={reload}>
-              Try again
+              {sharedWords.tryAgain}
             </button>
           </p>
         )}
         {current?.content}
         {!options && !error && (
           <p className="drawer-message" role="status">
-            Loading filters…
+            {words.loading}
           </p>
         )}
       </div>

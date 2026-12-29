@@ -1,7 +1,9 @@
 import type { Ref } from "react";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
 import { usePopup } from "@/hooks/usePopup";
 import FrameChoice from "./FrameChoice";
+import { messages } from "./messages";
 import SendButton from "./SendButton";
 
 interface StartSendingProps {
@@ -26,22 +28,24 @@ export default function StartSending({
   onChosen,
   ref,
 }: StartSendingProps) {
+  const words = useMessages(messages).button;
   const { favorite } = frames;
   const popup = usePopup<HTMLElement>();
   const again = favorite?.shows?.id === artworkId;
-  const narrow = compact ? "max-md:hidden" : "";
+  const wide = compact ? "max-md:hidden" : "";
+  const short = compact && <span className="md:hidden">{words.send}</span>;
   if (!favorite || frames.frames.length < 2) {
     return again ? (
       <SendButton ref={ref} onPress={onPress}>
-        Send again
+        {words.again}
       </SendButton>
     ) : (
-      <SendButton ref={ref} onPress={onPress} name="Send to Frame">
-        Send<span className={narrow}> to Frame</span>
+      <SendButton ref={ref} onPress={onPress} name={words.toFrame}>
+        {short}
+        <span className={wide}>{words.toFrame}</span>
       </SendButton>
     );
   }
-  const verb = again ? "Send again to" : "Send to";
   return (
     <div
       ref={popup.areaRef}
@@ -51,18 +55,18 @@ export default function StartSending({
       <SendButton
         ref={ref}
         onPress={onPress}
-        name={`${verb} ${favorite.name}`}
+        name={(again ? words.againToNamed : words.toNamed)(favorite.name)}
       >
-        {compact && <span className="md:hidden">Send</span>}
-        <span className={`send-to ${narrow}`}>
-          <small>{verb}</small> {favorite.name}
+        {short}
+        <span className={`send-to ${wide}`}>
+          <small>{again ? words.againTo : words.to}</small> {favorite.name}
         </span>
       </SendButton>
       <button
         ref={popup.buttonRef}
         type="button"
         className="button button-filled send-chevron"
-        aria-label="Choose another Frame"
+        aria-label={words.chooseAnother}
         aria-haspopup="dialog"
         aria-expanded={popup.open}
         onClick={() => {

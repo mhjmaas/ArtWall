@@ -10,6 +10,7 @@ from artwall.art_root.scanner import (
     normalized_relative_path,
     scan_art_root,
 )
+from artwall.art_root.sidecars import SidecarReader
 from artwall.art_root.stored_records import StoredRecords
 from artwall.art_root.unfinished import UnfinishedFiles
 from artwall.artworks.record import ArtworkRecord
@@ -66,7 +67,9 @@ class ArtReader:
         self._on_progress = on_progress
         self._reported: set[str] = set()
         self.unfinished = UnfinishedFiles()
-        # Whether the last reading took anything from the catalog.
+        self._sidecars = SidecarReader()
+        # Whether the last reading took anything from the catalog, or from an earlier
+        # reading of the sidecars.
         self.reused = False
 
     def read_reported(self, paths: Iterable[Path]) -> None:
@@ -83,13 +86,15 @@ class ArtReader:
         self._reported.clear()
 
     def read(self, thorough: bool) -> list[ArtworkRecord]:
-        """Return the records of all art, reading every file if thorough.
+        """Return the records of all art, reading every file and sidecar if thorough.
 
         A new file that is unfinished is left out, and one that the catalog knows
         stays as it was there.
         """
         self.reused = False
         stored = self._catalog.stored_records()
+        if thorough:
+            self._sidecars.forget()
 
         def reuse(file: ImageFile) -> ArtworkRecord | None:
             if thorough or file.relative_path in self._reported:
@@ -98,11 +103,14 @@ class ArtReader:
             self.reused = self.reused or record is not None
             return record
 
-        return scan_art_root(
+        records = scan_art_root(
             self._art_root,
             self._catalog.match,
             self._on_progress,
             reuse,
             self._catalog.file_names.would_read,
             _Admission(stored, self.unfinished),
+            self._sidecars,
         )
+        self.reused = self.reused or self._sidecars.reused
+        return records

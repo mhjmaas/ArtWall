@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { NO_ANSWER } from "@/features/adding/problems";
+import { messages } from "@/features/adding/language/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { WayOut } from "@/features/adding/AddingLedge";
 import StepWithoutPicture from "@/features/adding/StepWithoutPicture";
 import { isHomeAssistantApp } from "@/lib/navigation/prefix";
@@ -20,6 +22,8 @@ export default function ReadOnlyPage({
   onDrop,
   onClose,
 }: ReadOnlyPageProps) {
+  const { tryAgain: tryAgainWords } = useMessages(sharedMessages);
+  const { noAnswer, readOnly } = useMessages(messages);
   const [tries, setTries] = useState(0);
   const [looking, setLooking] = useState(false);
   const [answered, setAnswered] = useState(true);
@@ -51,28 +55,18 @@ export default function ReadOnlyPage({
           aria-disabled={looking}
           onClick={() => void tryAgain()}
         >
-          Try again
+          {tryAgainWords}
         </button>
       }
     >
-      <h1>Artwall can only read your art folder</h1>
+      <h1>{readOnly.title}</h1>
       {/* Anew after each try, so that it shows and is heard that nothing changed. */}
       <div key={tries} role="alert" className="adding-words appears">
-        {answered ? (
-          <p>It cannot add pictures until it may write there as well.</p>
-        ) : (
-          <p>{NO_ANSWER}</p>
-        )}
+        <p>{answered ? readOnly.text : noAnswer}</p>
         <p className="adding-soft">
-          Give the user that runs Artwall permission to write in the folder.{" "}
-          {isHomeAssistantApp ? (
-            <>
-              In Home Assistant, switch <strong>Read-only</strong> off for the
-              storage with your art, and start Artwall again.
-            </>
-          ) : (
-            "In Docker, also take “read_only” or “readonly” away from the art folder, and start Artwall again."
-          )}
+          {isHomeAssistantApp
+            ? readOnly.inHomeAssistant((words) => <strong>{words}</strong>)
+            : readOnly.inDocker}
         </p>
       </div>
     </StepWithoutPicture>

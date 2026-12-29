@@ -1,6 +1,9 @@
 /** How far connecting a TV is, in words, with what the user can do. */
 
-import type { Frame, FrameProblem } from "@/lib/framesApi";
+import { frameProblem, frameProblemCode } from "@/lib/frameWords";
+import type { Frame } from "@/lib/framesApi";
+import type { SharedMessages } from "@/lib/language/messages";
+import type { FrameWords } from "./messages";
 import type { LinkStep } from "./useFrameLink";
 
 /** What the button beside the words does. */
@@ -17,111 +20,104 @@ export interface LinkWords {
   help?: boolean;
 }
 
-const DENIED = ["denied", "unanswered", "no-art-mode"];
-const WRONG = ["no-address", "nothing", "not-frame", "twice"];
+type Code = ReturnType<typeof frameProblemCode>;
 
-const TRY_AGAIN = { label: "Try again", does: "try-again" } as const;
-const ASK_AGAIN = { label: "Ask again", does: "connect" } as const;
+/** What asking on the TV once more helps with. */
+const ASKS_AGAIN: Code[] = [
+  "connecting-denied",
+  "connecting-unanswered",
+  "frame-refuses-art",
+];
+const NO_ADDRESS = "tv-address-not-accepted";
+const TWICE = "tv-connected-already";
+const WRONG: Code[] = [
+  NO_ADDRESS,
+  "nothing-at-address",
+  "tv-is-no-frame",
+  TWICE,
+];
 
-function problemWords({ kind, title, advice }: FrameProblem): LinkWords {
-  const words: LinkWords = { state: "trouble", title, more: advice };
-  if (DENIED.includes(kind)) {
-    return { ...words, action: ASK_AGAIN };
-  }
-  const known = kind === "twice" || kind === "no-address";
-  return {
-    ...words,
-    wrong: WRONG.includes(kind),
-    help: kind !== "asleep" && kind !== "twice",
-    action: known ? undefined : TRY_AGAIN,
+export function linkWords(
+  step: LinkStep,
+  frame: Frame | null,
+  { link }: FrameWords,
+  shared: SharedMessages,
+): LinkWords {
+  const tryAgain = { label: shared.tryAgain, does: "try-again" } as const;
+  const askAgain = { label: link.askAgain, does: "connect" } as const;
+
+  const problemWords = (error: Error): LinkWords => {
+    const { title, advice } = frameProblem(error, shared);
+    const code = frameProblemCode(error);
+    const words: LinkWords = { state: "trouble", title, more: advice };
+    if (ASKS_AGAIN.includes(code)) {
+      return { ...words, action: askAgain };
+    }
+    const known = code === TWICE || code === NO_ADDRESS;
+    return {
+      ...words,
+      wrong: WRONG.includes(code),
+      help: code !== "frame-asleep" && code !== TWICE,
+      action: known ? undefined : tryAgain,
+    };
   };
-}
 
-/** A connected Frame, as it answered when it was asked last. */
-function frameWords(frame: Frame, moved: boolean): LinkWords {
-  switch (frame.state) {
-    case "unknown":
-      return {
-        state: "busy",
-        title: "Looking for your Frame…",
-        more: `At ${frame.address}.`,
-      };
-    case "connected":
-      return {
-        state: "connected",
-        title: "Connected",
-        more: moved
-          ? "This is the same TV, at its new address."
-          : [frame.tv_name, frame.model].filter(Boolean).join(", "),
-      };
-    case "asleep":
-      return {
-        state: "trouble",
-        title: "This Frame is asleep",
-        more: "Turn it on with the remote, and try again.",
-        action: TRY_AGAIN,
-      };
-    case "silent":
-      return {
-        state: "trouble",
-        title: "This Frame does not answer",
-        more: "It may be off. If it is on, it may have a new address: look it up on the TV, and enter it above.",
-        action: TRY_AGAIN,
-        help: true,
-      };
-    case "forgotten":
-      return {
-        state: "trouble",
-        title: "This Frame does not accept Artwall any more",
-        more: "Ask again, and choose Allow with the remote.",
-        action: ASK_AGAIN,
-      };
-  }
-}
+  /** A connected Frame, as it answered when it was asked last. */
+  const frameWords = (shown: Frame, moved: boolean): LinkWords => {
+    switch (shown.state) {
+      case "unknown":
+        return { state: "busy", title: link.looking, more: link.at(shown.address) };
+      case "connected":
+        return {
+          state: "connected",
+          title: link.connected,
+          more: moved
+            ? link.moved
+            : [shown.tv_name, shown.model].filter(Boolean).join(", "),
+        };
+      case "asleep":
+        return { state: "trouble", ...link.asleep, action: tryAgain };
+      case "silent":
+        return { state: "trouble", ...link.silent, action: tryAgain, help: true };
+      case "forgotten":
+        return { state: "trouble", ...link.forgotten, action: askAgain };
+    }
+  };
 
-export function linkWords(step: LinkStep, frame: Frame | null): LinkWords {
   switch (step.at) {
     case "rest":
     case "moved":
-      if (frame) {
-        return frameWords(frame, step.at === "moved");
-      }
-      return {
-        state: "none",
-        title: "Not connected yet",
-        more: "Enter the address. Artwall then looks for your Frame there.",
-        help: true,
-      };
+      return frame
+        ? frameWords(frame, step.at === "moved")
+        : { state: "none", ...link.none, help: true };
     case "typing":
       return {
         state: "none",
-        title: frame ? "Another address" : "Not connected yet",
-        more: "Enter the address. Artwall then looks for your Frame there.",
+        ...(frame ? link.another : link.none),
         help: true,
       };
     case "looking":
     case "checking":
       return {
         state: "busy",
-        title: "Looking for your Frame…",
-        more: `At ${step.at === "looking" ? step.address : frame?.address}.`,
+        title: link.looking,
+        more: link.at(
+          step.at === "looking" ? step.address : (frame?.address ?? ""),
+        ),
         help: true,
       };
     case "found":
       return {
         state: "connected",
-        title: `Found ${step.tv.name}`,
-        more: frame
-          ? `This is not your ${frame.name}. Connect it, and it becomes a Frame of its own.`
-          : "Take the remote. The TV is going to ask whether Artwall may connect.",
-        action: { label: "Connect", does: "connect" },
+        title: link.found(step.tv.name),
+        more: frame ? link.foundOther(frame.name) : link.foundNew,
+        action: { label: link.connect, does: "connect" },
       };
     case "asking":
       return {
         state: "busy",
-        title: "Look at your TV",
-        more: "Choose Allow with the remote. The question goes away by itself after a while.",
-        action: { label: "Stop", does: "stop" },
+        ...link.asking,
+        action: { label: link.stop, does: "stop" },
       };
     case "problem":
       return problemWords(step.problem);

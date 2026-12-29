@@ -9,13 +9,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.advice import GIVE_UP, LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import names_another_artist
-from artwall.curator.curating.texts import MAX_SOURCE_NAME
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
+from artwall.curator.texts import MAX_SOURCE_NAME
 from artwall.curator.workbench import Workbench
-from artwall.lookup.found_text import shortened
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.found_text import shortened
+from artwall.lookup.results.recent import FoundResult
 
 LOOK_FIRST = f" {LOOK_AT_BOTH} Save only then."
 OTHER_ARTIST = (
@@ -31,19 +33,6 @@ NO_PICTURE = (
     " It has no picture to compare. Unless another result is the same work, say “no"
     " clear match”, with this one among those you considered."
 )
-# What the notes tell the user about a match that is not confirmed.
-GAVE_NO_PICTURE = "Match not confirmed: {source} gave no picture to compare."
-NOTES_NOT_RECOGNIZED = (
-    "Match not confirmed: Artwall did not recognize your work in the picture from"
-    " {source}"
-)
-NOTES_NOT_COMPARED = (
-    "Match not confirmed: Artwall did not compare your work with the picture from"
-    " {source}"
-)
-# How either of these two goes on.
-CURATOR_LOOKED = ". The Curator looked at both pictures and found it the same."
-CURATOR_DID_NOT_LOOK = ", and the Curator did not look at both pictures."
 
 
 def is_recognized(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
@@ -114,23 +103,24 @@ def was_not_recognized(
 
 def why_not_confirmed(
     workbench: Workbench, artwork_id: str, match: Sequence[FoundResult]
-) -> str:
+) -> tuple[ToldCode, ...]:
     """Return what the notes tell about a match, or nothing when Artwall recognized the
     work in its picture. The match is given as it was found and with its details, which
     can come with another address of the picture that was compared."""
     if any(is_recognized(workbench, artwork_id, one) for one in match):
-        return ""
+        return ()
+    source = shortened(match[-1].picture_source, MAX_SOURCE_NAME)
     if not any(one.result.picture for one in match):
-        why = GAVE_NO_PICTURE
-    else:
-        why = (
-            NOTES_NOT_RECOGNIZED
-            if was_not_recognized(workbench, artwork_id, match)
-            else NOTES_NOT_COMPARED
-        )
-        looked = any(has_seen_both(workbench, artwork_id, one) for one in match)
-        why += CURATOR_LOOKED if looked else CURATOR_DID_NOT_LOOK
-    return why.format(source=shortened(match[-1].picture_source, MAX_SOURCE_NAME))
+        return (told("match-without-picture", source=source),)
+    looked = any(has_seen_both(workbench, artwork_id, one) for one in match)
+    return (
+        told("match-not-recognized", source=source)
+        if was_not_recognized(workbench, artwork_id, match)
+        else told("match-not-compared", source=source),
+        told("curator-saw-both-pictures")
+        if looked
+        else told("curator-saw-not-both-pictures"),
+    )
 
 
 def check_artist(

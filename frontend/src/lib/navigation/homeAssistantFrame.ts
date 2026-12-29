@@ -1,4 +1,4 @@
-import { isRecord } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { fromAddress, toAddress } from "./addressText";
 import { PREFIX, withoutPrefix, withPrefix } from "./prefix";
 

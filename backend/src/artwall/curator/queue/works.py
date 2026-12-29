@@ -6,9 +6,11 @@ from __future__ import annotations
 import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypedDict
 
-from artwall.curator.workbench import Doing, Step
+from artwall.core.codes import ToldCode
+from artwall.curator.steps import Step
+from artwall.curator.workbench import Doing
 
 # The latest steps that users see.
 STEPS_SHOWN = 4
@@ -22,6 +24,7 @@ class Busy:
 
     artwork_id: str
     title: str
+    title_language: str
     artist: str | None
     started: float = field(default_factory=time.monotonic)
     steps: deque[Step] = field(default_factory=lambda: deque(maxlen=STEPS_SHOWN))
@@ -33,14 +36,21 @@ class Busy:
         return int((time.monotonic() - self.started) // 60)
 
 
+class Ended(TypedDict):
+    """How the Curator ended with a work, for its label."""
+
+    result: str
+    message: ToldCode
+
+
 class Work:
     """How the Curator does with one artwork."""
 
     def __init__(self, waiting: bool) -> None:
         self.waiting = waiting
         self.running = not waiting
-        self.steps: deque[str] = deque(maxlen=STEPS_SHOWN)
-        self.ended: dict[str, str] | None = None
+        self.steps: deque[ToldCode] = deque(maxlen=STEPS_SHOWN)
+        self.ended: Ended | None = None
 
     def status(self) -> dict[str, Any]:
         return {

@@ -229,3 +229,26 @@ def test_a_source_that_asks_to_wait_does_not_lose_the_match(
 
     [silent] = named(script)["sources_with_title"]["sources"]
     assert silent["problem"] == "Museum 1 took too long to answer."
+
+
+@pytest.mark.usefixtures("artvee")
+def test_the_curator_tells_which_language_the_title_on_a_page_is_in(
+    client: TestClient, scripts: list[Script], welle: str
+) -> None:
+    script = Script(
+        [
+            SEARCH_SOURCES,
+            searching_web(welle),
+            reading("artvee.com"),
+            looking_at_lead(welle, "artvee.com"),
+            naming("artvee.com", title_language="German", title=FROM_ARTVEE),
+            saving_named(title="Waves", title_language="de"),
+        ]
+    )
+    scripts.append(script)
+    assert curated(client, welle)["result"] == "curated"
+
+    assert "name_missing" not in script.answers[-1]
+    titles = details(client, welle)["texts"]["title"]
+    assert titles["by_language"] == {"en": "Waves"}
+    assert (titles["others"], titles["made_from"]) == (["de", "und"], "de")

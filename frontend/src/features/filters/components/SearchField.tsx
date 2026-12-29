@@ -3,7 +3,11 @@ import { activeFilterList, type ActiveFilter } from "@/features/filters/lib/filt
 import FilterTokens from "./FilterTokens";
 import { smallTextWidth } from "@/lib/headingFit";
 import { SearchIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "@/features/filters/messages";
 import { useElementSize } from "@/hooks/useElementSize";
+import type { FilterCalls } from "@/lib/nameFilters";
 import type { ChangeFilters, FilterState } from "@/lib/wallState";
 
 // As in .search-field and .filter-token.
@@ -18,6 +22,8 @@ const WORDS_SPACE = 88;
 
 interface SearchFieldProps {
   filters: FilterState;
+  /** What those are called that can end in an ID. */
+  called: FilterCalls;
   placeholder: string;
   /** Whether text can be measured. */
   fontsReady: boolean;
@@ -55,6 +61,7 @@ function fittingTokens(active: ActiveFilter[], fieldWidth: number): number {
 /** Search the wall. The filters that are on stand in the field as tokens. */
 export default function SearchField({
   filters,
+  called,
   placeholder,
   fontsReady,
   onFiltersChange,
@@ -66,7 +73,9 @@ export default function SearchField({
 }: SearchFieldProps) {
   const [field, setField] = useState<HTMLElement | null>(null);
   const { width } = useElementSize(field);
-  const active = activeFilterList(filters);
+  const words = useMessages(messages);
+  const { labels } = useMessages(sharedMessages);
+  const active = activeFilterList(filters, labels, called);
   const fitting = fontsReady ? fittingTokens(active, width) : 0;
   const others = active.length - fitting;
 
@@ -99,13 +108,11 @@ export default function SearchField({
         <button
           type="button"
           className="filter-token"
-          aria-label={`Show all ${active.length} filters`}
+          aria-label={words.active.showAll(active.length)}
           onClick={onShowAll}
         >
           <span>
-            {fitting > 0
-              ? `+${others}`
-              : `${others} ${others === 1 ? "filter" : "filters"}`}
+            {fitting > 0 ? `+${others}` : words.active.count(others)}
           </span>
         </button>
       )}
@@ -115,7 +122,7 @@ export default function SearchField({
         type="search"
         enterKeyHint="search"
         autoComplete="off"
-        aria-label="Search artwork by title, artist, or path"
+        aria-label={words.search}
         value={filters.query}
         onFocus={onUse}
         onKeyDown={handleKey}

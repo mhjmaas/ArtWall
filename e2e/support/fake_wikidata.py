@@ -63,9 +63,10 @@ def work(
     }
 
 
-def name(english: str) -> dict[str, Any]:
-    """Return an item that is only referred to, such as an artist or a movement."""
-    return work({"en": english}, kind=HUMAN)
+def name(english: str, **others: str) -> dict[str, Any]:
+    """Return an item that is only referred to, such as an artist or a movement, with
+    its names in other languages."""
+    return work({"en": english, **others}, kind=HUMAN)
 
 
 BEDROOM = work(

@@ -6,27 +6,21 @@ import asyncio
 import json
 from urllib.parse import urlencode
 
-from artwall.lookup.client import (
+from artwall.core.codes import told
+from artwall.lookup.asking.client import (
     MAX_ANSWER_BYTES,
-    TEMPORARY_STATUSES,
     Answered,
-    SourceBusyError,
     SourceClient,
-    SourceError,
 )
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.etiquette import etiquette_of, limits_of
-from artwall.lookup.pace import Priority
-from artwall.lookup.source import Codes, Source
-from artwall.lookup.spent import SourceSpentError
-from artwall.lookup.stored_key import StoredKey
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.etiquette import etiquette_of, limits_of
+from artwall.lookup.asking.failing import TEMPORARY_STATUSES
+from artwall.lookup.asking.pace import Priority
+from artwall.lookup.exceptions import SourceBusyError, SourceError, SourceSpentError
+from artwall.lookup.sources.source import Codes, Source
+from artwall.lookup.sources.stored_key import StoredKey
 from artwall.lookup.wikiart.hours import HourSpentError
 from artwall.lookup.wikiart.sessions import KeysRefusedError
-
-REFUSED = "WikiArt does not accept your keys. Copy them again under Metadata sources."
-NO_KEYS = "WikiArt needs your free keys. Add them under Metadata sources."
-UNREACHABLE = "WikiArt could not be reached. Try again later."
-BLOCKED = "WikiArt refused to answer. Try again later."
 
 SIGN_IN = "sign-in"
 PICTURE = "picture"
@@ -86,7 +80,11 @@ class WikiArtClient(SourceClient):
                     raise
                 # The session may have ended, which WikiArt does not announce.
                 if not sessions.ended(session):
-                    raise SourceError("address", BLOCKED) from None
+                    raise SourceError(
+                        "address",
+                        told("source-refuses", source=self._source.name),
+                        "WikiArt refused to answer. Try again later.",
+                    ) from None
             else:
                 sessions.worked(session)
                 return body
@@ -98,14 +96,23 @@ class WikiArtClient(SourceClient):
     async def _session(self) -> str:
         """Return the session that all requests share, or sign in for it."""
         if self._source.codes is None:
-            raise SourceError("key", NO_KEYS)
+            raise SourceError(
+                "key",
+                told("wikiart-keys-missing"),
+                "WikiArt needs your free keys. Add them under Metadata sources.",
+            )
         while True:
             try:
                 session = await self._courtesy.sessions.get(
                     self._source.codes, self._sign_in
                 )
             except KeysRefusedError:
-                raise SourceError("key", REFUSED) from None
+                raise SourceError(
+                    "key",
+                    told("wikiart-keys-refused"),
+                    "WikiArt does not accept your keys. Copy them again under"
+                    " Metadata sources.",
+                ) from None
             except SourceBusyError as busy:
                 if self._priority is Priority.BY_HAND or isinstance(
                     busy, SourceSpentError
@@ -167,8 +174,9 @@ class WikiArtClient(SourceClient):
                 # Pictures come from other servers, which only have a pace.
                 await asyncio.to_thread(hours.request, per_hour, self._priority)
         except HourSpentError as spent:
-            what = "check keys" if label == SIGN_IN else "be asked"
-            raise SourceSpentError(source.name, spent.again_at, what) from None
+            raise SourceSpentError(
+                source.name, spent.again_at, checking_keys=label == SIGN_IN
+            ) from None
 
     def _keep_out(self, session: str | None) -> None:
         codes = self._source.codes
@@ -193,4 +201,9 @@ def _problem(answered: Answered) -> str:
 
 
 def _not_signed_in(*, temporary: bool) -> SourceError:
-    return SourceError("address", UNREACHABLE, temporary=temporary)
+    return SourceError(
+        "address",
+        told("source-unreachable", source="WikiArt"),
+        "WikiArt could not be reached. Try again later.",
+        temporary=temporary,
+    )

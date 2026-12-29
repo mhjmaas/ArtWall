@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -99,16 +99,18 @@ def picture_in_frame(page: Page) -> dict[str, float]:
 
 def showing_steps(
     page: Page,
-    told: dict[str, Any],
-    steps: list[str],
+    status: dict[str, Any],
+    steps: list[dict[str, Any]],
     doing: dict[str, Any] | None,
-    failed: Collection[str] = (),
+    failed: Sequence[dict[str, Any]] = (),
 ) -> None:
     """Have the page hear, from its next visit on, that the Curator is at the first
-    work that it is busy with in told, after these steps, of which some failed."""
-    busy, *others = told["busy"]
-    taken = [{"text": step, "failed": step in failed} for step in steps]
-    telling(page, {**told, "busy": [{**busy, "steps": taken, "doing": doing}, *others]})
+    work that it is busy with in this status, after these steps, of which some
+    failed."""
+    busy, *others = status["busy"]
+    taken = [{"told": step, "failed": step in failed} for step in steps]
+    changed = {**busy, "steps": taken, "doing": doing}
+    telling(page, {**status, "busy": [changed, *others]})
 
 
 def telling(page: Page, status: dict[str, Any]) -> None:
@@ -122,6 +124,46 @@ def telling(page: Page, status: dict[str, Any]) -> None:
 
     page.unroute("**/api/curator/queue/events")
     page.route("**/api/curator/queue/events", answer)
+
+
+def chip(page: Page) -> Locator:
+    """Return the words about the Curator on the ledge of the wall."""
+    return page.locator(".curating-chip")
+
+
+def try_again(page: Page) -> Locator:
+    """Return the buttons that translate once more what did not work, in any
+    language."""
+    return progress(page).locator(".queue-problems button")
+
+
+def no_model_page(page: Page, status: dict[str, Any]) -> None:
+    """Open the Curator's page while the queue tells that there is no model."""
+    telling(page, status)
+    page.goto("/curator", wait_until="domcontentloaded")
+    page.get_by_text("Connect a model", exact=True).wait_for()
+
+
+def an_order(**more: Any) -> dict[str, Any]:
+    """Return how far a large order for Dutch is, at its works unless told otherwise."""
+    return {
+        "leads": "translating",
+        "translating": {
+            "language": "nl",
+            "step": "works",
+            "is_order": True,
+            "works": 73_480,
+            "done": 12_480,
+            "to_do": 61_000,
+            "failed": 3,
+            "without_title": 41,
+            "names": 6_500,
+            "names_done": 6_500,
+            "seconds_left": 5 * 24 * 60 * 60,
+            "after_that": [],
+            **more,
+        },
+    }
 
 
 # Stands in for the events of the queue, so that a test says when each one comes.

@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { Frames } from "@/hooks/useFrames";
-import { fieldProblems } from "@/lib/api";
+import { frameProblemCode } from "@/lib/frameWords";
+import { asError } from "@/lib/requestErrors";
 import {
   checkFrame,
   connectFrame,
   connectFrameAgain,
-  frameProblem,
   lookForTv,
   moveFrame,
   stopConnecting,
   type FoundTv,
   type Frame,
-  type FrameProblem,
 } from "@/lib/framesApi";
 
 /** An address that is complete, so that Artwall can look there without waiting for
@@ -34,7 +33,7 @@ export type LinkStep =
   | { at: "asking"; address: string }
   /** The Frame is at the address that was entered for it. */
   | { at: "moved" }
-  | { at: "problem"; address: string; problem: FrameProblem };
+  | { at: "problem"; address: string; problem: Error };
 
 export interface FrameLink {
   /** What is in the field. */
@@ -94,13 +93,9 @@ export function useFrameLink({
         ? { at: "moved" }
         : { at: "found", address: entered, tv: told.found };
     };
-    found().then(show, (reason: unknown) => {
-      const { address: wrong } = fieldProblems(reason);
-      const problem = wrong
-        ? { kind: "no-address", title: "This is not an address", advice: wrong }
-        : frameProblem(reason);
-      show({ at: "problem", address: entered, problem });
-    });
+    found().then(show, (reason: unknown) =>
+      show({ at: "problem", address: entered, problem: asError(reason) }),
+    );
   };
 
   const enter = (typed: string) => {
@@ -129,9 +124,9 @@ export function useFrameLink({
         onAsking?.(null);
       },
       (reason: unknown) => {
-        const problem = frameProblem(reason);
+        const problem = asError(reason);
         setStep(
-          problem.kind === "stopped"
+          frameProblemCode(problem) === "connecting-stopped"
             ? before
             : { at: "problem", address: asked, problem },
         );
@@ -163,7 +158,7 @@ export function useFrameLink({
             setStep({
               at: "problem",
               address: frame.address,
-              problem: frameProblem(reason),
+              problem: asError(reason),
             }),
         );
       }

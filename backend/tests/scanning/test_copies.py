@@ -138,7 +138,7 @@ def test_removing_needs_both_numbers(
     else:
         assert (answer.status_code, answer.json()["detail"]) == (
             409,
-            "1 work and 1 copy are missing now, so nothing was removed.",
+            {"code": "other-works-missing", "values": {"works": 1, "copies": 1}},
         )
         assert missing(client) == (1, 1)
     assert detail(client)["title"] == "Mine"

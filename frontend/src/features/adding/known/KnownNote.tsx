@@ -1,5 +1,7 @@
+import { useMessages } from "@/hooks/useMessages";
 import { hangs, knownWords, type KnownPicture } from "./known";
 import KnownWork, { type DetailsOfWork, type OpenWork } from "./KnownWork";
+import { messages } from "./messages";
 
 interface KnownNoteProps {
   /** Null while nothing is known, or for a new picture. */
@@ -19,7 +21,8 @@ export default function KnownNote({
   way,
   details,
 }: KnownNoteProps) {
-  const words = known && knownWords(known, isCropped);
+  const say = useMessages(messages);
+  const words = known && knownWords(known, isCropped, say);
   return (
     <div role="status" className="known-status">
       {known && words && (

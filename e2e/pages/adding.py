@@ -67,10 +67,10 @@ def wall_to_add_to(
         yield page
 
 
-def plus(page: Shown) -> Locator:
+def plus(page: Shown, name: str = "Add a picture") -> Locator:
     """Return the button on the ledge that opens the choice of a file."""
     # An empty wall has another button with this name.
-    return page.locator(".wall-tools").get_by_role("button", name="Add a picture")
+    return page.locator(".wall-tools").get_by_role("button", name=name)
 
 
 def choose(page: Page, button: Locator, chosen: FilePayload | Path) -> None:
@@ -86,9 +86,9 @@ def add(page: Page, chosen: FilePayload | Path) -> None:
     label(page).wait_for()
 
 
-def label(page: Shown) -> Locator:
+def label(page: Shown, name: str = "Your picture") -> Locator:
     """Return the label beside or below the Frame."""
-    return page.get_by_role("region", name="Your picture")
+    return page.get_by_role("region", name=name)
 
 
 def hung(page: Shown) -> Locator:
@@ -137,9 +137,9 @@ def details(page: Shown) -> Locator:
     return page.get_by_role("region", name="Details", exact=True)
 
 
-def folder_button(page: Shown) -> Locator:
+def folder_button(page: Shown, name: str = "Folder") -> Locator:
     """Return the button with the folder that the picture goes in."""
-    return page.get_by_role("button", name=re.compile("^Folder "))
+    return page.get_by_role("button", name=re.compile(f"^{name} "))
 
 
 def folder_list(page: Shown) -> Locator:
@@ -150,6 +150,26 @@ def folder_list(page: Shown) -> Locator:
 def folder_row(page: Shown, name: str) -> Locator:
     """Return a folder in the list."""
     return folder_list(page).get_by_role("button", name=re.compile(f"^{name}"))
+
+
+def folder_choice(page: Shown, name: str) -> Locator:
+    """Return a folder in the list in any language, without the way to open it."""
+    return page.locator(".folder-choice", has_text=name)
+
+
+def whole_page(page: Shown) -> Locator:
+    """Return all of the page for adding a picture, with its ledge."""
+    return page.locator(".adding-page")
+
+
+def second_step(page: Shown) -> Locator:
+    """Return the form of the second step with its buttons, in any language."""
+    return page.locator(".adding-work")
+
+
+def added_card(page: Shown) -> Locator:
+    """Return the card that tells that a picture was added."""
+    return page.locator(".added-card")
 
 
 def names_in_list(page: Shown) -> list[str]:

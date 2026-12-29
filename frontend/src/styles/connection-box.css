@@ -17,10 +17,20 @@
     background: var(--color-field);
   }
 
-  /* High enough for a finger, without making the box higher. */
+  /* High enough for a finger, without making the box higher. Where its words leave too
+     little room for those beside it, it goes below them. */
   .connection-box > .text-link {
     flex: none;
     margin-block: -11px;
+    margin-inline-start: auto;
+  }
+
+  .connection-box:has(> .text-link) {
+    flex-wrap: wrap;
+
+    & > .connection-words {
+      flex-basis: 10rem;
+    }
   }
 
   /* With a button for the next step. */

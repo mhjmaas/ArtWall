@@ -85,17 +85,24 @@ class Recognizer:
                     self._answers.popitem(last=False)
             return answer
 
-    async def works_like(self, id_: str) -> list[ArtworkRecord] | None:
-        """Return the works on the wall that a picture shows, the closest first. None
-        when that is not known yet after a while."""
+    async def works_like(
+        self, id_: str, language: str | None = None
+    ) -> list[ArtworkRecord] | None:
+        """Return the works on the wall that a picture shows, the closest first, as they
+        show in the chosen language or in another one. None when that is not known yet
+        after a while."""
         answer = asyncio.wrap_future(self.begin(id_))
         done, _ = await asyncio.wait({answer}, timeout=ANSWER_SECONDS)
         if not done:
             return None
-        return await run_in_threadpool(self._still_hanging, answer.result())
+        return await run_in_threadpool(self._still_hanging, answer.result(), language)
 
-    def _still_hanging(self, hashes: Sequence[str]) -> list[ArtworkRecord]:
-        works = (self._catalog.get(make_artwork_id(sha256)) for sha256 in hashes)
+    def _still_hanging(
+        self, hashes: Sequence[str], language: str | None
+    ) -> list[ArtworkRecord]:
+        works = (
+            self._catalog.get(make_artwork_id(sha256), language) for sha256 in hashes
+        )
         return [work for work in works if work is not None]
 
     def _look(self, id_: str) -> tuple[str, ...]:

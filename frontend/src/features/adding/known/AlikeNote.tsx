@@ -1,5 +1,7 @@
+import { useMessages } from "@/hooks/useMessages";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import KnownWork, { type DetailsOfWork, type OpenWork } from "./KnownWork";
+import { messages } from "./messages";
 import type { LongWait } from "./useLongWait";
 
 /** The works that the picture shows too, in another file, with what can be done with each
@@ -23,17 +25,18 @@ export default function AlikeNote({
   wayTo,
   detailsOf,
 }: WorksAlike) {
+  const { alike } = useMessages(messages);
   return (
     <div role="status" className="known-status">
       {works.length === 0 && wait && (
         <p className="known-wait" data-ending={wait === "ending" || undefined}>
-          Checking whether you have this already…
+          {alike.looking}
         </p>
       )}
       {works.length > 0 && (
         <div className="known-note">
-          <h2>You may have this already</h2>
-          <p>You can add this one too, as a work of its own.</p>
+          <h2>{alike.title}</h2>
+          <p>{alike.text}</p>
           {works.map((work) => (
             <KnownWork
               key={work.id}

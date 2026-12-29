@@ -13,8 +13,10 @@ import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from inspect import isawaitable
 from typing import Any
 
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import (
     BinaryContent,
     ModelMessage,
@@ -26,7 +28,10 @@ from pydantic_ai.messages import (
     UserPromptPart,
     is_retry,
 )
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from artwall.curator.model.trial import READY_PROMPT
 
 Calls = list[tuple[str, dict[str, Any]]]
 # A turn: tool calls by name and arguments, a program as text, or what makes the
@@ -132,3 +137,34 @@ def _read(content: Any) -> Any:
         except json.JSONDecodeError:
             return content
     return content
+
+
+def asks_whether_it_is_there(messages: list[ModelMessage]) -> bool:
+    """Tell whether this is the tiny question that Artwall asks a model which gave no
+    answer about something."""
+    return READY_PROMPT in str(messages[0])
+
+
+def next_of(scripts: list[Script | Model]) -> FunctionModel:
+    """Return a model that takes the next script, or model, at its first request about
+    a task. It answers the tiny question as long as any waits: without one, it is
+    away."""
+    taken: list[Callable[..., Any]] = []
+
+    async def answer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if asks_whether_it_is_there(messages):
+            if not scripts:
+                raise ModelHTTPError(503, "fake", "Unavailable")
+            return ModelResponse(parts=[TextPart("Ready.")])
+        if not taken:
+            one = scripts.pop(0)
+            model = one.model() if isinstance(one, Script) else one
+            assert isinstance(model, FunctionModel)
+            assert model.function is not None
+            # Not the model itself, which would count the words of every request again.
+            taken.append(model.function)
+        said = taken[0](messages, info)
+        found: ModelResponse = await said if isawaitable(said) else said
+        return found
+
+    return FunctionModel(answer)

@@ -1,4 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { messages } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 /** How many matches of one kind there is room for. */
 export const MATCH_LIMIT = 7;
@@ -9,14 +12,19 @@ export interface RowFocus {
   onFocus: () => void;
 }
 
+export interface ShowAll {
+  name: string;
+  run: () => void;
+}
+
 export interface MatchColumn {
   title: string;
   /** How many there are, of which only the first are rows. Left out when the
    * rows are all of them. */
   total?: number;
   rows: { id: string; content: (focus: RowFocus) => ReactNode }[];
-  /** Go on to all of them. */
-  onShowAll?: () => void;
+  /** The way to all of them, with its name for screen readers. */
+  showAll?: ShowAll;
   /** Takes more room than the others. */
   wide?: boolean;
   /** Says why there are no rows. */
@@ -65,7 +73,7 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
 
   return (
     <div ref={listRef} className="match-columns" onKeyDown={handleKey}>
-      {columns.map(({ title, total, rows, onShowAll, wide, error }) => (
+      {columns.map(({ title, total, rows, showAll, wide, error }) => (
         <section
           key={title}
           className="match-column"
@@ -75,10 +83,9 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
             <h3>{title}</h3>
             {total !== undefined && (
               <MatchTotal
-                title={title}
                 total={total}
                 shown={rows.length}
-                onShowAll={onShowAll}
+                showAll={showAll}
               />
             )}
           </header>
@@ -100,25 +107,25 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
 }
 
 interface MatchTotalProps {
-  title: string;
   total: number;
   shown: number;
-  onShowAll?: () => void;
+  showAll?: ShowAll;
 }
 
 /** How many a column has, which leads to all of them when they do not fit. */
-function MatchTotal({ title, total, shown, onShowAll }: MatchTotalProps) {
-  const count = total.toLocaleString("en-GB");
-  return total > shown && onShowAll ? (
+function MatchTotal({ total, shown, showAll }: MatchTotalProps) {
+  const { matches } = useMessages(messages);
+  const { number } = useMessages(sharedMessages);
+  return total > shown && showAll ? (
     <button
       type="button"
       className="text-link"
-      aria-label={`Show all ${count} ${title.toLowerCase()}`}
-      onClick={onShowAll}
+      aria-label={showAll.name}
+      onClick={showAll.run}
     >
-      All {count}
+      {matches.all(total)}
     </button>
   ) : (
-    <span>{count}</span>
+    <span>{number(total)}</span>
   );
 }

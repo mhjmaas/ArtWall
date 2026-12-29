@@ -29,7 +29,6 @@ from support.files import file_snapshot, make_image
 from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE, SMALL_PHONE, TABLET
 from support.waiting import wait_until
 
-# As the server says them, which the tests of the API check.
 SHUT = (
     "Artwall cannot write in “Albums”. Choose another folder, or allow it and try "
     "again."
@@ -46,7 +45,7 @@ AWAY = (
 
 @pytest.mark.parametrize("window", [DESKTOP, PHONE])
 @pytest.mark.parametrize(
-    ("status", "kind", "message"),
+    ("status", "code", "message"),
     [(409, "folder-shut", SHUT), (507, "folder-full", FULL)],
 )
 def test_a_problem_stands_by_the_folder_until_another_one_is_chosen(
@@ -55,14 +54,15 @@ def test_a_problem_stands_by_the_folder_until_another_one_is_chosen(
     tmp_path: Path,
     window: dict[str, int],
     status: int,
-    kind: str,
+    code: str,
     message: str,
 ) -> None:
     with wall_to_add_to(browser, art_root, tmp_path) as page:
         page.route(
             SAVING,
             lambda route: route.fulfill(
-                status=status, json={"detail": {"kind": kind, "message": message}}
+                status=status,
+                json={"detail": {"code": code, "values": {"folder": "Albums"}}},
             ),
         )
         add(page, picture(800, 600))

@@ -3,41 +3,39 @@
 from __future__ import annotations
 
 from artwall.curator.situations import Situation
+from artwall.curator.steps import CouldNot, Step, Why
 
 
 class NoModelError(Exception):
     """There is no model to run a task on."""
 
 
-# What a user is told who asks the Curator for work without a model.
-NO_MODEL = "Connect the Curator’s model first."
-
-
 class ToolProblemError(Exception):
-    """What the model asked a tool for cannot be done. It is told why, and can try
-    something else. A task can have advice for the situation, if one is given."""
+    """The model did not get what it asked a tool for. The message tells it why, so that
+    it can try something else, and the step tells users."""
 
     def __init__(
-        self, doing: str, message: str, situation: Situation | None = None
+        self, step: Step, message: str, situation: Situation | None = None
     ) -> None:
+        """Take a situation for which a task can have advice, if there is one."""
         super().__init__(message)
-        self.step = f"Could not {doing}: {message}"
+        self.step = step
         self.situation = situation
+
+
+class CouldNotError(ToolProblemError):
+    """What the model asked for cannot be done, and users hear why too."""
+
+    def __init__(
+        self, could_not: CouldNot, why: Why, situation: Situation | None = None
+    ) -> None:
+        super().__init__(could_not(why), why.text, situation)
 
 
 class RefusedError(ToolProblemError):
     """The model got something wrong, which Artwall told it to correct. The message
     is for the model alone, so users get a step in their own words. The Curator's log
     has both."""
-
-    def __init__(self, step: str, message: str) -> None:
-        super().__init__("", message)
-        self.step = step
-
-
-# What users hear when the model asks for something that does not exist.
-NOT_THERE = "Asked for something that is not there, and tries another way"
-NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
 
 
 class NoArtworkError(LookupError):

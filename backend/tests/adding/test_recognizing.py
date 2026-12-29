@@ -178,7 +178,7 @@ def test_nothing_is_told_of_a_picture_that_is_gone(wall: TestClient) -> None:
     for id in (dropped, added, "0" * 32):
         answer = wall.get(f"{ADDRESS}/{id}/alike")
         assert answer.status_code == 404
-        assert answer.json()["detail"]["kind"] == "picture-gone"
+        assert answer.json()["detail"]["code"] == "picture-gone"
 
 
 def test_a_picture_from_before_a_restart_is_compared_again(
@@ -189,6 +189,20 @@ def test_a_picture_from_before_a_restart_is_compared_again(
         id = sent(client, as_file(brushwork(2), quality=60))["id"]
     with client_factory() as client:
         assert [work["title"] for work in works_like(client, id)] == ["Work 2"]
+
+
+def test_a_work_is_told_as_a_form_in_another_language_has_it(wall: TestClient) -> None:
+    id = sent(wall, as_file(brushwork(2), quality=60))["id"]
+    [work] = works_like(wall, id)
+    changes = {"title": "Werk twee", "language": "nl"}
+    response = wall.patch(f"/api/art/{work['id']}", json=changes)
+    assert response.status_code == 200
+    # Nobody knows the language of the name of a file, so a Dutch title goes before it.
+    edited = {"title": "Second work", "language": "en"}
+    assert wall.patch(f"/api/art/{work['id']}", json=edited).status_code == 200
+    assert [one["title"] for one in works_like(wall, id)] == ["Second work"]
+    asked = works_like(wall, id, language="nl")
+    assert [one["title"] for one in asked] == ["Werk twee"]
 
 
 @pytest.mark.parametrize("ends", ["cancelled", "saved"])

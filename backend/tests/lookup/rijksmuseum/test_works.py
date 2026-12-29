@@ -7,10 +7,11 @@ from typing import Any
 
 import pytest
 
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.rijksmuseum.works import read_work
-from artwall.lookup.search import SourceResult, search
-from artwall.lookup.source import Source
+from artwall.lookup.search import search
+from artwall.lookup.sources.source import Source
 from support.fake_rijksmuseum import Rijksmuseum, Work, concept, person, text
 
 
@@ -40,6 +41,9 @@ def test_a_work_has_everything_that_the_museum_tells(
         picture="https://iiif.example/1/full/!843,843/0/a.jpg",
         link="https://www.rijksmuseum.nl/en/collection/object/1",
         names=("Het melkmeisje", "The Milkmaid", "De keukenmeid", "De melkmeid"),
+        titles={"en": "The Milkmaid", "nl": "Het melkmeisje"},
+        descriptions={"en": "A maidservant pours milk.", "nl": "Een meisje."},
+        artist_names={"en": "Johannes Vermeer", "nl": "Johannes Vermeer"},
     )
 
 
@@ -48,12 +52,32 @@ def test_dutch_is_better_than_nothing() -> None:
     assert (work["title"], work["description"]) == ("Bloemen", "Een boeket.")
 
 
+def test_texts_and_names_have_the_language_that_the_museum_marks() -> None:
+    """The first one of each, and a number after a name is left out in both."""
+    artist = {
+        **person(""),
+        "http://www.w3.org/2004/02/skos/core#prefLabel": [
+            text("nl", "Rembrandt van Rijn (I)"),
+            text("en", "Rembrandt (I)"),
+        ],
+    }
+    work = read(
+        title=[text("nl", "Bloemen"), text("nl", "Een vaas"), "Flowers"],
+        creator=[person("anonymous"), artist],
+    )
+    assert work["titles"] == {"und": "Flowers", "nl": "Bloemen"}
+    [told] = work["artists"]
+    assert told["names"] == {"en": "Rembrandt", "nl": "Rembrandt van Rijn"}
+
+
 @pytest.mark.parametrize(
     ("name", "artist"),
     [
         ("Utagawa Hiroshige (I)", ["Utagawa Hiroshige"]),
         ("Utagawa Hiroshige (II)", ["Utagawa Hiroshige (II)"]),
         ("anonymous", []),
+        ("Anoniem", []),
+        ("onbekende kunstenaar", []),
     ],
 )
 def test_an_artist_is_only_a_name(name: str, artist: list[str]) -> None:

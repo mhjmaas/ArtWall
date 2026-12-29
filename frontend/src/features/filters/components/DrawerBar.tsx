@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { errorMessage } from "@/lib/api";
+import { messages, type FilterWords } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import { toggleCollection } from "@/features/filters/lib/filterChoices";
 import { deleteSearch, savingObstacle } from "@/features/filters/lib/savedSearches";
 import SaveSearch from "./SaveSearch";
@@ -20,7 +23,27 @@ interface DrawerBarProps {
 /** A question that takes the place of the bar for a while. */
 type Question = { kind: "name" } | { kind: "delete"; name: string };
 
+/** What became of a saved search, until the next one. */
+type Note =
+  | { became: "saved" | "deleted"; name: string }
+  | { became: "not-deleted"; name: string; error: Error };
+
 const OBSTACLE_ID = "saving-obstacle";
+
+function noteWords(
+  note: Note,
+  { saving, deleting }: FilterWords,
+  sharedWords: SharedMessages,
+): string {
+  switch (note.became) {
+    case "saved":
+      return saving.saved(note.name);
+    case "deleted":
+      return deleting.deleted(note.name);
+    case "not-deleted":
+      return deleting.notDeleted(note.name, reasonOf(note.error, sharedWords));
+  }
+}
 
 /** The title of a tab, and what to do with the filters that are on. */
 export default function DrawerBar({
@@ -31,8 +54,10 @@ export default function DrawerBar({
   onSavedSearchesChange,
   onCurate,
 }: DrawerBarProps) {
+  const words = useMessages(messages);
+  const sharedWords = useMessages(sharedMessages);
   const [asking, setAsking] = useState<Question | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const answeredRef = useRef(false);
 
@@ -69,7 +94,7 @@ export default function DrawerBar({
         filters={filters}
         onSaved={(name) => {
           setAsking(null);
-          setNote(`Saved “${name}” to the collections.`);
+          setNote({ became: "saved", name });
           onSavedSearchesChange();
         }}
         onCancel={() => setAsking(null)}
@@ -84,11 +109,13 @@ export default function DrawerBar({
       onFiltersChange(toggleCollection(filters, deletable));
       try {
         await deleteSearch(deletable.name);
-        setNote(`Deleted “${deletable.name}”.`);
+        setNote({ became: "deleted", name: deletable.name });
       } catch (error: unknown) {
-        setNote(
-          `“${deletable.name}” could not be deleted. ${errorMessage(error)}`,
-        );
+        setNote({
+          became: "not-deleted",
+          name: deletable.name,
+          error: asError(error),
+        });
       }
       onSavedSearchesChange();
     };
@@ -96,7 +123,7 @@ export default function DrawerBar({
       <div
         className="drawer-form"
         role="group"
-        aria-label="Delete saved search"
+        aria-label={words.deleting.start}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -106,9 +133,9 @@ export default function DrawerBar({
       >
         <p className="drawer-form-name">
           <span className="font-bold">
-            Delete the saved search “{deletable.name}”?
+            {words.deleting.question(deletable.name)}
           </span>{" "}
-          Its artworks stay.
+          {words.deleting.worksStay}
         </p>
         <div className="flex gap-2">
           <button
@@ -116,7 +143,7 @@ export default function DrawerBar({
             className="button button-filled"
             onClick={() => void remove()}
           >
-            Delete
+            {words.deleting.confirm}
           </button>
           <button
             type="button"
@@ -124,7 +151,7 @@ export default function DrawerBar({
             autoFocus
             onClick={() => setAsking(null)}
           >
-            Keep
+            {words.deleting.keep}
           </button>
         </div>
       </div>
@@ -142,14 +169,14 @@ export default function DrawerBar({
             className="text-link"
             onClick={() => setAsking({ kind: "delete", name: deletable.name })}
           >
-            Delete saved search
+            {words.deleting.start}
           </button>
         )}
         {isFiltered(filters) && (
           <>
             {onCurate && (
               <button type="button" className="text-link" onClick={onCurate}>
-                Curate these
+                {words.curate}
               </button>
             )}
             <button
@@ -164,7 +191,7 @@ export default function DrawerBar({
                 }
               }}
             >
-              Save as collection
+              {words.saving.start}
             </button>
             <button
               type="button"
@@ -175,17 +202,17 @@ export default function DrawerBar({
                 onFiltersChange(initialFilters);
               }}
             >
-              Clear
+              {words.clear}
             </button>
           </>
         )}
       </div>
       <p className="drawer-note" role="status">
-        {note}
+        {note && noteWords(note, words, sharedWords)}
       </p>
       {obstacle && (
         <p id={OBSTACLE_ID} className="drawer-note drawer-reason">
-          {obstacle}
+          {words.saving.obstacles[obstacle]}
         </p>
       )}
     </div>

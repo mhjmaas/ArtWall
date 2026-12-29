@@ -34,10 +34,11 @@ import {
   stillAddingAfter,
 } from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
-import { useDetailCheck } from "./useDetailCheck";
+import { useDetailCheck, type ClosedNote } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
 import { useChosenGroup } from "@/features/wall/hooks/useChosenGroup";
 import { useWallData } from "@/features/wall/hooks/useWallData";
+import { useNamedLocation } from "./useNamedLocation";
 import { useOtherWall } from "./useOtherWall";
 import { useRandomOpening } from "./useRandomOpening";
 import { useWallEntry } from "./useWallEntry";
@@ -66,8 +67,9 @@ export function useNavigation() {
   const anchorRef = useRef(startAnchor);
   const wall = useWallData(startLocation.filters, chosenGroup, anchorRef);
   const { filters, state } = wall;
+  const readLocation = useNamedLocation(filters, wall.namedNow);
   // Why the detail page closed by itself.
-  const [closedNote, setClosedNote] = useState<string | null>(null);
+  const [closedNote, setClosedNote] = useState<ClosedNote | null>(null);
   const goingBackRef = useRef(false);
   // An edit may take its artwork out of the result set, which is no surprise then.
   const editedRef = useRef<string | null>(null);
@@ -91,7 +93,7 @@ export function useNavigation() {
       return;
     }
     leaveEmptyAdding();
-    const location = currentLocation();
+    const location = readLocation();
     const shown = view.detail?.artworkId ? artworkEntry.shown() : null;
     if (shown && view.detail?.artworkId) {
       if (shown === "artwork") {
@@ -161,7 +163,7 @@ export function useNavigation() {
         // At once, and not only when the zoom that may follow changes the page.
         stopTrip();
         otherWall.stop();
-        wallReturnRef.current.followHistory(event, () =>
+        wallReturnRef.current.followHistory(event, readLocation(), () =>
           followHistoryRef.current(),
         );
       }
@@ -232,7 +234,7 @@ export function useNavigation() {
     anchorRef.current = centered(artworkId, position, section);
     setView({
       ...WALL,
-      detail: { artworkId, error: null, section },
+      detail: { artworkId, section },
       moved,
       chosen,
       editing,
@@ -281,10 +283,13 @@ export function useNavigation() {
   const openPage = (path: string, page: Partial<View>) =>
     closeFilters(() => {
       saveWall();
-      pairRef.current = {};
-      pushEntry({ openedFromWall: true }, path);
-      setClosedNote(null);
-      setView({ ...WALL, ...page });
+      wallReturn.turn(() => {
+        wallEntry.cancel(); // Or the wall saves over the address of the page.
+        pairRef.current = {};
+        pushEntry({ openedFromWall: true }, path);
+        setClosedNote(null);
+        setView({ ...WALL, ...page });
+      });
     });
   const pages = pageOpeners({
     artworkEntry,
@@ -293,19 +298,21 @@ export function useNavigation() {
     openPage,
     setView,
     goingBackRef,
+    turn: wallReturn.turn,
   });
 
   /** Open a work that the Curator finished, one entry after its page. */
-  const openDetailFromCurator = (artworkId: string) => {
-    pushEntry({ openedFromWall: false }, detailPath(artworkId, initialFilters));
-    setClosedNote(null);
-    // It may not match the filters that the wall had.
-    wall.returnTo(
-      initialFilters,
-      centered(artworkId, positionOf(state, { artworkId })),
-    );
-    setView({ ...WALL, detail: { artworkId, error: null } });
-  };
+  const openDetailFromCurator = (artworkId: string) =>
+    wallReturn.turn(() => {
+      pushEntry({ openedFromWall: false }, detailPath(artworkId, initialFilters));
+      setClosedNote(null);
+      // It may not match the filters that the wall had.
+      wall.returnTo(
+        initialFilters,
+        centered(artworkId, positionOf(state, { artworkId })),
+      );
+      setView({ ...WALL, detail: { artworkId } });
+    });
 
   /** Open the work that a picture became or was already, in the place of adding it. */
   const openAdded = (artworkId: string) => {
@@ -412,17 +419,12 @@ export function useNavigation() {
     };
     if (outside) {
       anchorRef.current = null;
-      if (view.adding) {
-        wallReturn.close(leave);
-      } else {
-        leave();
-      }
-    } else {
-      wallReturn.close(() => {
-        leave();
-        wallEntry.movedOnWall();
-      });
+      return wallReturn.closeUnplaced(leave);
     }
+    wallReturn.close(() => {
+      leave();
+      wallEntry.movedOnWall();
+    });
   };
 
   const missing = useDetailCheck({
@@ -436,9 +438,11 @@ export function useNavigation() {
       if (wasOpenedFromWall()) {
         closePage();
       } else {
-        // Its address leads nowhere now.
-        replaceEntry({ anchor: anchorRef.current }, wallPath(filters));
-        setView(WALL);
+        wallReturn.closeUnplaced(() => {
+          // Its address leads nowhere now.
+          replaceEntry({ anchor: anchorRef.current }, wallPath(filters));
+          setView(WALL);
+        });
       }
     },
   });
@@ -487,6 +491,8 @@ export function useNavigation() {
     setupWays: setupEntries.ways,
     openDetailFromCurator,
     openAdded,
+    /** Open a work that hangs already from the page that adds a picture. */
+    openKnown: (id: string) => wallReturn.turn(() => openAdded(id)),
     openWall: otherWall.openWall,
     keepArtUpRef: otherWall.keepArtUpRef,
     loadAnew,

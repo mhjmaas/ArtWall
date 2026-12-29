@@ -25,6 +25,11 @@
     flex-grow: 2;
   }
 
+  /* Room for "Favorites" and "Favorieten" between a picture and a heart. */
+  .match-column:has(.option-box ~ .option-cover) {
+    min-width: 240px;
+  }
+
   .match-heading {
     display: flex;
     flex: none;
@@ -77,7 +82,8 @@
       gap: 6px;
     }
 
-    .match-column {
+    .match-column,
+    .match-column[data-wide] {
       flex: none;
       overflow: visible;
     }

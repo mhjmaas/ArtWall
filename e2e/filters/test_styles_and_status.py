@@ -106,6 +106,7 @@ def test_styles_have_a_tab_of_their_own(browser: Browser, tmp_path: Path) -> Non
         page.reload()
         wait_for_titles(page, ["Étretat"])
 
+        # An old address, from before the works without a style had a code.
         page.goto("/?style=no+STYLE+yet")
         wait_for_titles(page, ["Saint Simon", "Squares"])
 

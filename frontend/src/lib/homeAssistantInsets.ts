@@ -1,4 +1,4 @@
-import { isRecord } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import {
   askForProperties,
   inHomeAssistant,

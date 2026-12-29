@@ -64,6 +64,12 @@
     color: var(--surface-soft);
   }
 
+  .lookup-searched {
+    margin: 0 0 10px;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
   .lookup-status:empty {
     margin: 0;
   }

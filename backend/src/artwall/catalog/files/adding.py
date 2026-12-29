@@ -8,27 +8,27 @@ large library again takes seconds.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Collection, Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Protocol
 
-from artwall.art_root.file_names import title_fallback
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
+from artwall.artworks.file_titles import with_name_noted
+from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.catalog.conditions import Condition, file_is_inside
-from artwall.catalog.edit import (
-    ArtworkEdit,
-    add_to_lists,
-    spelled_as_listed,
-    with_changes,
-)
+from artwall.artworks.work_texts import showing_in
 from artwall.catalog.file_names import is_reading
-from artwall.catalog.files.folders import parent_of
+from artwall.catalog.files.exceptions import (
+    AlreadyThereError,
+    HoldsNotChosenError,
+    KindNotChosenError,
+    KnownOtherwiseError,
+)
+from artwall.catalog.files.finishing import finished
 from artwall.catalog.files.hanging import hang
+from artwall.catalog.files.new_file import NewFile
 from artwall.catalog.files.returning import KnownWork, bring_back, find_known
-from artwall.catalog.files.table import read_places
+from artwall.catalog.files.table import known_names, read_places
 from artwall.catalog.folder_marks import (
     UNMARKED_ROOT,
     apply_folder_marks,
@@ -37,57 +37,28 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
-from artwall.catalog.lists.changes import tags_following_lists
-from artwall.catalog.lists.entries import add_entry, add_names_of_artworks
+from artwall.catalog.lists.artists.same_artist import SameArtistChangedError
+from artwall.catalog.lists.entries import add_entry
+from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started
+from artwall.catalog.saving.edit import (
+    ArtworkEdit,
+    add_to_lists,
+    spelled_as_listed,
+    with_changes,
+)
+from artwall.catalog.saving.works import (
+    SavedEdit,
+    keep_edited_artist,
+    with_same_artist,
+)
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.texts.language import shown_language
 from artwall.core.database import connect_database
-
-
-class AlreadyThereError(Exception):
-    """A work on the wall is this very file."""
-
-    def __init__(self, artwork_id: str) -> None:
-        super().__init__(artwork_id)
-        self.artwork_id = artwork_id
-
-
-class KnownOtherwiseError(Exception):
-    """The work of this file went missing, or a missing one is gone, since the user
-    filled in the form."""
-
-
-class KindNotChosenError(Exception):
-    """No folder around the picture says what it is, and neither did the user."""
-
-
-class HoldsNotChosenError(Exception):
-    """Nor did the user say what the new or empty folder holds that the picture is in."""
-
-
-class NewFile(Protocol):
-    """A file that is in the art root already, but has no name there yet."""
-
-    sha256: str
-    # As the catalog has it, "" for the art root.
-    folder: str
-    # It was just made for the file, so whatever the catalog knows there is gone.
-    folder_is_new: bool
-
-    def free_names(self, known: Collection[str]) -> Iterator[str]:
-        """Return names that are free in the folder, one after the other, beside those
-        that the catalog knows there."""
-
-    def described_as(self, name: str) -> ArtworkRecord:
-        """Return the new work that it is under this name, with what the user saw first
-        in the form. Its title is empty when nothing told it."""
-
-    def give_name(self, name: str) -> ImageFile:
-        """Give it this name, and return it as it is then. Raises FileExistsError when
-        the name was taken meanwhile."""
+from artwall.languages.offered import NOT_KNOWN
 
 
 class ArtAdder:
@@ -105,19 +76,20 @@ class ArtAdder:
             row = connection.execute("SELECT 1 FROM artworks LIMIT 1").fetchone()
             return row is not None
 
-    def known(self, sha256: str) -> KnownWork | None:
-        """Return the work that a file with this content is of, if there is one."""
+    def known(self, sha256: str, language: str | None = None) -> KnownWork | None:
+        """Return the work that a file with this content is of, if there is one, as it
+        shows in the chosen language or in another one."""
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN")
-            return find_known(connection, self.art_root, sha256)
+            return find_known(connection, self.art_root, sha256, language)
 
     def known_names(self, folder: str, returning: KnownWork | None) -> set[str]:
         """Return the names of the files that the catalog knows in a folder, but not of
         the missing work that is to return there."""
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
-            return _known_names(connection, folder, returning)
+            return known_names(connection, folder, _id_of(returning))
 
     def told_by(self, picture: Path, name: str) -> ToldDetails:
         """Return the details that a picture and its name tell, as a scan would read
@@ -134,15 +106,16 @@ class ArtAdder:
         holds: ArtworkKind | None = None,
         *,
         returns: bool = False,
-    ) -> ArtworkRecord:
+    ) -> SavedEdit:
         """Add a new work with everything that belongs to it, or bring a missing one
         back, with what the user changed in the form, and give its file its name last.
         Without a kind in the edit, that follows its folder. What a new or empty folder
         holds marks it.
 
         Raises AlreadyThereError, KnownOtherwiseError unless a work is missing as the
-        caller says, KindNotChosenError, HoldsNotChosenError, and what giving the name
-        raises. Then the catalog is as it was, and the caller takes the file away.
+        caller says, KindNotChosenError, HoldsNotChosenError, SameArtistChangedError,
+        and what giving the name raises. Then the catalog is as it was, and the caller
+        takes the file away.
         """
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
@@ -153,10 +126,10 @@ class ArtAdder:
             if returns != (returning is not None):
                 raise KnownOtherwiseError
             edit = _with_folder_marked(connection, file, edit, holds, returning)
-            known = _known_names(connection, file.folder, returning)
+            known = known_names(connection, file.folder, _id_of(returning))
             for name in file.free_names(known):
                 connection.execute("SAVEPOINT under_this_name")
-                work = _hang(connection, file, name, edit, returning)
+                work, one_now = _hang(connection, file, name, edit, returning)
                 try:
                     named = file.give_name(name)
                 except FileExistsError:
@@ -164,25 +137,12 @@ class ArtAdder:
                     connection.execute("ROLLBACK TO under_this_name")
                     continue
                 _follow_file(connection, work, named)
-                return next(iter(read_artworks(connection, [work])))
+                return SavedEdit(next(iter(read_artworks(connection, [work]))), one_now)
         raise FileExistsError(f"No name is free in {file.folder}")
 
 
-def _known_names(
-    connection: sqlite3.Connection, folder: str, returning: KnownWork | None
-) -> set[str]:
-    # A file that was just deleted is still a work until the next scan.
-    inside = (
-        file_is_inside([folder])
-        if folder
-        else Condition("missing = 0 AND instr(relative_path, '/') = 0")
-    )
-    paths = connection.execute(
-        f"SELECT relative_path FROM artwork_files WHERE {inside.sql}"
-        " AND artwork_id IS NOT ?",
-        (*inside.values, returning and returning.work.id),
-    )
-    return {path.rpartition("/")[2] for (path,) in paths if parent_of(path) == folder}
+def _id_of(returning: KnownWork | None) -> str | None:
+    return None if returning is None else returning.work.id
 
 
 def _with_folder_marked(
@@ -206,8 +166,7 @@ def _with_folder_marked(
             raise HoldsNotChosenError
         if holds is not None and holds != marks.get(file.folder):
             set_mark(connection, file.folder, holds)
-            # Files that are missing from it get the mark too.
-            apply_folder_marks(connection)
+            apply_folder_marks(connection)  # Also to files that are missing from it.
             tidy(connection)
     elif holds not in (None, mark) and not has_kind:
         return replace(edit, changes={**edit.changes, "kind": holds})
@@ -227,12 +186,13 @@ def _hang(
     name: str,
     edit: ArtworkEdit,
     returning: KnownWork | None,
-) -> str:
-    """Add the work with its file under this name, and return its Artwork ID."""
+) -> tuple[str, tuple[str, ...]]:
+    """Add the work under this name. Return its ID, and the artists who are one now."""
     if returning is None:
-        work = _hang_new(connection, file, name, edit)
+        work, said_one = _hang_new(connection, file, name, edit), ()
     else:
-        work = _hang_again(connection, file, name, edit)
+        work, said_one = _hang_again(connection, file, name, edit)
+    settled = keep_edited_artist(connection, work, edit)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):
@@ -242,37 +202,56 @@ def _hang(
         "UPDATE catalog_commit SET count = (SELECT count(*) FROM artworks)"
     )
     advance_snapshot(connection)
-    return work.id
+    return work.id, said_one or settled
 
 
 def _hang_new(
     connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
 ) -> ArtworkRecord:
+    if edit.same_artist is not None:
+        # There is no work whose artist it could be.
+        raise SameArtistChangedError
     mark = mark_of(file.folder, read_marks(connection))
     if edit.changes.get("kind") is None and mark is None:
         raise KindNotChosenError
     folder_kind = mark or UNMARKED_ROOT
-    work = replace(file.described_as(name), folder_kind=folder_kind, kind=folder_kind)
-    work = _finished(with_changes(work, spelled_as_listed(connection, work, edit)))
-    hang(connection, work, mark)
-    _take_missing_copies(connection, work)
+    work = replace(
+        file.described_as(name),
+        folder_kind=folder_kind,
+        kind=folder_kind,
+        shown_in=edit.language or shown_language(connection),
+    )
+    changed = with_changes(work, spelled_as_listed(connection, work, edit))
+    work = with_name_noted(finished(changed))
     for tag in work.tags:
         if tag not in work.origins.tags:
-            add_entry(connection, "tag", tag, from_files=True)
+            add_entry(
+                connection,
+                "tag",
+                tag,
+                language=NOT_KNOWN,
+                origin=FILE,
+                from_files=True,
+            )
     add_to_lists(connection, work)
+    hang(connection, work, mark)
+    _take_missing_copies(connection, work)
     return work
 
 
 def _hang_again(
     connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
-) -> ArtworkRecord:
+) -> tuple[ArtworkRecord, tuple[str, ...]]:
     is_changed = False
+    said_one: tuple[str, ...] = ()
 
     def change(before: ArtworkRecord) -> ArtworkRecord:
-        nonlocal is_changed
+        nonlocal is_changed, said_one
+        before = showing_in(before, edit.language or before.shown_in)
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
-        return _finished(work) if is_changed else before
+        work, said_one = with_same_artist(connection, work, edit)
+        return with_name_noted(finished(work) if is_changed else before)
 
     work = bring_back(connection, file.described_as(name), change)
     marks = {place.mark for place in read_places(connection, [work.id])[work.id]}
@@ -282,44 +261,11 @@ def _hang_again(
         and marks <= {None, "art"}
     ):
         raise KindNotChosenError
-    add_names_of_artworks(connection)
+    add_names_in_use(connection)
     if is_changed:
         add_to_lists(connection, work)
     tidy(connection)
-    return work
-
-
-def _finished(work: ArtworkRecord) -> ArtworkRecord:
-    """Return a work as it is saved after the user filled in the form."""
-    work = _called_after_file(work)
-    if not _is_all_filled_in(work):
-        return work
-    return replace(work, curation_status="checked-by-you", match_not_confirmed=False)
-
-
-def _called_after_file(work: ArtworkRecord) -> ArtworkRecord:
-    """Give a work without a title the name of its file, as a scan does, and forget that
-    a name told what the user changed since."""
-    names_read = {
-        field: path
-        for field, path in work.names_read.items()
-        if field not in work.origins.fields
-    }
-    if work.title:
-        return replace(work, names_read=names_read)
-    if "title" not in work.origins.fields:
-        names_read["title"] = work.relative_path
-    return replace(
-        work,
-        title=title_fallback(work.relative_path),
-        title_from_name=True,
-        names_read=names_read,
-    )
-
-
-def _is_all_filled_in(work: ArtworkRecord) -> bool:
-    """Tell whether the Curator would have nothing to find, wherever it came from."""
-    return bool(work.artist and work.year and work.style and work.description)
+    return work, said_one
 
 
 def _take_missing_copies(connection: sqlite3.Connection, work: ArtworkRecord) -> None:

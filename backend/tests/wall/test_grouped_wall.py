@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from support.client import ClientFactory, rescan
 from support.files import make_image
+from support.language_requests import speak
 
 WORKS: dict[str, dict[str, Any]] = {
     "A/Beach": {
@@ -28,6 +29,9 @@ WORKS: dict[str, dict[str, Any]] = {
 
 Sections = list[tuple[str, int]]
 
+# How sections_of tells a section that has a code and no name.
+NONE, FAVORITES = "code ", "code favorites"
+
 
 @pytest.fixture
 def wall(art_root: Path, client_factory: ClientFactory) -> Iterator[TestClient]:
@@ -43,10 +47,19 @@ def wall(art_root: Path, client_factory: ClientFactory) -> Iterator[TestClient]:
 
 
 def sections_of(client: TestClient, **params: Any) -> Sections:
-    """Return the name and size of every section."""
+    """Return the name, or else the code, and the size of every section."""
     response = client.get("/api/art/sections", params=params)
     assert response.status_code == 200
-    return [(one["name"], one["count"]) for one in response.json()["sections"]]
+    return [
+        (f"code {one['key']}" if one["name"] is None else one["name"], one["count"])
+        for one in response.json()["sections"]
+    ]
+
+
+def tag_keys(client: TestClient) -> dict[str, str]:
+    """Return the keys of the sections by tag, by their names."""
+    answer = client.get("/api/art/sections", params={"group": "tag"})
+    return {one["name"]: one["key"] for one in answer.json()["sections"]}
 
 
 def titles_of(client: TestClient, **params: Any) -> list[str]:
@@ -75,7 +88,7 @@ def test_artists_go_by_name_and_the_unknown_one_comes_last(wall: TestClient) -> 
     assert sections_of(wall, group="artist") == [
         ("Anna Ode", 3),
         ("Émile Zed", 1),
-        ("Artist unknown", 1),
+        (NONE, 1),
     ]
     assert titles_of(wall, group="artist") == ["Cliff", "Dune", "Elm", "Beach", "Fog"]
 
@@ -83,20 +96,20 @@ def test_artists_go_by_name_and_the_unknown_one_comes_last(wall: TestClient) -> 
 def test_years_go_by_time(wall: TestClient) -> None:
     """The oldest works come first, and those without a year last."""
     assert sections_of(wall, group="year") == [
-        ("Before 1600", 1),
-        ("1600s", 1),
-        ("1880s", 1),
-        ("Year unknown", 2),
+        ("code before-1600", 1),
+        ("code 1600-1699", 1),
+        ("code 1880-1889", 1),
+        ("code no-year", 2),
     ]
 
 
 def test_works_without_a_style_come_last(wall: TestClient) -> None:
     """A style that was given makes a section before the works without one."""
-    assert sections_of(wall, group="style") == [("No style yet", 5)]
-    style = wall.get("/api/art/options").json()["style_choices"][0]
+    assert sections_of(wall, group="style") == [(NONE, 5)]
+    style = wall.get("/api/art/options").json()["style_choices"][0]["name"]
     edited = wall.patch(f"/api/art/{id_of(wall, 'Fog')}", json={"style": style})
     assert edited.status_code == 200
-    assert sections_of(wall, group="style") == [(style, 1), ("No style yet", 4)]
+    assert sections_of(wall, group="style") == [(style, 1), (NONE, 4)]
 
 
 def test_a_work_hangs_with_each_of_its_tags(wall: TestClient) -> None:
@@ -105,7 +118,7 @@ def test_a_work_hangs_with_each_of_its_tags(wall: TestClient) -> None:
         ("evening", 1),
         ("sea", 3),
         ("trees", 1),
-        ("No tags yet", 1),
+        (NONE, 1),
     ]
     assert titles_of(wall, group="tag") == [
         "Beach",
@@ -124,11 +137,11 @@ def test_collections_include_favorites_and_saved_searches(wall: TestClient) -> N
     assert wall.post("/api/saved-searches", json=search).status_code == 201
 
     assert sections_of(wall, group="collection") == [
-        ("Favorites", 1),
+        (FAVORITES, 1),
         ("Boats", 2),
         ("By Anna", 2),
         ("Guest Room", 1),
-        ("In no collection", 1),
+        (NONE, 1),
     ]
     assert titles_of(wall, group="collection") == [
         "Elm",
@@ -146,7 +159,7 @@ def test_favorites_and_saved_searches_change_the_groups_at_once(
     before = sections_of(wall, group="collection")
     like(wall, "Fog")
     liked = sections_of(wall, group="collection")
-    assert liked == [("Favorites", 1), *before[:-1], ("In no collection", 2)]
+    assert liked == [(FAVORITES, 1), *before[:-1], (NONE, 2)]
 
     wall.post("/api/saved-searches", json={"name": "Elms", "query": "elm"})
     assert ("Elms", 1) in sections_of(wall, group="collection")
@@ -182,7 +195,7 @@ def test_favorites_alone_are_one_group(wall: TestClient) -> None:
     """They do not hang in their other collections too."""
     like(wall, "Beach")
     params = {"group": "collection", "favorite": "true"}
-    assert sections_of(wall, **params) == [("Favorites", 1)]
+    assert sections_of(wall, **params) == [(FAVORITES, 1)]
 
 
 @pytest.mark.parametrize("group", ["folder", "artist", "year", "tag", "collection"])
@@ -200,11 +213,11 @@ def test_every_place_is_found_again(wall: TestClient, group: str) -> None:
 
 def test_leaving_a_section_is_not_leaving_the_wall(wall: TestClient) -> None:
     """The answer tells the two apart, also by folder."""
-    beach = id_of(wall, "Beach")
+    beach, keys = id_of(wall, "Beach"), tag_keys(wall)
     for params, matches in (
-        ({"group": "tag", "section": "trees"}, True),
+        ({"group": "tag", "section": keys["trees"]}, True),
         ({"group": "folder", "section": "B"}, True),
-        ({"group": "tag", "section": "sea", "tag": "trees"}, False),
+        ({"group": "tag", "section": keys["sea"], "tag": "trees"}, False),
         ({"q": "elm"}, False),
     ):
         answer = wall.get("/api/art/position", params={"id": beach, **params}).json()
@@ -213,7 +226,7 @@ def test_leaving_a_section_is_not_leaving_the_wall(wall: TestClient) -> None:
 
 def test_a_work_that_left_a_section_has_no_place_there(wall: TestClient) -> None:
     """Its other places do not count, and without a section the first one does."""
-    beach = {"id": id_of(wall, "Beach"), "group": "tag"}
+    beach, keys = {"id": id_of(wall, "Beach"), "group": "tag"}, tag_keys(wall)
 
     def place(**params: str) -> int | None:
         answer = wall.get("/api/art/position", params={**beach, **params}).json()
@@ -221,8 +234,8 @@ def test_a_work_that_left_a_section_has_no_place_there(wall: TestClient) -> None
         return position
 
     assert place() == 0
-    assert place(section="sea") == 1
-    assert place(section="trees") is None
+    assert place(section=keys["sea"]) == 1
+    assert place(section=keys["trees"]) is None
     assert place(section="gone") is None
     assert place(tag="trees") is None
 
@@ -274,3 +287,48 @@ def test_an_unknown_group_is_refused(wall: TestClient) -> None:
     """Only what the wall can be grouped by is accepted."""
     for address in ("/api/art", "/api/art/sections", "/api/art/random"):
         assert wall.get(address, params={"group": "color"}).status_code == 422
+
+
+def test_groups_follow_the_language(wall: TestClient) -> None:
+    """With the same counts, and in the order of the names that show."""
+    for title, tags, style in (
+        ("Beach", ["harbour", "winter", "trees"], "Baroque"),
+        ("Cliff", ["harbour", "autumn"], "Ancient Art"),
+        ("Fog", ["trees"], "Cubism"),
+    ):
+        address = f"/api/art/{id_of(wall, title)}"
+        details = {"tags": tags, "style": style}
+        assert wall.patch(address, json=details).status_code == 200
+    english = {by: sections_of(wall, group=by) for by in ("tag", "style")}
+    assert english == {
+        "tag": [
+            ("autumn", 1),
+            ("harbour", 2),
+            ("sea", 1),
+            ("trees", 3),
+            ("winter", 1),
+        ],
+        "style": [("Ancient Art", 1), ("Baroque", 1), ("Cubism", 1), (NONE, 2)],
+    }
+
+    speak(wall, "nl")
+
+    assert sections_of(wall, group="tag") == [
+        ("haven", 2),
+        ("herfst", 1),
+        ("sea", 1),
+        ("trees", 3),
+        ("winter", 1),
+    ]
+    assert sections_of(wall, group="style") == [
+        ("Barok", 1),
+        ("Kubisme", 1),
+        ("Kunst uit de oudheid", 1),
+        (NONE, 2),
+    ]
+    # The names of before the switch pick the same groups.
+    picked = {"group": "tag", "tag": ["harbour", "winter"]}
+    assert sections_of(wall, **picked) == [("haven", 2), ("winter", 1)]
+
+    speak(wall, "en")
+    assert {by: sections_of(wall, group=by) for by in ("tag", "style")} == english

@@ -7,11 +7,11 @@ recognized as well, and has a year of its own.
 
 from __future__ import annotations
 
-from artwall.artworks.artist_names import same_artist
+from artwall.artworks.artists.names import same_artist
 from artwall.curator.curating.matching.confirmed import recognized_results
 from artwall.curator.curating.matching.titles import same_title
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 YEAR_FROM = (
     "This result names no year. Artwall saves the year {year}, which {source} has for the"
@@ -28,7 +28,7 @@ def year_from_another(
     closest with a link, because WikiArt tells its link only with the details. None when
     there is none, or when such results name different years."""
     artist = match.result.artist
-    titles = _titles(match)
+    titles = match.result.every_title
     if match.result.year is not None or not artist:
         return None
     found = [
@@ -36,13 +36,9 @@ def year_from_another(
         for one in recognized_results(workbench, artwork_id)
         if one.result.year is not None
         and same_artist(artist, one.result.artist)
-        and same_title(titles, _titles(one), f"{artist} {one.result.artist}")
+        and same_title(titles, one.result.every_title, f"{artist} {one.result.artist}")
     ]
     years = {one.result.year for one in found}
     if len(years) != 1:
         return None
     return next((one for one in found if one.result.link), found[0])
-
-
-def _titles(found: FoundResult) -> list[str]:
-    return [one for one in (found.result.title, *found.result.names) if one]

@@ -54,6 +54,7 @@ from pages.starting_over import ask_to_start_over, open_start_over
 from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.server import running_server
+from support.waiting import next_frames
 
 FILE_HANDLING = (
     "Artwall does not change or move your files while scanning or editing details. "
@@ -70,7 +71,7 @@ def art_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def page(browser: Browser, art_root: Path, tmp_path: Path) -> Iterator[Page]:
-    """The first step on a computer, with an empty art root."""
+    """The step with the folders on a computer, with an empty art root."""
     with first_visit(browser, art_root, tmp_path / "data") as page:
         expect(heading(page)).to_have_text("Your art folder is empty")
         yield page
@@ -137,7 +138,7 @@ def test_the_first_picture_leads_back_to_its_marked_folder(
         add_button(page).click()
 
         expect(heading(page)).to_have_text("Your first picture hangs")
-        expect(step_count(page)).to_have_text("Step 1 of 6")
+        expect(step_count(page)).to_have_text("Step 2 of 7")
         expect(
             page.get_by_text(
                 "Its folder is marked, as you said while adding it. You can change "
@@ -305,7 +306,8 @@ def test_starting_over_opens_the_same_step(
         page.goto("/setup", wait_until="domcontentloaded")
         open_start_over(page)
         ask_to_start_over(page).get_by_role("button", name="Start over").click()
-        expect_empty_step(page)
+        # The language stays with the settings, so nobody is asked for it again.
+        expect_empty_step(page, "Step 1 of 6")
         expect(ways(page)).to_be_visible()
 
 
@@ -350,6 +352,9 @@ def test_it_works_with_the_keyboard_alone(page: Page) -> None:
             break
         page.keyboard.press("Tab")
     with page.expect_file_chooser() as opened:
+        # The page has to know first that the test takes the choice over. A key can
+        # overtake that, unlike a click, which looks at the button before.
+        next_frames(page)
         page.keyboard.press("Enter")
     opened.value.set_files(picture(800, 600))
     expect(hung(page)).to_be_visible()

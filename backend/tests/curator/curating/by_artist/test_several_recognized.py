@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.curator.curating.advice import ADVICE
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.by_artist import ARTIST, RIGHT, SEARCHED_TITLE
 from support.curating import CHOSEN, curated, details, saving
 from support.evidence import evidence_of, shown_with

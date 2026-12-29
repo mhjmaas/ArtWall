@@ -18,8 +18,17 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from support.fake_translator import asks_for_translation, translation
+
 # What a model that sees the test picture says about it.
 PICTURE_ANSWER = "It is red."
+# How it translates the text of the test into Dutch.
+DUTCH_TRANSLATION = (
+    "Vier vrouwen herstellen hun netten op het strand, terwijl de boten op het tij"
+    " wachten. De schilder begon in 1874 aan dit schilderij en voltooide het in 1879,"
+    " na een lang verblijf in het dorp. In de jaren tachtig van die eeuw hing het in de"
+    " school bij de haven, waar de kinderen elk gezicht kenden."
+)
 # How the instructions of the Curator's tasks start.
 CURATOR = "You are the Curator"
 # A program as a model writes it: it calls the tool in the sandbox three times.
@@ -49,12 +58,20 @@ class FakeModel:
     refuses_long: bool = False
     sees: bool = True
     writes_programs: bool = True
+    # What it saves when it is asked to translate, or nothing when that is None.
+    translation: str | None = DUTCH_TRANSLATION
     delay: float = 0.0
     # The tool calls of each turn of a task of the Curator, in place of what it would
     # call by itself. FOUND.format(number) in a text stands for the reference of a
     # result that its searches found, and the value THIS_WORK for the ID of the artwork
     # that it is asked about.
     script: list[list[tuple[str, dict[str, Any]]]] | None = None
+    # Whether it translates what the Curator asks for, whatever its script is.
+    translates: bool = False
+    # What it adds to a name to translate it.
+    ending: str = "je"
+    # Of a work with these words in its texts, it gives no translation.
+    cannot_translate: str | None = None
     # The turn before which it waits until the gate opens, as a slow model does.
     hold_before: int | None = None
     gate: threading.Event = field(default_factory=threading.Event)
@@ -79,6 +96,13 @@ class FakeModel:
         kept = text[-self.context :]
         tools = [tool["function"]["name"] for tool in request.get("tools", [])]
         last = messages[-1] if messages else {}
+        if self.translates and asks_for_translation(tools, text):
+            if self.hold_before is not None:
+                self.gate.wait(10)
+            is_work = tools[0] == "save_translation"
+            if is_work and self.cannot_translate and self.cannot_translate in text:
+                return 200, _said("I cannot do that.")
+            return 200, _called(tools[0], translation(tools[0], text, self.ending))
         if self.script is None and _has_picture(messages):
             if not self.sees:
                 return 400, _error("Image input is not supported")
@@ -100,6 +124,10 @@ class FakeModel:
         if tools:
             if not self.uses_tools:
                 return 200, _said("The title is “The Blue Harbour”.")
+            if tools[0] == "save_translation":
+                if self.translation is None:
+                    return 200, _said("Here it is.")
+                return 200, _called(tools[0], {"text": self.translation})
             return 200, _called(tools[0], _example_values(text))
         if len(text) > 2000:
             # It repeats the start and the end of what it kept.

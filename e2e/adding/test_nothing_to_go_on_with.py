@@ -45,7 +45,7 @@ from pages.wall import wait_for_artwork
 from support.fake_source import Museum
 from support.waiting import wait_until
 
-ASKING = re.compile(r"/api/pictures-to-add/[0-9a-f]{32}$")
+ASKING = re.compile(r"/api/pictures-to-add/[0-9a-f]{32}\?")
 
 
 @pytest.mark.parametrize("way", ["plus", "address"])

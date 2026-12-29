@@ -9,14 +9,15 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from artwall.curator import workbench
+from artwall.curator.curating.saving.tool import Saved
 from artwall.curator.curating.task import curating_task
-from artwall.curator.curating.tool import Saved
-from artwall.lookup import client as source_client
+from artwall.lookup.asking import client as source_client
 from artwall.lookup.wikiart.sessions import Sessions
 from support.asking_again import DOWN, STILL_SILENT, then
 from support.by_artist import listing, searching_like
-from support.curating import curated, details, saving
+from support.curating import both_notes, curated, details, saving
 from support.curator_runs import artwork_id
 from support.fake_source import Answer, Museum
 from support.fake_wikiart import LOGIN, WikiArt
@@ -45,7 +46,8 @@ def test_a_source_that_never_answers_is_named_in_the_notes_and_asked_once_more(
 
     assert not any("answered_since" in one for one in script.answers)
     after = details(client, winter)
-    assert after["curators_notes"] == f"Still nothing. {STILL_SILENT}"
+    assert after["curators_notes"] == "Still nothing."
+    assert after["artwalls_notes"] == [STILL_SILENT]
     # Twice by the Curator, and once by Artwall.
     assert museum_only.paths.count("/search") == 3
 
@@ -82,8 +84,8 @@ def test_only_a_source_that_does_not_answer_for_now_is_asked_again(
     curated(client, winter)
 
     assert museum_only.paths.count("/search") == (2 if is_temporary else 1)
-    notes = details(client, winter)["curators_notes"]
-    assert notes == f"Nothing clear.{f' {STILL_SILENT}' if is_temporary else ''}"
+    silent = [STILL_SILENT] if is_temporary else []
+    assert both_notes(client, winter) == ("Nothing clear.", silent)
 
 
 def test_a_source_that_cannot_be_reached_is_named(
@@ -95,7 +97,7 @@ def test_a_source_that_cannot_be_reached_is_named(
 
     curated(client, winter)
 
-    assert details(client, winter)["curators_notes"].endswith(STILL_SILENT)
+    assert details(client, winter)["artwalls_notes"] == [STILL_SILENT]
 
 
 def test_a_source_that_cannot_list_works_is_not_asked_again(
@@ -108,19 +110,19 @@ def test_a_source_that_cannot_list_works_is_not_asked_again(
     assert details(client, winter)["curators_notes"] == "Nothing clear."
 
 
-def test_the_sentence_is_never_cut_off(
+def test_the_sentence_takes_no_room_of_the_notes(
     client: TestClient, scripts: list[Script], winter: str, museum_only: Museum
 ) -> None:
     museum_only.answers["/search"] = DOWN
     reason = "Nothing in the lists is close."
-    last = {"style": None, "why_no_style": reason, "notes": "Looked at it. " * 42}
+    long = ("Looked at it. " * 42).strip()
+    last = {"style": None, "why_no_style": reason, "notes": long}
     scripts.append(Script([searching_like(winter), saving(**last)]))
 
     curated(client, winter)
 
-    notes = details(client, winter)["curators_notes"]
-    assert len(notes) <= 600
-    assert notes.endswith(f" it. {STILL_SILENT} No style: {reason}")
+    told_below = [STILL_SILENT, told("no-style-fits", why=reason)]
+    assert both_notes(client, winter) == (long, told_below)
 
 
 @pytest.mark.parametrize("ends", ["SECONDS_TO_DECIDE", "REQUESTS_TO_DECIDE"])
@@ -140,7 +142,7 @@ def test_near_the_end_of_the_task_the_source_is_only_named(
     curated(client, winter)
 
     assert museum_only.paths.count("/search") == 1
-    assert details(client, winter)["curators_notes"].endswith(STILL_SILENT)
+    assert details(client, winter)["artwalls_notes"] == [STILL_SILENT]
 
 
 def test_a_source_that_was_switched_off_meanwhile_is_left_alone(
@@ -177,9 +179,10 @@ def test_the_sentence_is_for_the_works_that_the_source_was_asked_about(
     other = artwork_id(client, "Plain.jpg")
     curator = client.app.state.curator  # type: ignore[attr-defined]
 
-    def notes_after(search: Turn) -> list[str]:
-        """Return the notes of a task for each of the works, with the same search."""
-        notes = []
+    def told_after(search: Turn) -> list[tuple[ToldCode, ...]]:
+        """Return what Artwall tells after a task for each of the works, with the same
+        search."""
+        added = []
         for work in (winter, other):
             scripts.append(Script([search, saving()]))
             saved = Saved()
@@ -187,16 +190,15 @@ def test_the_sentence_is_for_the_works_that_the_source_was_asked_about(
             task = portal.call(curating_task, curator.library, work, saved)
             portal.call(curator.run, task)
             assert saved.curation is not None
-            notes.append(saved.curation.notes)
-        return notes
+            added.append(saved.curation.artwalls_notes)
+        return added
 
-    with_silence = f"Nothing clear. {STILL_SILENT}"
-    assert notes_after(searching_like(winter)) == [with_silence, "Nothing clear."]
+    assert told_after(searching_like(winter)) == [(STILL_SILENT,), ()]
     # Each task searches, and the one for the work asks again.
     assert museum_only.paths.count("/search") == 3
     # Nothing tells which work it was about.
     about_any: Turn = [("search_sources", {"words": "Sisley"})]
-    assert notes_after(about_any) == [with_silence, with_silence]
+    assert told_after(about_any) == [(STILL_SILENT,), (STILL_SILENT,)]
     assert museum_only.paths.count("/search") == 7
 
 
@@ -246,5 +248,5 @@ def test_a_refused_sign_in_is_no_reason_to_ask_again(
     curated(client, winter)
 
     assert len(wikiart.asked_for(LOGIN)) - before == (2 if is_temporary else 1)
-    notes = details(client, winter)["curators_notes"]
-    assert ("WikiArt did not answer" in notes) is is_temporary
+    silent = [told("sources-silent", sources=["WikiArt"])] if is_temporary else []
+    assert details(client, winter)["artwalls_notes"] == silent

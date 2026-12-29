@@ -1,51 +1,65 @@
 import { useId, useState } from "react";
 import type { Artwork } from "@/lib/api";
 import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
-import { statusName } from "@/lib/curation";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { inPlainWords, keptWords } from "@/lib/told";
+import { messages, type CuratingWords } from "./messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
+import type { Translating } from "./useTranslating";
 
 interface CuratorNotesProps {
   artwork: Artwork | CompleteArtwork;
   curating: Curating;
+  translating: Translating;
   /** Open the lookup with what the Curator considered. Null while it cannot. */
   onLookItUp: (() => void) | null;
 }
 
 /** What the notes say when the Curator wrote none. */
-function standingNote(artwork: CompleteArtwork): string {
+function standingNote(
+  artwork: CompleteArtwork,
+  { without }: CuratingWords["notes"],
+): string {
   if (artwork.kind !== "art") {
-    return "The Curator only looks at art, so it leaves this work alone.";
+    return without.notArt;
   }
   switch (artwork.curation_status) {
     case "waiting":
-      return "The Curator has not looked at this work yet. It is in the queue.";
+      return without.waiting;
     case "checked-by-you":
-      return "You changed or confirmed these details. The Curator never changes what you filled in.";
+      return without.checkedByYou;
     case "not-curated":
-      return "The Curator has not looked at this work yet.";
+      return without.notCurated;
     default:
       return "";
   }
 }
 
-function works(count: number): string {
-  return count === 1 ? "1 work" : `${count} works`;
-}
-
 function CandidateItem({ candidate }: { candidate: Candidate }) {
-  const title = candidate.title ?? "Untitled";
+  const { notes } = useMessages(messages);
+  const langOf = useLangOf();
+  const title = candidate.title ?? notes.untitled;
+  const lang = candidate.title ? langOf(candidate.title_language) : undefined;
   const about = [candidate.artist, candidate.year, candidate.source]
     .filter((part) => part !== null)
     .join(", ");
   return (
     <li>
       {candidate.link ? (
-        <a href={candidate.link} target="_blank" rel="noopener noreferrer">
+        <a
+          href={candidate.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          lang={lang}
+        >
           {title}
         </a>
       ) : (
-        <b>{title}</b>
+        <b lang={lang}>{title}</b>
       )}
       <span>
         {about}
@@ -60,20 +74,48 @@ function NotesBody({
   id,
   artwork,
   curating,
+  translating,
   onLookItUp,
 }: CuratorNotesProps & { id: string; artwork: CompleteArtwork }) {
-  const { status, problem } = curating;
+  const { notes, origins } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const langOf = useLangOf();
+  const { served } = useLanguage();
+  const { status } = curating;
+  const problem = curating.problem ?? translating.problem;
   const unmatched = artwork.curation_status === "unable-to-match";
-  const note = artwork.curators_notes ?? standingNote(artwork);
-  const rows = originRows(artwork);
+  const said = artwork.artwalls_notes;
+  // Why the Curator gave up says enough where it wrote nothing.
+  const note =
+    artwork.curators_notes ??
+    (said.length > 0 ? null : standingNote(artwork, notes));
+  const rows = originRows(artwork, origins);
   const candidates = unmatched ? artwork.curator_candidates : [];
   const running = status?.running ?? false;
   const waiting =
     (status?.waiting ?? false) || artwork.curation_status === "waiting";
   const latest = status?.steps.at(-1);
+  const ended = status?.ended;
   return (
-    <section id={id} className="curator-notes" aria-label="Curator’s notes">
-      {note && <p>{note}</p>}
+    <section id={id} className="curator-notes" aria-label={notes.name}>
+      {note && (
+        <p
+          lang={
+            artwork.curators_notes
+              ? langOf(artwork.texts.notes.language)
+              : undefined
+          }
+        >
+          {note}
+        </p>
+      )}
+      {said.length > 0 && (
+        <div className="artwalls-notes">
+          {said.map((one) => (
+            <p key={one.code}>{inPlainWords(one, shared)}</p>
+          ))}
+        </div>
+      )}
       {rows.length > 0 && (
         <dl>
           {rows.map(({ who, what }) => (
@@ -86,7 +128,7 @@ function NotesBody({
       )}
       {candidates.length > 0 && (
         <details className="curator-more">
-          <summary>It considered {works(candidates.length)}</summary>
+          <summary>{notes.considered(candidates.length)}</summary>
           <ul className="curator-candidates">
             {candidates.map((candidate, index) => (
               // The same result may come from two searches.
@@ -97,10 +139,16 @@ function NotesBody({
       )}
       {artwork.curator_steps.length > 0 && (
         <details className="curator-more">
-          <summary>What it did</summary>
+          <summary>{notes.whatItDid}</summary>
           <ol className="curator-steps">
             {artwork.curator_steps.map((step, index) => (
-              <li key={index}>{step}</li>
+              // What an earlier Artwall kept as a sentence is in English.
+              <li
+                key={index}
+                lang={typeof step === "string" ? langOf("en") : undefined}
+              >
+                {keptWords(step, shared)}
+              </li>
             ))}
           </ol>
         </details>
@@ -114,33 +162,47 @@ function NotesBody({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open on {name}
+            {notes.openOn(name)}
           </a>
         ))}
         {unmatched && onLookItUp && (
           <button type="button" className="text-link" onClick={onLookItUp}>
-            Look it up yourself
+            {notes.lookItUp}
           </button>
         )}
         {artwork.kind === "art" &&
           !running &&
           (waiting ? (
-            <span className="curator-waiting">Waiting in the queue</span>
+            <span className="curator-waiting">{notes.waiting}</span>
           ) : (
             <button
               type="button"
               className="text-link"
               onClick={curating.start}
             >
-              Curate again
+              {notes.curateAgain}
             </button>
           ))}
+        {translating.asking || artwork.translation.waits ? (
+          <span className="curator-waiting">{notes.waitsForTranslation}</span>
+        ) : (
+          artwork.translation.is_offered &&
+          !running && (
+            <button
+              type="button"
+              className="text-link"
+              onClick={translating.start}
+            >
+              {notes.translate(served)}
+            </button>
+          )
+        )}
       </div>
       {/* Always there, so that a new text in it is announced. */}
       <p role="status" className="curator-progress">
         {running
-          ? `The Curator is looking at this work…${latest ? ` ${latest}` : ""}`
-          : (problem ?? status?.ended?.message)}
+          ? notes.looking(latest ? inPlainWords(latest, shared) : null)
+          : (problem ?? (ended && inPlainWords(ended.message, shared)))}
       </p>
     </section>
   );
@@ -148,6 +210,8 @@ function NotesBody({
 
 /** The Curator's notes on the label: the curation status, and what it did. */
 export default function CuratorNotes(props: CuratorNotesProps) {
+  const { notes } = useMessages(messages);
+  const { statuses } = useMessages(sharedMessages).labels;
   const [open, setOpen] = useState(false);
   const notesId = useId();
   const { artwork } = props;
@@ -168,7 +232,7 @@ export default function CuratorNotes(props: CuratorNotesProps) {
           aria-controls={notesId}
           onClick={() => setOpen(!open)}
         >
-          Curator’s notes
+          {notes.button}
           <svg
             viewBox="0 0 16 16"
             className={`size-3.5 ${open ? "rotate-180" : ""}`}
@@ -184,11 +248,11 @@ export default function CuratorNotes(props: CuratorNotesProps) {
           <span
             className={`curation-status ${status === "unable-to-match" ? "curation-status-unmatched" : ""}`}
           >
-            {statusName(status)}
+            {statuses[status]}
           </span>
           {artwork.match_not_confirmed && (
             <span className="match-not-confirmed">
-              {statusName("match-not-confirmed")}
+              {statuses["match-not-confirmed"]}
             </span>
           )}
         </div>

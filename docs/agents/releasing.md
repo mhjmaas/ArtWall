@@ -9,6 +9,7 @@ A release is a commit on `main` with the new version, and a GitHub release whose
 - Be on `main`, with a clean checkout and the latest `origin/main`.
 - Read `git log <last version>..HEAD`, and compare it with `## Unreleased` in `home_assistant/CHANGELOG.md`. Add what users notice and is missing there.
 - Look for open tickets that have to be done before the release, and tell the user about them.
+- Run `pnpm run translations nl`, and the same for each other language. It tells how many sentences nobody has read yet. **The owner reads all Dutch before a release**, so give them the spreadsheet when there are any, and put their answers back first ([Reading it in a spreadsheet](../languages/README.md#reading-it-in-a-spreadsheet)). Other languages do not wait for that. The changelog names those with unread sentences, such as "Some new sentences in German have not been read by a native speaker yet".
 - If the user named no version, propose one: the middle number goes up for new features (`0.4.0` to `0.5.0`), the last one for fixes and small changes (`0.3.0` to `0.3.1`).
 
 ## 2. Set the version
@@ -32,9 +33,17 @@ uv lock --check --project backend
 uv lock --check --project e2e
 ```
 
+Then record the codes that this version tells, which no later version may remove or change:
+
+```bash
+cd backend && uv run python -m tests.support.recorded_codes
+```
+
+It writes `backend/tests/core/codes/<version>.json`. Never record a version again once it is released.
+
 ## 3. Check it
 
-On the code that will be released, run `pnpm run typecheck`, `pnpm run test:backend`, and `pnpm run test:e2e`. GitHub Actions does not run these. `backend/tests/test_versions.py` is part of the backend tests, and compares the versions of the server, the app, and the changelog. It does not look at the `package.json` files, `e2e/`, or the lock files.
+On the code that will be released, run `pnpm run typecheck`, `pnpm run test:backend`, and `pnpm run test:e2e`. GitHub Actions does not run these. `backend/tests/test_versions.py` is part of the backend tests, and compares the versions of the server, the app, and the changelog, and `backend/tests/core/test_codes.py` fails without the recorded codes. It does not look at the `package.json` files, `e2e/`, or the lock files.
 
 Do not go on when something fails.
 

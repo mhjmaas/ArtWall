@@ -28,6 +28,7 @@ from support.curator_runs import mark_folders, stored
 from support.fake_frame import FakeFrame, running
 from support.files import cache_files, file_snapshot
 from support.frame_requests import connect, household
+from support.language_requests import language, speak
 from support.list_requests import add, lists, names
 from support.pictures_to_add import is_there, picture, saved, sent, waiting_files
 
@@ -85,6 +86,7 @@ def test_everything_in_the_catalog_goes_and_the_art_hangs_again(
         "finished": False,
         "step": None,
         "tried": [],
+        "asks_language": True,
     }
     # Open walls load anew because of it.
     assert client.get("/api/scan/status").json()["snapshot"] > before
@@ -114,7 +116,10 @@ def test_it_says_so_when_a_picture_to_add_stays(
     finally:
         root.chmod(0o700)
     assert response.status_code == 500
-    assert "could not remove everything" in response.json()["detail"]
+    assert response.json()["detail"] == {
+        "code": "not-everything-removed",
+        "values": {},
+    }
 
 
 def test_a_copy_of_the_catalog_is_kept(client: TestClient, settings: Settings) -> None:
@@ -182,7 +187,7 @@ def test_when_something_else_cannot_be_removed_it_says_so_and_can_be_tried_again
         patched.setattr(SettingsFile, "remove", refuse)
         failed = client.post("/api/start-over", json={"settings_too": True})
     assert failed.status_code == 500
-    assert "Your catalog is empty now" in failed.json()["detail"]
+    assert failed.json()["detail"] == {"code": "not-everything-removed", "values": {}}
 
     start_over(client, settings_too=True)
 
@@ -317,7 +322,7 @@ def test_without_a_copy_nothing_changes(client: TestClient, settings: Settings) 
     refused = client.post("/api/start-over", json={"settings_too": True})
 
     assert refused.status_code == 500
-    assert "are as they were" in refused.json()["detail"]
+    assert refused.json()["detail"] == {"code": "catalog-not-copied", "values": {}}
     assert len(favorites(client)) == 1
     assert client.get("/api/first-setup").json()["finished"] is True
 
@@ -331,6 +336,7 @@ def test_it_has_to_be_told_whether_the_settings_go(
     refused = client.post("/api/start-over", json=body)
 
     assert refused.status_code == 422
+    assert {one["code"] for one in refused.json()["detail"]} == {"not-accepted"}
     assert len(favorites(client)) == 1
 
 
@@ -344,3 +350,24 @@ def test_a_restart_goes_on_with_the_new_catalog(settings: Settings) -> None:
         wait_for_initial_scan(client)
         assert client.get("/api/art").json()["total"] == 3
         assert favorites(client) == []
+
+
+def test_the_language_only_goes_with_the_settings(
+    client: TestClient, settings: Settings
+) -> None:
+    speak(client, "nl")
+
+    start_over(client)
+
+    assert language(client)["chosen"] == "nl"
+    assert client.get("/api/first-setup").json()["asks_language"] is False
+    assert "haven" in names(lists(client), "tags")
+    assert client.get("/api/scan/status").json()["language"] == "nl"
+
+    start_over(client, settings_too=True)
+
+    assert language(client)["chosen"] == "en"
+    assert client.get("/api/first-setup").json()["asks_language"] is True
+    assert "harbour" in names(lists(client), "tags")
+    assert client.get("/api/scan/status").json()["language"] == "en"
+    assert not (settings.data_dir / "language.json").exists()

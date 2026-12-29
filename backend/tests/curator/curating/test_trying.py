@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from artwall.core.config import Settings
 from artwall.curator.curating.report import Way
 from artwall.curator.curating.trying import WAYS, main, try_curating
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.curating import (
     LA_ROCHELLE_PICTURE,
     choosing_each,

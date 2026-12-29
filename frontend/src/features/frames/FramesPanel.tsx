@@ -1,22 +1,27 @@
 import { useState } from "react";
 import { StarIcon } from "@/components/icons";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
 import {
-  frameProblem,
   keepWorks,
   makeFavorite,
   stopConnecting,
   type Frame,
 } from "@/lib/framesApi";
+import { frameProblem } from "@/lib/frameWords";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError } from "@/lib/requestErrors";
 import FrameRemoval from "./FrameRemoval";
 import FrameSettings from "./FrameSettings";
 import FrameStep from "./FrameStep";
 import FrameTiles from "./FrameTiles";
+import { messages } from "./messages";
 
 const KEPT = [5, 10, 20, 50];
 
 /** The Frames in Settings: all of them, and the settings of the chosen one. */
 export default function FramesPanel({ frames }: { frames: Frames }) {
+  const { tiles } = useMessages(messages);
   /** Undefined for the favorite, until another one is chosen. Null is a new one. */
   const [chosenId, setChosenId] = useState<string | null | undefined>(undefined);
   const [adding, setAdding] = useState(false);
@@ -82,7 +87,7 @@ export default function FramesPanel({ frames }: { frames: Frames }) {
             setChosenId(undefined);
           }}
         >
-          Do not add it
+          {tiles.doNotAdd}
         </button>
       )}
     </>
@@ -96,25 +101,28 @@ interface RowProps {
 
 /** Whether sending goes to this Frame, which only matters with several. */
 function FavoriteRow({ frame, frames }: RowProps) {
-  const [problem, setProblem] = useState<string | null>(null);
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages).favorite;
+  const [problem, setProblem] = useState<Error | null>(null);
   const choose = () => {
     makeFavorite(frame.id).then(
       (told) => {
         setProblem(null);
         frames.keep(told);
       },
-      (reason: unknown) => setProblem(frameProblem(reason).advice),
+      (reason: unknown) => setProblem(asError(reason)),
     );
   };
   return (
     <div className={`switch-row ${frame.favorite ? "" : "frame-row"}`}>
       <span role="status">
-        <span>{frame.favorite ? "This is your favorite" : "Send here first"}</span>
+        <span>{frame.favorite ? words.is : words.isNot}</span>
         <small>
-          {problem ??
-            (frame.favorite
-              ? "Send goes here, until you choose another Frame."
-              : `Send goes to the ${frames.favorite?.name} now.`)}
+          {problem
+            ? frameProblem(problem, shared).advice
+            : frame.favorite
+              ? words.isNote
+              : words.isNotNote(frames.favorite?.name ?? "")}
         </small>
       </span>
       {frame.favorite ? (
@@ -123,7 +131,7 @@ function FavoriteRow({ frame, frames }: RowProps) {
         </span>
       ) : (
         <button type="button" className="button" onClick={choose}>
-          Make it the favorite
+          {words.choose}
         </button>
       )}
     </div>
@@ -132,19 +140,20 @@ function FavoriteRow({ frame, frames }: RowProps) {
 
 /** How many of the works that Artwall sent stay on the TV. */
 function KeepRow({ frame, frames }: RowProps) {
-  const [problem, setProblem] = useState<string | null>(null);
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages).keep;
+  const [problem, setProblem] = useState<Error | null>(null);
   return (
     <div className="switch-row">
       <span>
-        <span>Works that stay on the TV</span>
+        <span>{words.label}</span>
         <small>
-          {problem ??
-            "Artwall deletes the oldest ones it sent, and nothing else on the TV."}
+          {problem ? frameProblem(problem, shared).advice : words.note}
         </small>
       </span>
       <select
         className="edit-input select-field frame-keep"
-        aria-label="Works that stay on the TV"
+        aria-label={words.label}
         value={frame.keep ?? "all"}
         onChange={(event) => {
           const { value } = event.target;
@@ -153,16 +162,16 @@ function KeepRow({ frame, frames }: RowProps) {
               setProblem(null);
               frames.keep(told);
             },
-            (reason: unknown) => setProblem(frameProblem(reason).advice),
+            (reason: unknown) => setProblem(asError(reason)),
           );
         }}
       >
         {KEPT.map((count) => (
           <option key={count} value={count}>
-            Last {count}
+            {words.last(count)}
           </option>
         ))}
-        <option value="all">All</option>
+        <option value="all">{words.all}</option>
       </select>
     </div>
   );

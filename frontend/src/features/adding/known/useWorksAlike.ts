@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { isCompleteArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { ADDRESS } from "@/features/adding/api";
+import type { Language } from "@/lib/language/language";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { patiently } from "@/features/adding/sending/patience";
 import { hangs } from "./known";
@@ -22,15 +24,17 @@ function isAnswer(value: unknown): value is Answer {
   );
 }
 
-/** Ask which works a picture shows too, until Artwall has looked at all of them. The
- * answer waits a few seconds each time. */
+/** Ask which works a picture shows too, as its form has them, until Artwall has looked at
+ * all of them. The answer waits a few seconds each time. */
 async function requestWorksAlike(
   id: string,
+  language: Language,
   signal: AbortSignal,
 ): Promise<CompleteArtwork[]> {
+  const address = `${ADDRESS}/${id}/alike?language=${language}`;
   for (;;) {
     const { works, done } = await patiently(
-      () => requestValidated(`${ADDRESS}/${id}/alike`, { signal }, isAnswer),
+      () => requestValidated(address, { signal }, isAnswer),
       () => undefined,
       signal,
     );
@@ -53,7 +57,7 @@ interface Alike {
  * known, and whether that takes long. What comes once it is being saved is not told any
  * more. */
 export function useWorksAlike(
-  { id, file, known }: PictureToAdd,
+  { id, file, known, language }: PictureToAdd,
   saving: boolean,
 ): Alike {
   const [found, setFound] = useState<{
@@ -70,7 +74,7 @@ export function useWorksAlike(
     }
     const asking = new AbortController();
     const { signal } = asking;
-    requestWorksAlike(id, signal).then(
+    requestWorksAlike(id, language, signal).then(
       (works) => {
         if (!signal.aborted) {
           setFound({ file, works });
@@ -84,6 +88,6 @@ export function useWorksAlike(
       },
     );
     return () => asking.abort();
-  }, [id, file, asks]);
+  }, [id, file, asks, language]);
   return { works: isFound ? found.works : NONE, wait };
 }

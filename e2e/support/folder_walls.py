@@ -70,15 +70,26 @@ def open_folders(
         yield page
 
 
+def wait_for_a_heading(page: Page) -> None:
+    """Wait until the wall has a heading."""
+    page.locator(".hung-heading").first.wait_for()
+
+
 def heading_words(page: Page) -> list[list[str]]:
-    """Return the lines of every heading in the page, in document order."""
+    """Return the lines of every heading on the wall, in document order. Copies of the
+    last ones can still lie over it while the art is rearranged."""
     return [
         text.split("\n")
-        for text in page.locator(".hung-heading").evaluate_all(
+        for text in page.locator("#wall .hung-heading").evaluate_all(
             "(all) => all.map((one) => [...one.children]"
             ".map((line) => line.textContent).join('\\n'))"
         )
     ]
+
+
+def heading_line(page: Page, words: str) -> Locator:
+    """Return a small line of a heading on the wall."""
+    return page.locator("#wall .hung-heading p", has_text=words)
 
 
 def wait_for_headings(page: Page, expected: list[list[str]]) -> None:

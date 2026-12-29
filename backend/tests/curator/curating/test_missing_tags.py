@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
 from support.curating import curated, details, edit, saving
 from support.curator_runs import artwork_id
 from support.list_requests import change, lists
@@ -101,7 +101,7 @@ def test_tags_from_the_file_do_not_count(
 def test_a_tag_from_the_file_that_the_curator_chose_counts(
     client: TestClient, scripts: list[Script], tagged_in_file: str
 ) -> None:
-    change(client, "tags", name="archive", curator_may_use=True)
+    change(client, "tags", "archive", curator_may_use=True)
     script = Script([saving(tags=["archive"])])
     scripts.append(script)
 
@@ -164,7 +164,7 @@ def test_it_asks_for_nothing_when_the_curator_may_use_no_tags(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     for tag in lists(client)["tags"]:
-        change(client, "tags", name=tag["name"], curator_may_use=False)
+        change(client, "tags", tag["name"], curator_may_use=False)
     script = Script([without_tags()])
     scripts.append(script)
 

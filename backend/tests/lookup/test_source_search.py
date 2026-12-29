@@ -13,12 +13,16 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.lookup import client as source_client
-from artwall.lookup.client import SourceError
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.picture import fetch_small_picture
+from artwall.core.codes import ToldCode, told
+from artwall.lookup.asking import client as source_client
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
+from artwall.lookup.results.picture import fetch_small_picture
 from support.fake_source import BEDROOM, Answer, Museum, open_museum, run_test
 from support.lookup_requests import NO_WIKIDATA, museum_source
+
+SEARCH: dict[str, Any] = {"address": "search", "host": "127.0.0.1"}
+"""Where the search is, in what the server tells of it."""
 
 
 def two_steps(museum: Museum, **changes: object) -> dict[str, Any]:
@@ -34,8 +38,11 @@ def test_result_is_read_by_the_mapping(client: TestClient, museum: Museum) -> No
     """Text comes without markup, tags once each, and addresses filled in."""
     answer = run_test(client, museum, words="beds & chairs/ü")
     assert answer["problem"] is None
-    assert answer["message"] == (
-        "It works. First result: The Bedroom, Vincent van Gogh, 1889."
+    assert answer["message"] == told(
+        "source-works",
+        title="The Bedroom",
+        facts=["Vincent van Gogh", "1889"],
+        lacks=[],
     )
     assert answer["first"] == {
         "title": "The Bedroom",
@@ -194,7 +201,7 @@ def test_no_results_is_no_problem(
     museum.answers["/search"] = {"total": 0, "objectIDs": nothing}
     answer = run_test(client, museum, **two_steps(museum))
     assert answer["problem"] is None and answer["first"] is None
-    assert "found nothing for “the bedroom”" in answer["message"]
+    assert answer["message"] == told("source-found-nothing", words="the bedroom")
 
 
 def test_fields_that_no_result_has_are_told(client: TestClient, museum: Museum) -> None:
@@ -202,59 +209,108 @@ def test_fields_that_no_result_has_are_told(client: TestClient, museum: Museum) 
     fields = {**museum.settings()["fields"], "year": "yeer", "style": "stile"}
     answer = run_test(client, museum, fields=fields)
     assert answer["problem"] is None
-    assert answer["message"].endswith("No result has this: year, style.")
+    assert answer["message"]["code"] == "source-works"
+    assert answer["message"]["values"]["lacks"] == ["year", "style"]
 
 
 def test_wrong_settings_are_told_apart(client: TestClient, museum: Museum) -> None:
     """The message says which part is wrong, and what there is instead."""
     wrong_title = {**museum.settings()["fields"], "title": "titel"}
-    for changes, part, words in [
-        ({"search_address": f"{museum.base}/x?{{query}}"}, "address", "nothing there"),
-        ({"search_address": "http://127.0.0.1:9/{query}"}, "address", "reached"),
-        ({"results_path": "date"}, "results", "It has: data."),
-        ({"results_path": ""}, "results", "in the answer itself"),
-        ({"results_path": "data[].id"}, "results", "details address"),
-        ({"fields": wrong_title}, "mapping", "“titel”. It has: id, title"),
-        ({"details_address": f"{museum.base}/x/{{id}}"}, "address", "details"),
+    for changes, part, message in [
+        (
+            {"search_address": f"{museum.base}/x?{{query}}"},
+            "address",
+            told("address-empty", **SEARCH),
+        ),
+        (
+            {"search_address": "http://127.0.0.1:9/{query}"},
+            "address",
+            told("address-unreachable", **SEARCH),
+        ),
+        (
+            {"results_path": "date"},
+            "results",
+            told("results-not-there", path="date", names=["data"]),
+        ),
+        ({"results_path": ""}, "results", told("results-not-itself", names=["data"])),
+        (
+            {"results_path": "data[].id"},
+            "results",
+            told("results-not-complete", path="data[].id"),
+        ),
+        (
+            {"fields": wrong_title},
+            "mapping",
+            told("title-not-there", field="titel", names=[*BEDROOM]),
+        ),
+        (
+            {"details_address": f"{museum.base}/x/{{id}}"},
+            "address",
+            told("address-empty", address="details", host="127.0.0.1"),
+        ),
     ]:
         answer = run_test(client, museum, **changes)
         assert answer["problem"] == part, answer
-        assert words in answer["message"]
+        assert answer["message"] == message
         assert answer["first"] is None
 
 
 @pytest.mark.parametrize(
-    ("answer", "part", "words"),
+    ("answer", "part", "message"),
     [
-        (Answer({}, 401), "key", "may need an API key"),
-        (Answer({}, 403), "key", "may need an API key"),
-        (Answer({}, 429), "busy", "This source is busy. Try again in 5 seconds."),
-        (Answer({}, 500), "address", "error 500"),
-        (Answer(b"<html>"), "address", "JSON"),
-        (Answer(b"\xff\xfe\xff"), "address", "JSON"),
-        (Answer(b"[" * 100_000), "address", "JSON"),
-        (Answer(b" " * 3_000_001), "address", "too much"),
+        (Answer({}, 401), "key", told("key-may-be-needed", **SEARCH)),
+        (Answer({}, 403), "key", told("key-may-be-needed", **SEARCH)),
+        (Answer({}, 429), "busy", told("source-busy", source="", seconds=5)),
+        (Answer({}, 500), "address", told("address-error", **SEARCH, status=500)),
+        (Answer(b"<html>"), "address", told("address-not-json", **SEARCH)),
+        (Answer(b"\xff\xfe\xff"), "address", told("address-not-json", **SEARCH)),
+        (Answer(b"[" * 100_000), "address", told("address-not-json", **SEARCH)),
+        (Answer(b" " * 3_000_001), "address", told("address-too-much", **SEARCH)),
         (
             Answer(gzip.compress(b"{}"), headers={"Content-Encoding": "gzip"}),
             "address",
-            "compressed",
+            told("address-compressed", **SEARCH),
         ),
-        (Answer({}, 302, {"Location": "/search"}), "address", "too many times"),
-        (Answer({}, 302, {"Location": "file:///etc/hosts"}), "address", "not a web"),
-        (Answer({}, 302, {"Location": "http://a:99999/"}), "address", "not a web"),
-        (Answer([1, 2]), "results", "no list"),
-        (Answer({"data": "text"}), "results", "no list"),
-        (Answer({"data": [1, 2]}), "results", "details address"),
+        (
+            Answer({}, 302, {"Location": "/search"}),
+            "address",
+            told("address-redirects", **SEARCH),
+        ),
+        (
+            Answer({}, 302, {"Location": "file:///etc/hosts"}),
+            "address",
+            told("address-leads-nowhere", **SEARCH),
+        ),
+        (
+            Answer({}, 302, {"Location": "http://a:99999/"}),
+            "address",
+            told("address-leads-nowhere", **SEARCH),
+        ),
+        (
+            Answer([1, 2]),
+            "results",
+            told("results-not-there", path="data", names=[]),
+        ),
+        (
+            Answer({"data": "text"}),
+            "results",
+            told("results-not-there", path="data", names=["data"]),
+        ),
+        (
+            Answer({"data": [1, 2]}),
+            "results",
+            told("results-not-complete", path="data"),
+        ),
     ],
 )
 def test_bad_answers_are_explained(
-    client: TestClient, museum: Museum, answer: Answer, part: str, words: str
+    client: TestClient, museum: Museum, answer: Answer, part: str, message: ToldCode
 ) -> None:
     """Nothing that a source answers is an error of Artwall itself."""
     museum.answers["/search"] = answer
     report = run_test(client, museum)
     assert (report["problem"], report["first"]) == (part, None)
-    assert words in report["message"]
+    assert report["message"] == message
 
 
 def test_a_refused_picture_elsewhere_is_not_blamed_on_a_key(
@@ -297,4 +353,4 @@ def test_slow_source_is_given_up(
     report = run_test(client, museum)
     assert time.monotonic() - started < 1.5
     assert report["problem"] == "address"
-    assert "took too long" in report["message"]
+    assert report["message"] == told("address-slow", **SEARCH)

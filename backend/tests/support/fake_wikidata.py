@@ -12,7 +12,8 @@ import gzip
 import json
 import re
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -73,9 +74,10 @@ def in_wikipedia(item: dict[str, Any], **titles: str) -> dict[str, Any]:
     return {**item, "sitelinks": links}
 
 
-def name(english: str) -> dict[str, Any]:
-    """Return an item that is only referred to, such as an artist or a movement."""
-    return work({"en": english}, kind=HUMAN)
+def name(english: str, **others: str) -> dict[str, Any]:
+    """Return an item that is only referred to, such as an artist or a movement, with
+    its names in other languages. That for all languages is mul."""
+    return work({"en": english, **others}, kind=HUMAN)
 
 
 BEDROOM = work(
@@ -126,6 +128,10 @@ class Wikidata:
     """What Wikipedia has, by language and title: the item that each article is about,
     and its text."""
     wikipedia_broken: bool = False
+    wikipedias_broken: set[str] = field(default_factory=set)
+    """The languages of those that answer with an error while others do not."""
+    before_answering: Callable[[dict[str, Any]], None] = lambda _: None
+    """Hears of each request, and can hold its answer."""
 
     @property
     def actions(self) -> list[str]:
@@ -140,7 +146,7 @@ class Wikidata:
         """Return the IDs of the items that a full-text search finds."""
         kinds = re.findall(r"P31=(Q\d+)", words)
         creators = re.findall(r"P170=(Q\d+)", words)
-        numbers = re.findall(r"(P4610|P3634|P6002)=(\S+)", words)
+        numbers = re.findall(r"(P4610|P3634|P6002)=([^\s|]+)", words)
         wanted = re.sub(r"haswbstatement:\S+", "", words).lower().split()
         found = []
         for item_id_, item in self.items.items():
@@ -156,9 +162,12 @@ class Wikidata:
                 all(word in text for word in wanted)
                 and (not kinds or kind in kinds)
                 and (not creators or set(creators) & set(by))
-                and all(
-                    text_value(number) in item["claims"].get(prop, [])
-                    for prop, number in numbers
+                and (
+                    not numbers
+                    or any(
+                        text_value(number) in item["claims"].get(prop, [])
+                        for prop, number in numbers
+                    )
                 )
             ):
                 found.append(item_id_)
@@ -174,6 +183,22 @@ class Wikidata:
                     match = {"type": "label", "language": "en", "text": text}
                     found.append({"id": item_id_, "label": names[0], "match": match})
                     break
+        return found
+
+    def about(self, site: str, titles: list[str]) -> dict[str, Any]:
+        """Return the items of articles, as it answers by their titles."""
+        by_title = {
+            link["title"]: (item_id_, link)
+            for item_id_, item in self.items.items()
+            if (link := item.get("sitelinks", {}).get(site))
+        }
+        found: dict[str, Any] = {}
+        for place, title in enumerate(titles, start=1):
+            if title in by_title:
+                item_id_, link = by_title[title]
+                found[item_id_] = {"id": item_id_, "sitelinks": {site: link}}
+            else:
+                found[f"-{place}"] = {"site": site, "title": title, "missing": ""}
         return found
 
     def answer(self, query: dict[str, list[str]]) -> dict[str, Any]:
@@ -199,12 +224,22 @@ class Wikidata:
             return {"search": self.named(query["search"][0])[:limit]}
         if action == "wbgetentities":
             props = query.get("props", ["labels|claims"])[0].split("|")
+            wikis = query.get("sitefilter", [""])[0].split("|")
+            if "titles" in query:
+                [site], titles = query["sites"], query["titles"][0].split("|")
+                return {"entities": self.about(site, titles)}
             return {
                 "entities": {
                     one: {
                         "id": one,
                         **{
-                            prop: value
+                            prop: {
+                                wiki: link
+                                for wiki, link in value.items()
+                                if wikis == [""] or wiki in wikis
+                            }
+                            if prop == "sitelinks"
+                            else value
                             for prop, value in self.items[one].items()
                             if prop in props or prop == "id"
                         },
@@ -218,7 +253,7 @@ class Wikidata:
 
     def wikipedia(self, language: str, query: dict[str, list[str]]) -> dict[str, Any]:
         """Answer a request to the Wikipedia in a language."""
-        if self.wikipedia_broken:
+        if self.wikipedia_broken or language in self.wikipedias_broken:
             return {"error": {"code": "internal_api_error", "info": "Broken."}}
         articles = self.articles.get(language, {})
         intro = "exintro" in query
@@ -265,13 +300,14 @@ def open_wikidata() -> Iterator[Wikidata]:
         def do_GET(self) -> None:
             address = urlsplit(self.path)
             query = parse_qs(address.query)
-            wikidata.requests.append(
-                {
-                    "path": unquote(address.path),
-                    "query": query,
-                    "headers": {k.lower(): v for k, v in self.headers.items()},
-                }
-            )
+            request = {
+                "path": unquote(address.path),
+                "query": query,
+                "headers": {k.lower(): v for k, v in self.headers.items()},
+                "at": time.monotonic(),
+            }
+            wikidata.requests.append(request)
+            wikidata.before_answering(request)
             if address.path == "/w/api.php":
                 body = json.dumps(wikidata.answer(query)).encode()
             elif wiki := re.fullmatch(r"/(\w\w)\.wikipedia/w/api\.php", address.path):

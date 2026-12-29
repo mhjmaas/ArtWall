@@ -1,9 +1,12 @@
 import { useRef, type ReactNode } from "react";
 import CardFoot from "@/components/CardFoot";
 import Logo from "@/components/Logo";
+import { useMessages } from "@/hooks/useMessages";
 import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
 import type { Side } from "@/lib/motion";
 import StepCard from "./StepCard";
+import { messages } from "./messages";
+import type { StepPlace } from "./stepOrder";
 import type { StepWords } from "./stepWords";
 import { useWordsLeaving } from "./useWordsLeaving";
 
@@ -13,8 +16,8 @@ interface FirstSetupPageProps {
   /** The side that it comes from. Null when nothing is to move. */
   from: Side | null;
   words: StepWords;
-  /** Its number, of six; none for a page between the steps. */
-  number: number | null;
+  /** Null for a page between the steps. */
+  place: StepPlace | null;
   /** The ways back and on. Without one, it is not offered. */
   onBack?: () => void;
   onSkip?: () => void;
@@ -38,7 +41,7 @@ export default function FirstSetupPage({
   shown,
   from,
   words,
-  number,
+  place,
   onBack,
   onSkip,
   onNext,
@@ -49,20 +52,21 @@ export default function FirstSetupPage({
   ownLabels = false,
   children,
 }: FirstSetupPageProps) {
+  const say = useMessages(messages);
   const mainRef = useRef<HTMLElement>(null);
   const wordsRef = useRef<HTMLDivElement>(null);
   useWordsLeaving(mainRef, wordsRef, shown, from !== null);
   const roomForFoot = useRoomForCardFoot();
   const back = onBack && (
     <button type="button" className="button max-sm:px-3" onClick={onBack}>
-      Back
+      {say.back}
     </button>
   );
   const forward = (
     <>
       {onSkip && (
         <button type="button" className="button max-sm:px-3" onClick={onSkip}>
-          Skip for now
+          {say.skip}
         </button>
       )}
       {onNext && (
@@ -71,7 +75,7 @@ export default function FirstSetupPage({
           className="button button-filled max-sm:px-3"
           onClick={onNext}
         >
-          Next
+          {say.next}
         </button>
       )}
     </>
@@ -89,7 +93,7 @@ export default function FirstSetupPage({
             <span className="first-setup-mark">{!roomForFoot && <Logo />}</span>
           )}
           <p role="status" className="edit-count">
-            {number === null ? "Trying the Curator" : `Step ${number} of 6`}
+            {place ? say.step(place.number, place.count) : say.tryingCurator}
           </p>
           {!roomForFoot && forward}
         </div>
@@ -125,7 +129,7 @@ export default function FirstSetupPage({
                 className="text-link first-setup-later"
                 onClick={onLater}
               >
-                Finish later
+                {say.later}
               </button>
             )}
           </div>

@@ -1,15 +1,12 @@
 /** How far the first-time setup is, which the server keeps. */
 
-import {
-  isNullableString,
-  isRecord,
-  isStringArray,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isNullableString, isRecord, isStringArray } from "@/lib/guards";
 
 const ADDRESS = "/api/first-setup";
 
 export const STEPS = [
+  "language",
   "folders",
   "frame",
   "model",
@@ -26,6 +23,8 @@ export interface SetupProgress {
   step: Step | null;
   /** The works that the Curator tried first. */
   tried: string[];
+  /** The language is a step of it. Somebody who chose one before is not asked. */
+  asks_language: boolean;
 }
 
 const isStep = (value: unknown): value is Step =>
@@ -36,7 +35,8 @@ function isSetupProgress(value: unknown): value is SetupProgress {
     isRecord(value) &&
     typeof value.finished === "boolean" &&
     (value.step === null || isStep(value.step)) &&
-    isStringArray(value.tried)
+    isStringArray(value.tried) &&
+    typeof value.asks_language === "boolean"
   );
 }
 

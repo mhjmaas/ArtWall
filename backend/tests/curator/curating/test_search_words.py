@@ -55,6 +55,10 @@ def of_details(title: str, artist: str | None) -> list[str]:
         ("1876", []),
         ("Alfred Sisley - 1876", []),
         ("Unknown - The Flood", ["The Flood"]),
+        ("Onbekende kunstenaar - The Flood", ["The Flood"]),
+        ("Zonder titel", []),
+        ("Sin título 3 - Kopie", []),
+        ("Sin", ["Sin"]),
         # The names of real files.
         (
             "John Constable - Cloud Study (2)",

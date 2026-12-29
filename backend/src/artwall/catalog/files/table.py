@@ -8,6 +8,8 @@ from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
 from artwall.artworks.record import ArtworkKind, Place
+from artwall.catalog.files.folders import parent_of
+from artwall.catalog.filters.conditions import Condition, file_is_inside
 
 
 class StoredFile(NamedTuple):
@@ -63,3 +65,22 @@ def read_places(
     ):
         found[artwork_id].append(Place(path, size, modified_at, bool(missing), mark))
     return {artwork_id: tuple(places) for artwork_id, places in found.items()}
+
+
+def known_names(
+    connection: sqlite3.Connection, folder: str, but_of: str | None
+) -> set[str]:
+    """Return the names of the files that the catalog knows in a folder, but not of one
+    artwork, by its Artwork ID."""
+    # A file that was just deleted is still a work until the next scan.
+    inside = (
+        file_is_inside([folder])
+        if folder
+        else Condition("missing = 0 AND instr(relative_path, '/') = 0")
+    )
+    paths = connection.execute(
+        f"SELECT relative_path FROM artwork_files WHERE {inside.sql}"
+        " AND artwork_id IS NOT ?",
+        (*inside.values, but_of),
+    )
+    return {path.rpartition("/")[2] for (path,) in paths if parent_of(path) == folder}

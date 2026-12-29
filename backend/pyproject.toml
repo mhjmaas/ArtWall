@@ -50,7 +50,7 @@ where = ["src"]
 include = ["artwall*"]
 
 [tool.setuptools.package-data]
-artwall = ["static/*", "static/assets/*", "artworks/*.toml", "sending/samsung/LICENSE"]
+artwall = ["static/*", "static/assets/*", "core/codes.json", "artworks/*.toml", "catalog/upgrades/*.toml", "sending/samsung/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -84,10 +84,11 @@ layers = [
   # Above sending, because a preview is made as the picture for a Frame is.
   "artwall.deleting | artwall.adding",
   "artwall.editing",
-  "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.folder_marks | artwall.file_names | artwall.lists | artwall.sending | artwall.shell",
+  "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.folder_marks | artwall.file_names | artwall.language_choice | artwall.lists | artwall.sending | artwall.shell",
   "artwall.scanning | artwall.thumbnails",
   "artwall.catalog",
   "artwall.art_root",
   "artwall.artworks",
+  "artwall.languages",
   "artwall.core",
 ]

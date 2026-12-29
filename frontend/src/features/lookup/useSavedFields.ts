@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, refusedFields, whyOf } from "@/lib/requestErrors";
+import { inPlainWords, type Told } from "@/lib/told";
+import { messages } from "./messages";
 
 /** Texts by the name of their field, for those that have one. */
 export type FieldTexts = Record<string, string>;
@@ -31,6 +35,10 @@ export interface SavedFields {
   reset: () => void;
 }
 
+/** What the server says about a field, or why nothing came of saving it. */
+type Problem = { refused: Told } | { failed: Told | Error };
+type Problems = Partial<Record<string, Problem>>;
+
 interface SavedFieldsOptions {
   /** What the fields are about. For something else, they start over. */
   about: string;
@@ -42,7 +50,7 @@ interface SavedFieldsOptions {
   save: (values: FieldTexts) => Promise<unknown>;
 }
 
-const only = <Value extends string | undefined>(
+const only = <Value,>(
   texts: Record<string, Value>,
   keep: (name: string, value: Value) => boolean,
 ): Record<string, Value> =>
@@ -60,8 +68,10 @@ export function useSavedFields({
   together = [],
   save,
 }: SavedFieldsOptions): SavedFields {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [typed, setTyped] = useState<FieldTexts>({});
-  const [problems, setProblems] = useState<Partial<FieldTexts>>({});
+  const [problems, setProblems] = useState<Problems>({});
   const [running, setRunning] = useState(0);
   // As they are now, for answers that come before the page shows the last change.
   const nowRef = useRef({ about, typed, problems });
@@ -69,7 +79,7 @@ export function useSavedFields({
 
   const keep = (next: {
     typed?: FieldTexts;
-    problems?: Partial<FieldTexts>;
+    problems?: Problems;
   }) => {
     Object.assign(nowRef.current, next);
     setTyped(nowRef.current.typed);
@@ -127,15 +137,19 @@ export function useSavedFields({
   };
 
   /** What the server says about the fields, or else why nothing came of it. */
-  const problemsOf = (reason: unknown, left: FieldTexts) => {
-    const refused = fieldProblems(reason);
-    const own = only(refused, (name) => name in stored);
-    if (Object.keys(own).length > 0) {
-      return own;
+  const problemsOf = (reason: unknown, left: FieldTexts): Problems => {
+    const refused = Object.entries(refusedFields(reason)).flatMap(
+      ([name, told]) => (told === undefined ? [] : [{ name, told }]),
+    );
+    const own = refused.filter(({ name }) => name in stored);
+    if (own.length > 0) {
+      return Object.fromEntries(
+        own.map(({ name, told }) => [name, { refused: told }]),
+      );
     }
-    const why = Object.values(refused)[0] ?? reasonOf(reason);
+    const failed = refused[0]?.told ?? asError(reason);
     return Object.fromEntries(
-      Object.keys(left).map((name) => [name, `This could not be saved. ${why}`]),
+      Object.keys(left).map((name) => [name, { failed }]),
     );
   };
 
@@ -167,6 +181,13 @@ export function useSavedFields({
     return Object.keys(problems).length > 0 ? "standing" : "stored";
   };
 
+  const wordsFor = (problem: Problem): string => {
+    if ("refused" in problem) {
+      return inPlainWords(problem.refused, shared);
+    }
+    return words.notSaved(whyOf(problem.failed, shared));
+  };
+
   const differs = Object.keys(typed).filter(
     (name) =>
       typed[name]?.trim() !== stored[name] || problems[name] !== undefined,
@@ -174,7 +195,11 @@ export function useSavedFields({
 
   return {
     values: { ...stored, ...typed },
-    problems,
+    problems: Object.fromEntries(
+      Object.entries(problems).flatMap(([name, problem]) =>
+        problem ? [[name, wordsFor(problem)]] : [],
+      ),
+    ),
     change: (name, value) => type({ [name]: value }),
     leave: (name, next) => {
       const group = groupOf(name);

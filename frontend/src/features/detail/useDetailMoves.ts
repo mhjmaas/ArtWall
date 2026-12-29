@@ -14,6 +14,16 @@ import type { SectionId } from "@/lib/wallGroups";
 import { positionOf } from "@/lib/wallPlaces";
 import { artworkAt, type WallState } from "@/lib/wallState";
 
+/** How long a step waits for the wall to load after a work changed. */
+const MOST_WAIT_MS = 5_000;
+
+/** A step that goes on once the wall has loaded. */
+interface Waiting {
+  side: Side;
+  /** The work that it was asked for on. Once another one shows, nobody waits. */
+  artworkId: string;
+}
+
 interface Place {
   artworkId: string;
   position: number;
@@ -32,6 +42,8 @@ interface DetailMovesOptions {
   sending: boolean;
   /** The details are being edited, so nothing goes on to another artwork. */
   editing: boolean;
+  /** Settings is open over the page. */
+  covered: boolean;
   /** Takes the focus when what had it is gone. */
   mainRef: RefObject<HTMLElement | null>;
   onMove: (artworkId: string, position: number) => void;
@@ -44,9 +56,10 @@ export function useDetailMoves({
   section,
   moved,
   chosen,
-  state: { batches, sections, group, total },
+  state: { batches, changed, sections, group, total, loadProblem },
   sending,
   editing,
+  covered,
   mainRef,
   onMove,
   onShow,
@@ -107,21 +120,35 @@ export function useDetailMoves({
   }, [onShow, position, gap]);
 
   const hadFocusRef = useRef(false);
-  const waitingForRef = useRef<Side | null>(null);
+  const [waiting, setWaiting] = useState<Waiting | null>(null);
+  const held = sending || editing;
+  // Anything else that opens ends the wait.
+  const waitingFor =
+    waiting?.artworkId === artworkId && !held && !covered ? waiting.side : null;
   // A step waits a frame before its slide starts, and a key may be pressed again
   // meanwhile. That step goes on from where the one before it is going.
-  const headingRef = useRef<{ position: number } | null>(null);
+  const headingRef = useRef<Place | null>(null);
   const beside = (side: Side) => {
     const from = headingRef.current?.position ?? position;
     const place = besidePlace(side, from);
     return { place, artwork: at(place) };
   };
-  const move = (side: Side) => {
+  const wait = (side: Side) =>
+    setWaiting({
+      side,
+      artworkId: headingRef.current?.artworkId ?? artworkId,
+    });
+  const move = (side: Side, atOnce = false) => {
     const { place, artwork: neighbor } = beside(side);
-    waitingForRef.current = null;
+    if (neighbor && changed.has(neighbor.id) && !atOnce) {
+      // It may have left the wall. Go on once that has loaded.
+      wait(side);
+      return;
+    }
+    setWaiting(null);
     if (neighbor && place !== null) {
       hadFocusRef.current = document.activeElement !== document.body;
-      const heading = { position: place };
+      const heading = { artworkId: neighbor.id, position: place };
       headingRef.current = heading;
       slideTo(side, () => {
         if (headingRef.current === heading) {
@@ -131,19 +158,35 @@ export function useDetailMoves({
       });
     } else if (place !== null && place >= 0 && place < total) {
       // Go on once it has loaded, and ask again in case it failed to.
-      waitingForRef.current = side;
+      wait(side);
       onShow(place, place + 1);
     }
   };
   useEffect(() => {
-    if (editing) {
-      waitingForRef.current = null;
+    if (waiting && !waitingFor) {
+      if (waiting.artworkId !== headingRef.current?.artworkId) {
+        setWaiting(null);
+      }
+      return;
     }
-    const side = waitingForRef.current;
-    if (side && beside(side).artwork) {
-      move(side);
+    const neighbor = waitingFor && beside(waitingFor).artwork;
+    if (waitingFor && neighbor && !changed.has(neighbor.id)) {
+      move(waitingFor);
     }
   });
+  const giveUpRef = useRef<() => void>(() => undefined);
+  giveUpRef.current = () => {
+    // Without an answer, the wall as it was is the best there is.
+    if (waitingFor && beside(waitingFor).artwork) {
+      move(waitingFor, true);
+    }
+  };
+  useEffect(() => {
+    if (waitingFor) {
+      const timer = window.setTimeout(() => giveUpRef.current(), MOST_WAIT_MS);
+      return () => window.clearTimeout(timer);
+    }
+  }, [waitingFor, artworkId]);
   useLayoutEffect(() => {
     // The same artwork may only have another Artwork ID.
     if (!moved || editing) {
@@ -162,7 +205,6 @@ export function useDetailMoves({
       move(side);
     }
   };
-  const held = sending || editing;
   const swipe = (side: Side) => {
     if (!held) {
       move(side);
@@ -185,7 +227,9 @@ export function useDetailMoves({
     neighbors,
     isFirst,
     isLast,
-    move,
+    /** The side that was asked for, while the wall has to load first. */
+    waitingFor: loadProblem ? null : waitingFor,
+    move: (side: Side) => move(side),
     swipe,
   };
 }

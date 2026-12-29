@@ -64,6 +64,8 @@ class Rijksmuseum:
     def _has(self, number: int, query: dict[str, str]) -> bool:
         """Tell whether a work has every word of each thing that is asked for."""
         work = self.works[number]
+        if "objectNumber" in query:
+            return query["objectNumber"] == str(number)
         has = {"title": work.title, "creator": work.artist, "type": work.kind}
         return all(
             set(words.lower().split()) <= set(has[name].lower().split())

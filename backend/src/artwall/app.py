@@ -6,9 +6,11 @@ import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from functools import partial
+from typing import Any
 
 import httpx
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 
 from artwall.adding.alike.making import PrintMaker
@@ -21,25 +23,34 @@ from artwall.adding.waiting import PicturesToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.store import Catalog
+from artwall.catalog.texts.language_store import CatalogLanguage
+from artwall.catalog.trial_folders import FOLDER, remove_left_copies
 from artwall.core.background_task import BackgroundTask
+from artwall.core.closing import close_each
 from artwall.core.config import Settings
+from artwall.core.form_input import tell_wrong_request
 from artwall.core.server_log import show_server_log
 from artwall.core.settings_file import UnreadableSettingsError
-from artwall.curator.connection import Limits
 from artwall.curator.curating.work import curate_work
 from artwall.curator.curator import Connect, Curator
 from artwall.curator.lists.proposing import ListProposing
 from artwall.curator.lists.router import create_proposing_router
 from artwall.curator.log import CuratorLog
+from artwall.curator.model.connection import Limits
+from artwall.curator.model.settings import environment_connection
+from artwall.curator.model.store import ModelStore, UnreadableModelError
+from artwall.curator.model.trial import try_model
 from artwall.curator.queue.router import create_queue_router
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.router import (
     create_curator_log_router,
     create_curator_model_router,
 )
-from artwall.curator.settings import environment_connection
-from artwall.curator.store import ModelStore
-from artwall.curator.trial import try_model
+from artwall.curator.translating.fetching import Fetching
+from artwall.curator.translating.many_names import NamesTranslator
+from artwall.curator.translating.router import create_translating_router
+from artwall.curator.translating.runner import TranslationOrders
+from artwall.curator.translating.work import Translate
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
 from artwall.deleting.router import create_deleting_router
@@ -49,12 +60,15 @@ from artwall.file_names.router import create_file_name_router
 from artwall.first_setup.router import create_first_setup_router
 from artwall.first_setup.store import SetupStore
 from artwall.folder_marks.router import create_folder_mark_router
+from artwall.language_choice.choice import LanguageChoice
+from artwall.language_choice.router import create_language_router
+from artwall.language_choice.store import LanguageStore
 from artwall.lists.router import create_list_router
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.recent import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
-from artwall.lookup.source import WikidataSites
-from artwall.lookup.store import SourceStore
+from artwall.lookup.sources.source import WikidataSites
+from artwall.lookup.sources.store import SourceStore
 from artwall.lookup.web.public_addresses import PublicOnly
 from artwall.lookup.web.router import create_web_search_router
 from artwall.lookup.web.search import WebSearch
@@ -111,6 +125,7 @@ def create_app(
         thumbnails.files.request_cleanup()
         filter_options_task.request()
         queue.notice()
+        translating.notice()
         print_maker.request()
 
     setup = SetupStore(settings.data_dir)
@@ -131,6 +146,7 @@ def create_app(
         scan_manager.announce_edit()
         filter_options_task.request()
         queue.notice()
+        translating.notice()
 
     def follow_art() -> None:
         """Follow an edit after which other works hang, or are known."""
@@ -142,6 +158,11 @@ def create_app(
         prepare_snapshot()
         scan_manager.announce_edit()
 
+    language = LanguageChoice(
+        LanguageStore(settings.data_dir),
+        CatalogLanguage(settings.data_dir),
+        follow_edit,
+    )
     model_store = ModelStore(
         settings.data_dir, defaults=environment_connection(settings)
     )
@@ -162,7 +183,7 @@ def create_app(
     web = WebSearch(settings.data_dir, courtesy, settings.tavily_address)
     recent = RecentResults()
     curator = Curator(
-        Library(catalog, thumbnails, sources, courtesy, recent, web),
+        Library(lambda: catalog, thumbnails, sources, courtesy, recent, web),
         model_store,
         model_limits,
         curator_log,
@@ -171,15 +192,49 @@ def create_app(
         try_out=None if connect else partial(try_model, limits=model_limits),
     )
     proposing = ListProposing(curator)
+    fetching = Fetching(catalog.translations, sources, courtesy)
+    translate = Translate(curator, fetching)
     queue = CuratorQueue(
         catalog,
         partial(curate_work, curator),
+        translate_rest=translate.after_curating,
+        translate=translate,
+        translate_names=NamesTranslator(curator),
         connected=curator.connected,
+        answers=curator.answers,
+        answer_seconds=model_limits.answer_seconds,
         at_once=curator.at_once,
         on_changed=follow_edit,
+        on_state=lambda: translating.notice(),
         wikiart=WikiArtHour(curator.library),
         web_spent_until=web.spent_until,
     )
+
+    def has_model() -> bool:
+        try:
+            return curator.connected()
+        except (OSError, UnreadableModelError):
+            return False  # Settings tells what is wrong.
+
+    translating = TranslationOrders(
+        catalog,
+        fetching,
+        connected=has_model,
+        curator=queue.telling.translating,
+        on_changed=follow_edit,
+        on_curators_turn=queue.notice,
+    )
+
+    def public_detail(record: ArtworkRecord) -> dict[str, Any]:
+        """Serialize a work with what can be translated of it, into the language in
+        which it shows."""
+        state = catalog.translations.by_curator.state_of(record)
+        translation = {
+            **state,
+            # Only the Curator can, so there is nothing to press without its model.
+            "is_offered": state["is_offered"] and has_model(),
+        }
+        return {**public_artwork_detail(record), "translation": translation}
 
     def follow_added(work: ArtworkRecord) -> None:
         """Follow a picture that was added, which the first-time setup tells about."""
@@ -230,6 +285,7 @@ def create_app(
         except (DeletionRecoveryError, ValueError, OSError):
             # Keep the journal for the next start, when the drive or disk works again.
             logger.exception("Artwall could not recover an interrupted deletion")
+        remove_left_copies(settings.data_dir / FOLDER)
         # Before a scan finds what a crash left.
         saving.start()
         thumbnails.files.start()
@@ -238,20 +294,25 @@ def create_app(
         pictures_to_add.start()
         print_maker.start()
         await queue.start()
+        await translating.start()
         try:
             yield
         finally:
-            await household.close()
-            await proposing.close()
-            await queue.close()
-            recognizer.close()
-            print_maker.close()
-            pictures_to_add.close()
-            scan_manager.close()
-            filter_options_task.close()
-            thumbnails.files.close()
+            await close_each(
+                household.close,
+                proposing.close,
+                translating.close,
+                queue.close,
+                recognizer.close,
+                print_maker.close,
+                pictures_to_add.close,
+                scan_manager.close,
+                filter_options_task.close,
+                thumbnails.files.close,
+            )
 
     app = FastAPI(title="Artwall", lifespan=lifespan)
+    app.add_exception_handler(RequestValidationError, tell_wrong_request)
     app.state.settings = settings
     app.state.catalog = catalog
     app.state.scan_manager = scan_manager
@@ -260,12 +321,10 @@ def create_app(
     app.include_router(create_thumbnail_router(catalog, thumbnails))
     app.include_router(create_scan_router(scan_manager, follow_art))
     app.include_router(create_deleting_router(deleter, follow_delete))
-    app.include_router(create_wall_router(catalog))
+    app.include_router(create_wall_router(catalog, public_detail))
+    app.include_router(create_edit_router(catalog, public_detail, follow_edit, recent))
     app.include_router(
-        create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
-    )
-    app.include_router(
-        create_adding_router(pictures_to_add, saving, recognizer, public_artwork_detail)
+        create_adding_router(pictures_to_add, saving, recognizer, public_detail)
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     app.include_router(
@@ -273,6 +332,7 @@ def create_app(
     )
     app.include_router(create_file_name_router(catalog.file_names, follow_edit))
     app.include_router(create_list_router(catalog.lists, follow_edit))
+    app.include_router(create_language_router(language))
     app.include_router(create_wikiart_router(sources, courtesy))
     app.include_router(create_source_router(sources, courtesy))
     app.include_router(create_web_search_router(web))
@@ -284,12 +344,16 @@ def create_app(
             model_store,
             model_limits,
             Limits(answer_seconds=settings.model_lookup_seconds),
+            language.get,
         )
     )
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
-    app.include_router(create_first_setup_router(setup, queue, catalog))
+    app.include_router(create_translating_router(translating))
+    app.include_router(
+        create_first_setup_router(setup, queue, catalog, language.is_chosen)
+    )
     app.include_router(create_frame_router(household))
     app.include_router(
         create_sending_router(catalog, MockSender(), household.sending.to)
@@ -300,6 +364,7 @@ def create_app(
                 catalog,
                 scan_manager,
                 queue,
+                translating,
                 proposing,
                 curator_log,
                 setup,
@@ -310,12 +375,13 @@ def create_app(
                     sources.remove_all,
                     web.settings.remove,
                     partial(courtesy.contact.set, None),
+                    language.forget,
                 ),
             )
         )
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-    app.include_router(create_shell_router())
+    app.include_router(create_shell_router(language.get))
     if settings.gateway is not None:
         app.add_middleware(
             OnlyThroughGateway,

@@ -1,52 +1,32 @@
 import type { ReactNode } from "react";
 import type { Artwork } from "@/lib/api";
 import { displayedSize } from "@/lib/artworkShape";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages, type DetailWords } from "./messages";
 import type { CompleteArtwork, Place } from "@/lib/completeArtwork";
 
-function dimensionsLabel(artwork: Artwork): string {
+type FileWords = DetailWords["file"];
+
+function dimensionsLabel(artwork: Artwork, words: FileWords): string {
   const size = displayedSize(artwork);
   if (size === null) {
-    return "Unknown";
+    return words.unknown;
   }
   const { width, height } = size;
-  let orientation = "square";
-  if (width !== height) {
-    orientation = width > height ? "landscape" : "portrait";
+  if (width === height) {
+    return words.size(width, height, "square");
   }
-  return `${width} × ${height}, ${orientation}`;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unit]}`;
-}
-
-function formatModifiedAt(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return words.size(width, height, width > height ? "landscape" : "portrait");
 }
 
 /** Every place where the same file is, also where one is missing. */
 function PlaceList({ places }: { places: Place[] }) {
+  const words = useMessages(messages).file;
   return (
     <ul className="m-0 grid list-none gap-1.5 p-0">
       {places.map(({ relative_path: path, missing }) => (
-        <li key={path}>
-          {path}
-          {missing && " (missing)"}
-        </li>
+        <li key={path}>{missing ? words.missing(path) : path}</li>
       ))}
     </ul>
   );
@@ -58,23 +38,22 @@ export default function FileDetails({
 }: {
   artwork: Artwork | CompleteArtwork;
 }) {
+  const words = useMessages(messages).file;
+  const { artRoot } = useMessages(sharedMessages).labels;
   // The places of copies are not on the wall, and arrive a little later.
   const places = "places" in artwork ? artwork.places : [];
   const where: [string, ReactNode][] =
     places.length > 1
-      ? [["Places", <PlaceList key="places" places={places} />]]
+      ? [[words.places, <PlaceList key="places" places={places} />]]
       : [
-          ["File", artwork.filename],
-          ["Folder", artwork.folder || "Art root"],
+          [words.file, artwork.filename],
+          [words.folder, artwork.folder || artRoot],
         ];
   const rows: [string, ReactNode][] = [
     ...where,
-    ["Dimensions", dimensionsLabel(artwork)],
-    [
-      "Format",
-      `${artwork.format ?? "Unknown"}, ${formatFileSize(artwork.file_size)}`,
-    ],
-    ["Modified", formatModifiedAt(artwork.modified_at)],
+    [words.dimensions, dimensionsLabel(artwork, words)],
+    [words.format, words.formatAndSize(artwork.format, artwork.file_size)],
+    [words.modified, words.modifiedAt(artwork.modified_at)],
   ];
 
   return (

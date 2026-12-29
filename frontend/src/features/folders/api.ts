@@ -1,6 +1,7 @@
 /** The folders of the art root, and what each one holds. */
 
-import { isCount, isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isCount, isRecord } from "@/lib/guards";
 import { isKind, KINDS, type Kind } from "@/lib/completeArtwork";
 
 const ADDRESS = "/api/folders";
@@ -43,7 +44,7 @@ function isFolder(value: unknown): value is Folder {
 }
 
 function isKindCounts(value: unknown): value is KindCounts {
-  return isRecord(value) && KINDS.every(({ id }) => isCount(value[id]));
+  return isRecord(value) && KINDS.every((kind) => isCount(value[kind]));
 }
 
 function isFolders(value: unknown): value is Folders {

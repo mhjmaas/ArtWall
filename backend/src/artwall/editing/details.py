@@ -5,13 +5,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi import HTTPException
+
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.edit import ArtworkEdit, EditedFields
+from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from artwall.core.form_input import refused_field, validated
 from artwall.editing.schemas import DetailsInput, Terms
-from artwall.lookup.found_values import FoundValues
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.results.found_values import FoundValues
+from artwall.lookup.results.recent import RecentResults
 
 
 def checked_details(
@@ -30,11 +33,32 @@ def checked_details(
     details = validated(
         DetailsInput, payload, context=Terms(stored, title_may_be_empty)
     )
-    changes: EditedFields = details.model_dump(exclude_unset=True, exclude={"found"})
-    found = FoundValues(details.found, recent, catalog.get)
+    changes: EditedFields = details.model_dump(
+        exclude_unset=True, exclude={"found", "language", "same_artist"}
+    )
+    language = details.language or catalog.lists.language()
+    found = FoundValues(
+        details.found,
+        recent,
+        lambda artwork_id: catalog.get(artwork_id, language),
+        catalog.lists.spellings,
+        language,
+    )
     if details.style and (stored is None or details.style != stored.style):
         changes["style"] = _accepted_style(catalog, found, details)
-    return ArtworkEdit(changes, found.origins(changes))
+    return ArtworkEdit(
+        changes,
+        found.origins(changes),
+        details.language,
+        found.texts(changes),
+        found.artist(changes),
+        details.same_artist and details.same_artist.as_told(),
+    )
+
+
+def same_artist_changed() -> HTTPException:
+    """Tell that the art changed since the user said that the artist is the same."""
+    return refused_field("artist", told("same-artist-changed"))
 
 
 def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput) -> str:
@@ -46,9 +70,5 @@ def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput)
     if found.has("style", style):
         return style
     if details.found.style and not found.is_known("style"):
-        raise refused_field(
-            "style",
-            "This style was found too long ago. Look it up again, or choose one from "
-            "the list.",
-        )
-    raise refused_field("style", "Choose a style from the list, or none.")
+        raise refused_field("style", told("style-found-too-long-ago"))
+    raise refused_field("style", told("style-not-in-list"))

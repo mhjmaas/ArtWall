@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -50,6 +51,21 @@ def name_of(page: Page, list_name: str, name: str) -> Locator:
     )
 
 
+def lines_below(entries: Locator) -> Locator:
+    """Return the small lines below the names of entries."""
+    return entries.locator("small")
+
+
+def list_tab(page: Page, name: str | re.Pattern[str]) -> Locator:
+    """Return the button of a list, whatever the language of the page."""
+    return page.locator(".lists-tabs").get_by_role("button", name=name, exact=True)
+
+
+def emptied_note(page: Page) -> Locator:
+    """Return what stands under an emptied text that another language still has."""
+    return page.locator(".list-emptied")
+
+
 def field(page: Page, name: str) -> Locator:
     """Return a field of the entry that is chosen: Name or What belongs here."""
     return page.get_by_role("textbox", name=name, exact=True)
@@ -69,3 +85,9 @@ def entries(page: Page, list_name: str) -> dict[str, dict[str, Any]]:
     """Return what the server has in a list, by name."""
     found = page.request.get("/api/lists").json()[list_name.lower()]
     return {one["name"]: one for one in found}
+
+
+def suggested_in(page: Page, language: str) -> Locator:
+    """Return what the Curator suggests for the lists that is marked, for a screen
+    reader, as in another language than the page."""
+    return page.locator(f".proposal-suggestions [lang={language}]")

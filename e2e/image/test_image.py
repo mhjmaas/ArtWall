@@ -186,7 +186,10 @@ def test_a_missing_art_folder_is_no_empty_library(data: Path) -> None:
         while time.monotonic() < deadline and not told.get("error"):
             _, told = answer(f"{base_url(name)}/api/scan/status")
             time.sleep(0.2)
-        assert "/art is not there" in json.dumps(told)
+        assert told["error"] == {
+            "code": "art-folder-missing",
+            "values": {"folder": "/art"},
+        }
 
 
 def test_nothing_of_the_checkout_is_in_it() -> None:

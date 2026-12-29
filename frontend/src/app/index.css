@@ -7,7 +7,9 @@
 @import "../styles/card-foot.css";
 @import "../styles/card-motion.css";
 @import "../styles/appearing.css";
+@import "../styles/turn.css";
 @import "../styles/pick-row.css";
+@import "../styles/line-below.css";
 @import "../styles/mark-choice.css";
 @import "../styles/menu-row.css";
 @import "../styles/connection-box.css";
@@ -15,6 +17,7 @@
 @import "../styles/frame-screen.css";
 @import "../styles/passing-frames.css";
 @import "../features/wall/wall.css";
+@import "../features/wall/wall-notice.css";
 @import "../features/filters/drawer.css";
 @import "../features/filters/drawer-motion.css";
 @import "../features/filters/options.css";
@@ -42,9 +45,10 @@
 @import "../features/adding/folders/folder-picker.css";
 @import "../features/adding/folders/folder-holds.css";
 @import "../features/adding/known/known.css";
+@import "../styles/steady-field.css";
 @import "../features/edit/fields/suggest.css";
 @import "../features/lookup/lookup.css";
-@import "../features/edit/found-values.css";
+@import "../features/edit/found/found-values.css";
 @import "../features/wall/menu.css";
 @import "../features/wall/menu-rows.css";
 @import "../features/lookup/sources/sources.css";
@@ -55,15 +59,17 @@
 @import "../features/folders/folders.css";
 @import "../features/frames/frames.css";
 @import "../features/lists/lists.css";
-@import "../features/lists/proposal.css";
+@import "../features/lists/proposing/proposal.css";
 @import "../features/curator/model.css";
 @import "../features/curator/curator.css";
 @import "../features/curator/queue.css";
+@import "../features/curator/queue-progress.css";
 @import "../features/curator/also.css";
 @import "../features/curator/steps.css";
 @import "../features/curator/trying.css";
 @import "../features/curator/curator-menu.css";
 @import "../features/curator/curate-again.css";
+@import "../features/translating/translating.css";
 @import "../features/starting-over/starting-over.css";
 
 @layer base {

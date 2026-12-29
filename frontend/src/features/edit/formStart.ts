@@ -7,22 +7,37 @@ import type {
   NameField,
   Origin,
   Origins,
+  ShownDetail,
+  ShownTexts,
   ToldDetails,
 } from "@/lib/completeArtwork";
+import { NOT_KNOWN } from "@/lib/language/language";
 
 /** A value for every field. */
 export type DetailValues = Required<DetailChanges>;
 
 export interface FormStart {
+  /** The Artwork ID of the work that it is about, which can be a missing one. Null for a
+   * new one. */
+  work: string | null;
   /** The kind is null when it goes by the folder. */
   values: DetailValues;
   /** Where each value came from. */
   origins: Origins;
+  /** What there is to know about the texts that it starts with, and what shows once one
+   * of them is empty. */
+  texts: Pick<ShownTexts, "title" | "description">;
   /** Tags and collections that a user took off before. */
   removed: Record<NameField, string[]>;
-  /** Not for an artwork. Without a title, a new one is called after its file. */
+  /** Not for an artwork, which keeps its only title. Without one, a new one is called
+   * after its file. */
   titleMayBeEmpty: boolean;
 }
+
+/** Whether the title may be left empty: when another one shows then, or when the work can
+ * be called after its file. */
+export const mayLackTitle = ({ texts, titleMayBeEmpty }: FormStart): boolean =>
+  titleMayBeEmpty || texts.title.next !== null;
 
 /** What is in the form, as it was typed. */
 export interface Draft {
@@ -45,6 +60,7 @@ export function startOf(artwork: CompleteArtwork): FormStart {
   const { title, artist, year, style, description, tags, collections } =
     artwork;
   return {
+    work: artwork.id,
     values: {
       title,
       artist,
@@ -57,6 +73,7 @@ export function startOf(artwork: CompleteArtwork): FormStart {
       collections,
     },
     origins: artwork.origins,
+    texts: artwork.texts,
     removed: {
       tags: artwork.removed_tags,
       collections: artwork.removed_collections,
@@ -78,12 +95,23 @@ export const startOfReturning = (artwork: CompleteArtwork): FormStart => ({
   titleMayBeEmpty: true,
 });
 
+/** What is known about a text that a file told, or about none. */
+const textOfFile = (text: string | null): ShownDetail => ({
+  language: text === null ? null : NOT_KNOWN,
+  others: [],
+  made_from: null,
+  kept: false,
+  outdated: false,
+  by_language: text === null ? {} : { [NOT_KNOWN]: text },
+});
+
 /** Start from what the file of a picture to add tells, which is not known at first. */
 export function startOfFile(told: ToldDetails | null): FormStart {
   const { title, artist, year, tags } = told ?? NOTHING;
   const originOf = (value: unknown): Origin | null =>
     value === null ? null : { type: "file" };
   return {
+    work: null,
     values: {
       title: title ?? "",
       artist,
@@ -103,6 +131,10 @@ export function startOfFile(told: ToldDetails | null): FormStart {
       description: null,
       tags: Object.fromEntries(tags.map((name) => [name, { type: "file" }])),
       collections: {},
+    },
+    texts: {
+      title: { ...textOfFile(title), next: null },
+      description: textOfFile(null),
     },
     removed: { tags: [], collections: [] },
     titleMayBeEmpty: true,

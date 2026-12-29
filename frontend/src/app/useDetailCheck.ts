@@ -1,9 +1,8 @@
 import { useLayoutEffect, useState } from "react";
 import type { AnchorCheck } from "@/lib/wallState";
 
-const GONE = "The artwork you had open is no longer in your art folder.";
-const UNMATCHED =
-  "The artwork you had open no longer matches the search and filters.";
+/** Why the detail page closed by itself. */
+export type ClosedNote = "gone" | "unmatched";
 
 interface DetailCheckOptions {
   check: AnchorCheck | null;
@@ -16,7 +15,7 @@ interface DetailCheckOptions {
   /** The same artwork has another Artwork ID now. */
   onFollow: (artworkId: string) => void;
   /** The artwork is not where it was any more, for this reason. */
-  onLeave: (reason: string) => void;
+  onLeave: (reason: ClosedNote) => void;
 }
 
 /**
@@ -44,10 +43,10 @@ export function useDetailCheck({
     setMissingId(currentId === null && editing ? shownId : null);
     if (gone) {
       if (!editing) {
-        onLeave(GONE);
+        onLeave("gone");
       }
     } else if (newSnapshot && left && shownId !== editedId) {
-      onLeave(UNMATCHED);
+      onLeave("unmatched");
     } else if (currentId !== null && currentId !== shownId) {
       onFollow(currentId);
     }
@@ -58,7 +57,7 @@ export function useDetailCheck({
   useLayoutEffect(() => {
     if (missing && !editing) {
       setMissingId(null);
-      onLeave(GONE);
+      onLeave("gone");
     }
   }, [missing, editing]);
   return missing;

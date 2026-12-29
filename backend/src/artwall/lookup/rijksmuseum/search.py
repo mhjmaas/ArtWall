@@ -18,9 +18,13 @@ from itertools import chain, zip_longest
 from typing import Any
 from urllib.parse import urlencode
 
+from artwall.artworks.artists.names import JOINING_WORDS
 from artwall.artworks.search_text import searchable
-from artwall.lookup.client import SourceClient, SourceError
-from artwall.lookup.each import fetch_each
+from artwall.artworks.words import SMALL_WORDS
+from artwall.core.codes import told
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.each import fetch_each
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.rijksmuseum.works import read_work
 
 MAX_WORKS = 10
@@ -30,45 +34,7 @@ PAINTING = {"type": "painting"}
 """Asked for first when there are many works, because the prints and photos of a
 well-known work are many more than its painting."""
 
-_NOT_ALONE = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "at",
-        "by",
-        "das",
-        "de",
-        "del",
-        "den",
-        "der",
-        "des",
-        "die",
-        "di",
-        "du",
-        "een",
-        "el",
-        "en",
-        "het",
-        "in",
-        "la",
-        "le",
-        "les",
-        "of",
-        "on",
-        "ten",
-        "ter",
-        "the",
-        "und",
-        "van",
-        "vom",
-        "von",
-        "with",
-        "zu",
-        "zum",
-        "zur",
-    ]
-)
+_NOT_ALONE = SMALL_WORDS | JOINING_WORDS
 """What is no artist and no title without other words."""
 _AROUND = " ,;:.-–—|()\"'“”‘’"
 
@@ -140,8 +106,12 @@ async def page_at(client: SourceClient, address: str) -> Page:
     """Return a page of up to 100 works. Raises SourceError."""
     answer = await client.fetch(address, "search", usable=_is_page)
     if not isinstance(answer, dict) or not _is_page(answer):
-        message = "The Rijksmuseum did not answer as expected. Try again later."
-        raise SourceError("address", message, temporary=True)
+        raise SourceError(
+            "address",
+            told("source-answer-unexpected", source="Rijksmuseum"),
+            "The Rijksmuseum did not answer as expected. Try again later.",
+            temporary=True,
+        )
     return Page(
         [
             number[1]

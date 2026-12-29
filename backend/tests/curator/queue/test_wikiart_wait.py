@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+from artwall.core.codes import told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.wikiart_hour import WikiArtHour
 from support.queue_runs import FakeCurating, art_catalog, new_queue, settled
@@ -38,7 +39,7 @@ class Hour(WikiArtHour):
         return True
 
 
-WAITS = WorkResult("waits", "It waits.")
+WAITS = WorkResult("waits", told("waits-for-wikiart"))
 
 
 def test_waiting_works_go_before_the_rest_once_wikiart_can_be_asked(
@@ -61,6 +62,8 @@ def test_waiting_works_go_before_the_rest_once_wikiart_can_be_asked(
         await settled(lambda: curating.running == 1 and len(curating.started) == 3)
         assert queue.status()["wikiart"]["works"] == 1
         hour.now = 60
+        # It may be looking for a work already, which has to know the new time too.
+        await queue.current()
         curating.gate.set()
         await settled(lambda: queue.status()["counts"]["curated"] == 4)
         assert queue.status()["wikiart"] is None

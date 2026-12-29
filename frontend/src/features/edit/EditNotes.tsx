@@ -1,3 +1,6 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "./messages";
 import type { DetailsForm } from "./useDetailsForm";
 
 interface EditNotesProps {
@@ -7,13 +10,15 @@ interface EditNotesProps {
 
 /** What there is to know below the fields. */
 export default function EditNotes({ form, note }: EditNotesProps) {
+  const words = useMessages(messages);
+  const { tryAgain } = useMessages(sharedMessages);
   return (
     <>
-      {form.namesError && (
+      {form.namesFailed && (
         <p className="edit-note">
-          Existing names cannot be suggested at the moment.{" "}
+          {words.noNames}{" "}
           <button type="button" className="text-link" onClick={form.retryNames}>
-            Try again
+            {tryAgain}
           </button>
         </p>
       )}

@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.core.codes import refused, told
 from artwall.core.form_input import refused_field, validated
 from artwall.sending.frames.exceptions import (
     DuplicateFrameNameError,
@@ -26,22 +27,19 @@ from artwall.sending.sender import SendError
 
 @contextmanager
 def frame_problems() -> Iterator[None]:
-    """Tell what went wrong with a Frame, in words for the user."""
+    """Tell what went wrong with a Frame."""
     try:
         yield
     except FrameNotFoundError as error:
-        raise HTTPException(404, "This Frame is not connected any more.") from error
+        raise refused(404, "frame-not-connected") from error
     except DuplicateFrameNameError as error:
-        raise refused_field("name", "Another Frame has this name.") from error
+        raise refused_field("name", told("frame-name-taken")) from error
     except SendError as error:
-        raise HTTPException(
-            502,
-            {"kind": error.kind, "title": error.title, "advice": error.advice},
-        ) from error
+        raise HTTPException(502, error.reason) from error
     except UnreadableFramesError as error:
-        raise HTTPException(500, str(error)) from error
+        raise HTTPException(500, error.reason) from error
     except OSError as error:
-        raise HTTPException(500, "Your Frames could not be stored.") from error
+        raise refused(500, "frames-not-stored") from error
 
 
 def create_frame_router(household: Household) -> APIRouter:

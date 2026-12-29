@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import EVERYTHING, Choices, chosen
+from artwall.catalog.saving.choices import EVERYTHING, Choices, chosen
 from support.curating import curated, details, edit, saving
 from support.evidence import evidence_of
 from support.list_requests import add

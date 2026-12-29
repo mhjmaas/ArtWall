@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useCrossfade } from "./motion/useCrossfade";
 import { thumbnailOf } from "./queueApi";
 
@@ -8,9 +9,10 @@ export default function WorkPicture({
   work,
   className = "",
 }: {
-  work: { id: string; title: string };
+  work: { id: string; title: string; title_language: string };
   className?: string;
 }) {
+  const langOf = useLangOf();
   const frameRef = useRef<HTMLDivElement>(null);
   useCrossfade(frameRef, "picture");
   return (
@@ -20,7 +22,11 @@ export default function WorkPicture({
       data-scales=""
     >
       <div key={work.id} ref={frameRef} className="queue-frame">
-        <img src={thumbnailOf(work.id, "large")} alt={work.title} />
+        <img
+          src={thumbnailOf(work.id, "large")}
+          alt={work.title}
+          lang={langOf(work.title_language)}
+        />
       </div>
     </div>
   );

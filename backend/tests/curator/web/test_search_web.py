@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from support.curating import curated, details, saving
 from support.evidence import tell_nothing
 from support.fake_source import Museum
@@ -32,8 +33,8 @@ def problem(answer: object) -> str:
     return str(answer.get("problem", ""))
 
 
-def steps(client: TestClient, artwork: str) -> list[str]:
-    found: list[str] = details(client, artwork)["curator_steps"]
+def steps(client: TestClient, artwork: str) -> list[ToldCode]:
+    found: list[ToldCode] = details(client, artwork)["curator_steps"]
     return found
 
 
@@ -63,10 +64,10 @@ def test_leads_tell_which_pages_show_the_work(
     assert (last["has_picture"], "closeness" in last) == (False, False)
     assert script.answers[3] == {"picture": "The Restless Sea", "source": "art.salon"}
     taken = steps(client, welle)
-    searched = taken.index("Searched the web for “Hagemeister Die Welle”")
+    searched = taken.index(told("web-searched", words="Hagemeister Die Welle"))
     assert taken[searched : searched + 2] == [
-        "Searched the web for “Hagemeister Die Welle”",
-        "Recognized the work in pictures on artvee.com and art.salon",
+        told("web-searched", words="Hagemeister Die Welle"),
+        told("work-recognized-on-web", sites=["artvee.com", "art.salon"]),
     ]
 
 
@@ -87,7 +88,7 @@ def test_a_recognized_picture_without_a_page_asks_to_find_that(
     assert (found["can_read"], found["same_picture"]) == (False, True)
     assert "Search again" in script.answers[1]["next"]
     assert "without a page" in problem(script.answers[2])
-    assert "Recognized the work in a picture on mdl.artvee.com" in (
+    assert told("work-recognized-on-web", sites=["mdl.artvee.com"]) in (
         steps(client, welle)
     )
 
@@ -129,9 +130,7 @@ def test_the_web_comes_after_the_sources(
     assert "Use search_sources first." == problem(script.answers[0])
     assert "leads" in script.answers[2]
     assert len(tavily.searches) == 1
-    assert "Wanted to search the web, which comes after the sources" in (
-        steps(client, welle)
-    )
+    assert told("web-too-early") in (steps(client, welle))
 
 
 def test_without_any_source_it_can_be_searched_right_away(

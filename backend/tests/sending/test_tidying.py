@@ -148,7 +148,7 @@ def test_a_frame_that_does_not_delete_stays_with_its_record(
     url = f"/api/frames/{frame_id}"
     refused = client.delete(url, params={"with_works": True})
 
-    assert problem_of(refused) == "not-deleted"
+    assert problem_of(refused) == "works-not-deleted"
     assert frame_of(client, frame_id)["works"] == 3
 
 
@@ -188,6 +188,6 @@ def test_a_frame_that_cannot_be_reached_keeps_its_works(client: TestClient) -> N
         send_works(client, frame_id, 1)
     url = f"/api/frames/{frame_id}"
 
-    assert problem_of(client.delete(url, params={"with_works": True})) == "silent"
+    assert problem_of(client.delete(url, params={"with_works": True})) == "frame-silent"
     assert frame_of(client, frame_id)["works"] == 1
     assert client.delete(url).json()["frames"] == []

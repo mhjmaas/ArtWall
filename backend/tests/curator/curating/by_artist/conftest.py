@@ -14,9 +14,9 @@ from pydantic_ai.models import Model
 
 from artwall.app import create_app
 from artwall.core.config import Settings
-from artwall.curator.connection import Connection
 from artwall.curator.curating import gathering
-from artwall.curator.store import ModelStore
+from artwall.curator.model.connection import Connection
+from artwall.curator.model.store import ModelStore
 from support.by_artist import LONG_TITLE, RIGHT, WRONG_TITLE, give_sisleys
 from support.client import rescan, wait_for_initial_scan
 from support.curator_runs import artwork_id, mark_folders, only_sources, seeing, stored

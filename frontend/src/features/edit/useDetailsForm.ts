@@ -1,37 +1,42 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFilterOptions } from "@/hooks/useFilterOptions";
-import { reasonOf, RequestError } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import type { Language } from "@/lib/language/language";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, inWords, whyRefused } from "@/lib/requestErrors";
 import {
-  refusedFields,
+  refusedDetails,
   type CompleteArtwork,
-  type Problems,
+  type DetailField,
 } from "@/lib/completeArtwork";
 import type { FoundResult } from "@/lib/lookupApi";
-import { nameKey } from "@/lib/searchText";
-import { addStyle } from "./api";
 import { reviewDraft, type KnownNames, type Review } from "./editRules";
 import {
+  answerToSave,
   changeSession,
-  knownNames,
   newSession,
+  withSameArtist,
   withStart,
+  type DetailsToSave,
   type Resumed,
+  type ResumedForm,
   type Session,
 } from "./editSession";
 import type { Draft, FormStart } from "./formStart";
+import type { SameArtist } from "./sameArtist";
 import {
   addFoundName,
+  type FormValues,
+  type FoundField,
   foundReferences,
-  takeProposals,
+  fromResult,
   undoFill,
   undoResult,
   withTyped,
-  type FormValues,
-  type FoundField,
-  type FoundReferences,
-  type Proposal,
-} from "./foundValues";
-import { fieldsOfWork, takeWork } from "./valuesOfWork";
+} from "@/features/edit/found/foundValues";
+import { type Proposal, takeProposals } from "@/features/edit/found/proposals";
+import { messages } from "./messages";
+import { useNames } from "./useNames";
+import { fieldsOfWork, takeWork } from "@/features/edit/found/valuesOfWork";
 
 interface LitFields {
   fields: FoundField[];
@@ -41,16 +46,21 @@ interface LitFields {
 
 /** What is in the form, and what can be done with it. */
 export interface DetailsForm
-  extends Omit<Session, "tried" | "refused" | "before"> {
+  extends Omit<Session, "tried" | "refused" | "styleError" | "before"> {
+  /** That of the wall. */
+  snapshot: number | null;
   known: KnownNames;
-  /** Why there is nothing to choose from. */
-  namesError: string | null;
+  namesLoaded: boolean;
+  /** There is nothing to choose from, because it could not be loaded. */
+  namesFailed: boolean;
   retryNames: () => void;
   review: Review;
-  /** The problems to show. */
-  problems: Problems;
+  /** The problems to show, in words. */
+  problems: Partial<Record<DetailField, string>>;
   /** Take over what the user typed. */
   change: (changes: Partial<Draft>) => void;
+  /** Say that another name is of the same artist, or take that back. */
+  answerSameArtist: (answer: SameArtist | null) => void;
   /** Add a style to the list, and choose it. */
   addStyle: (name: string) => void;
   /** Fill in values of a result that was looked up. */
@@ -67,12 +77,6 @@ export interface DetailsForm
   save: () => void;
 }
 
-/** What the user leaves in the form, for whoever saves it. */
-export interface DetailsToSave extends Pick<Review, "changes" | "values"> {
-  /** Where the changes that were looked up came from. */
-  found: FoundReferences;
-}
-
 interface DetailsFormOptions<Saved> {
   open: boolean;
   snapshot: number | null;
@@ -85,9 +89,9 @@ interface DetailsFormOptions<Saved> {
   ) => Promise<Saved>;
   /** Saved, also when the user has left the form meanwhile. Then it is not open. */
   onSaved: (saved: Saved, stillOpen: boolean) => void;
-  /** Say why it was not saved, unless the fields tell it. Null when something else on
-   * the page does. */
-  problemOf: (error: unknown) => string | null;
+  /** Not saved, for a reason that no field tells. Without this, it is the failure of
+   * the form. */
+  onFailed?: (error: unknown) => void;
 }
 
 export interface DetailsFormState {
@@ -96,13 +100,14 @@ export interface DetailsFormState {
   session: Session | null;
   /** Counts how often saving was held up by a field that is not right. */
   stops: number;
-  begin: (start: FormStart) => void;
+  /** Open it in a language, which it keeps. */
+  begin: (start: FormStart, language: Language) => void;
   /** Go on from another start, and keep what the user filled in. */
   follow: (start: FormStart) => void;
   /** Go back to the form, and hear nothing more of the save that it waits for. */
   stopSaving: () => void;
   /** Go on with what was in the form before. */
-  resume: (resumed: Resumed) => void;
+  resume: (resumed: Resumed | ResumedForm) => void;
 }
 
 /**
@@ -115,8 +120,10 @@ export function useDetailsForm<Saved>({
   savesUnchanged,
   save: saveIt,
   onSaved,
-  problemOf,
+  onFailed,
 }: DetailsFormOptions<Saved>): DetailsFormState {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [kept, setSession] = useState<Session | null>(null);
   const session = open ? kept : null;
   const [stops, setStops] = useState(0);
@@ -133,15 +140,8 @@ export function useDetailsForm<Saved>({
     },
     [open],
   );
-  const loadedNames = useFilterOptions(open, snapshot);
-  // Until the options of the next snapshot have them.
-  const [addedStyles, setAddedStyles] = useState<string[]>([]);
-  const known = useMemo(() => {
-    const names = knownNames(loadedNames);
-    const listed = new Set(names.styles.map(nameKey));
-    const added = addedStyles.filter((style) => !listed.has(nameKey(style)));
-    return { ...names, styles: [...names.styles, ...added] };
-  }, [loadedNames.options, addedStyles]);
+  const names = useNames(open, snapshot);
+  const { known } = names;
   const review = useMemo(
     () => session && reviewDraft(session.start, session, known),
     [session?.start, session?.draft, session?.fills, known],
@@ -158,7 +158,13 @@ export function useDetailsForm<Saved>({
 
   const detailsOf = (from: Session): DetailsToSave => {
     const { changes, values } = reviewDraft(from.start, from, known);
-    return { changes, values, found: foundReferences(from.fills, changes) };
+    return {
+      changes,
+      values,
+      language: from.language,
+      found: foundReferences(from.fills, changes),
+      sameArtist: answerToSave(from, changes),
+    };
   };
 
   const save = async () => {
@@ -176,7 +182,13 @@ export function useDetailsForm<Saved>({
     }
     const attempt = {};
     attemptRef.current = attempt;
-    update({ tried: true, saving: true, error: null, refused: {} });
+    update({
+      tried: true,
+      saving: true,
+      failure: null,
+      refused: {},
+      styleError: null,
+    });
     try {
       const saved = await saveIt(detailsOf(session), (start) =>
         detailsOf(withStart(session, start)),
@@ -184,13 +196,16 @@ export function useDetailsForm<Saved>({
       onSaved(saved, attemptRef.current === attempt);
     } catch (error: unknown) {
       if (attemptRef.current === attempt) {
-        const refused = refusedFields(error);
+        const refused = refusedDetails(error);
         const told = Object.keys(refused).length > 0;
         update({
           saving: false,
           refused,
-          error: told ? null : problemOf(error),
+          failure: told || onFailed ? null : asError(error),
         });
+        if (!told) {
+          onFailed?.(error);
+        }
         setStops((count) => count + 1);
       }
     }
@@ -202,45 +217,49 @@ export function useDetailsForm<Saved>({
     const attempt = {};
     addingRef.current = attempt;
     try {
-      await addStyle(name);
+      await names.addStyle(name);
     } catch (error: unknown) {
-      // Someone else added it meanwhile, which is as good.
-      if (!(error instanceof RequestError && error.status === 409)) {
-        if (addingRef.current === attempt) {
-          update({
-            refused: {
-              style: `The style could not be added. ${reasonOf(error)}`,
-            },
-          });
-        }
-        return;
+      if (addingRef.current === attempt) {
+        update({ styleError: asError(error) });
       }
     }
-    // It is in the list either way, until the options of the next snapshot have it.
-    setAddedStyles((styles) => [...styles, name]);
   };
 
   return {
     form: session &&
       review && {
+        language: session.language,
         start: session.start,
         draft: session.draft,
         fills: session.fills,
         elsewhere: session.elsewhere,
+        sameArtist: session.sameArtist,
         saving: session.saving,
-        error: session.error,
+        failure: session.failure,
+        snapshot,
         known,
-        namesError: loadedNames.error,
-        retryNames: loadedNames.reload,
+        namesLoaded: names.loaded,
+        namesFailed: names.failed,
+        retryNames: names.retry,
         review,
         problems: {
-          ...(session.tried ? review.problems : {}),
-          ...session.refused,
+          ...inWords(
+            {
+              ...(session.tried ? review.problems : {}),
+              ...session.refused,
+            },
+            shared,
+          ),
+          ...(session.styleError && {
+            style: words.styleNotAdded(whyRefused(session.styleError, shared)),
+          }),
         },
         change: (changes) => revise((values) => withTyped(values, changes)),
+        answerSameArtist: (answer) =>
+          setSession((latest) => latest && withSameArtist(latest, answer)),
         addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) => {
-          revise((values) => takeProposals(values, result, proposals));
+          revise((values) => takeProposals(values, fromResult(result), proposals));
           light(proposals.map(({ field }) => field));
         },
         lit,
@@ -249,17 +268,19 @@ export function useDetailsForm<Saved>({
         undoAll: ({ reference }) =>
           revise((values) => undoResult(values, reference)),
         addTag: (result, tag) =>
-          revise((values) => addFoundName(values, "tags", result, tag, known)),
+          revise((values) => addFoundName(values, "tags", fromResult(result), tag, known)),
         takeWork: (work) => {
-          const { start } = session;
+          const { start, language } = session;
           light(fieldsOfWork(work, session, known));
-          revise((values) => takeWork({ ...values, start }, work, known));
+          revise((values) =>
+            takeWork({ ...values, start, language }, work, known),
+          );
         },
         save: () => void save(),
       },
     session,
     stops,
-    begin: (start) => setSession(newSession(start)),
+    begin: (start, language) => setSession(newSession(start, language)),
     follow: (start) =>
       setSession((latest) => latest && withStart(latest, start)),
     stopSaving: () => {

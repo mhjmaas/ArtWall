@@ -13,10 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall import __version__
+from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.search import search
-from artwall.lookup.source import STARTING_SOURCES, WIKIDATA, WikidataSites
+from artwall.lookup.sources.source import STARTING_SOURCES, WIKIDATA, WikidataSites
 from support.fake_source import BEDROOM, Museum, open_museum
 from support.fake_wikidata import open_wikidata
 from support.lookup_requests import (
@@ -32,6 +33,7 @@ from support.lookup_requests import (
     search_as_chicago,
     set_contact,
 )
+from support.told_codes import refused_fields
 
 # Identifying Artwall
 
@@ -216,9 +218,7 @@ def test_contact_address_has_to_be_an_email_address(
     client: TestClient, address: str
 ) -> None:
     response = client.put("/api/lookup/contact", json={"address": address})
-    assert response.status_code == 422
-    [problem] = response.json()["detail"]
-    assert problem["msg"] == "Enter an email address, such as you@example.org."
+    assert refused_fields(response) == {"address": told("email-address-not-accepted")}
 
 
 def test_unreadable_contact_address_is_told_and_not_sent(
@@ -227,9 +227,7 @@ def test_unreadable_contact_address_is_told_and_not_sent(
     (settings.data_dir / "contact.json").write_text("{", encoding="utf-8")
     response = client.get("/api/lookup/contact")
     assert response.status_code == 500
-    assert response.json()["detail"] == (
-        "The contact address in contact.json could not be read."
-    )
+    assert response.json()["detail"] == told("contact-unreadable", file="contact.json")
     assert search_as_chicago(client, museum)["aic-user-agent"] == (
         f"Artwall ({PROJECT_PAGE})"
     )

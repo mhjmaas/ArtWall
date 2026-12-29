@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -10,14 +9,10 @@ from fastapi.testclient import TestClient
 from support.client import ClientFactory, rescan
 from support.copies import copy_to
 from support.edit_requests import SUNSET, detail
+from support.sidecars import describe
 
 NESTED = "Albums/Nested/Evening.jpg"
 ZOO = "Zoo/Lion.jpg"
-
-
-def describe(art_root: Path, picture: str, **fields: object) -> None:
-    sidecar = (art_root / picture).with_suffix(".json")
-    sidecar.write_text(json.dumps(fields), encoding="utf-8")
 
 
 def test_each_sidecar_fills_in_what_the_ones_before_it_lack(

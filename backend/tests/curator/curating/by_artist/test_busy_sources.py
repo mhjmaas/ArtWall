@@ -9,10 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.curator import workbench
-from artwall.curator.curating import asking_again
+from artwall.curator.curating.saving import asking_again
 from support.asking_again import DOWN, SILENT_AGAIN, STILL_SILENT
 from support.by_artist import searching_like
-from support.curating import curated, details, saving
+from support.curating import both_notes, curated, details, saving
 from support.fake_source import NOTHING, Answer, InTurns, Museum, busy_for
 from support.lookup_requests import add_museum
 from support.scripted_model import Script
@@ -34,7 +34,7 @@ def test_a_source_that_keeps_artwall_waiting_leaves_time_to_save(
 
     curated(client, winter)
 
-    assert details(client, winter)["curators_notes"].endswith(STILL_SILENT)
+    assert details(client, winter)["artwalls_notes"] == [STILL_SILENT]
 
 
 @pytest.mark.parametrize(
@@ -69,4 +69,4 @@ def test_a_busy_source_leaves_time_to_ask_the_next(
         "Artwall asked Other museum again, now with an answer, but nothing new.",
         SILENT_AGAIN,
     ]
-    assert details(client, winter)["curators_notes"] == f"Nothing clear. {STILL_SILENT}"
+    assert both_notes(client, winter) == ("Nothing clear.", [STILL_SILENT])

@@ -2,36 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
+from artwall.core.codes import ToldError
 from artwall.sending.sender import SendError
-
-ProblemKind = Literal[
-    "nothing",
-    "not-frame",
-    "twice",
-    "asleep",
-    "denied",
-    "unanswered",
-    "no-art-mode",
-    "stopped",
-    "silent",
-    "other-tv",
-    "forgotten",
-    "refused",
-    "slow",
-    "not-shown",
-    "not-deleted",
-    "unreadable",
-    "no-works",
-]
 
 
 class FrameProblem(SendError):
-    """A Frame did not do what was asked. The words are for the user."""
-
-    def __init__(self, kind: ProblemKind, title: str, advice: str) -> None:
-        super().__init__(title, advice, kind)
+    """A Frame did not do what was asked."""
 
 
 class FrameNotFoundError(LookupError):
@@ -42,5 +18,5 @@ class DuplicateFrameNameError(ValueError):
     """Two Frames cannot have the same name."""
 
 
-class UnreadableFramesError(Exception):
+class UnreadableFramesError(ToldError):
     """The file cannot be read. It is left as it is, because it may have tokens."""

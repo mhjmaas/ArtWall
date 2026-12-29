@@ -41,6 +41,7 @@ PARTS = {
     "Your Frames": "Your Frame",
     "Curator’s model": "The Curator’s model",
     "Curator’s log": "Curator’s log",
+    "Language": "Language",
     "Start over": "Start over",
 }
 SIZES = [

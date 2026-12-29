@@ -17,6 +17,7 @@ from artwall.catalog.folder_marks import (
 from artwall.catalog.queue.entries import tidy
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.texts.works import hold_nothing_back
 from artwall.core.database import connect_database
 
 
@@ -58,7 +59,8 @@ class FolderMarkStore:
         """Mark what a folder holds, or let it follow the one around it with None.
 
         Its artworks get their kind at once, except for those with one of their own.
-        Those that are no art any more leave the Curator's queue.
+        Those that are no art any more leave the Curator's queue, and it looks again at
+        what of the others it may translate.
         """
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
@@ -67,6 +69,7 @@ class FolderMarkStore:
                 raise UnknownFolderError(folder)
             set_mark(connection, folder, kind)
             apply_folder_marks(connection)
+            hold_nothing_back(connection)
             tidy(connection)
             advance_snapshot(connection)
             return folder_kinds(connection)

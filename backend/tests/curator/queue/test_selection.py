@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import choosing_each, details, matching_each, start
 from support.curator_runs import artwork_id
 from support.list_requests import add
@@ -59,7 +60,7 @@ def test_without_a_model_or_anything_to_look_at_nothing_is_queued(
 
     assert nothing.status_code == 422
     assert no_model.status_code == 409
-    assert no_model.json()["detail"] == "Connect the Curator’s model first."
+    assert no_model.json()["detail"] == told("no-model")
     assert queue_status(client)["counts"]["waiting"] == 0
 
 
@@ -119,8 +120,8 @@ def test_a_new_run_without_a_match_keeps_the_earlier_match_and_says_what_it_trie
     assert (signac["title"], signac["artist"]) == ("La Rochelle", "Paul Signac")
     assert signac["curation_status"] == "curated"
     # Only the Curator looked at the pictures of the earlier match.
-    still = "The match from before stays, and is still not confirmed."
-    assert signac["curators_notes"] == f"{tried} {still}"
+    assert signac["curators_notes"] == tried
+    assert signac["artwalls_notes"] == [told("earlier-match-not-confirmed")]
 
 
 def test_works_that_the_user_checked_are_left_out_unless_asked_and_keep_their_values(

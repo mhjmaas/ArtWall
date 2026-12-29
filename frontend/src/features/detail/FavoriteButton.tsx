@@ -1,4 +1,6 @@
 import { HeartIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { Favorite } from "./useFavorite";
 
 interface FavoriteButtonProps {
@@ -13,6 +15,7 @@ export default function FavoriteButton({
   className = "",
   compact = false,
 }: FavoriteButtonProps) {
+  const words = useMessages(messages).favorite;
   // Not disabled while it saves, because that would drop the keyboard focus.
   return (
     <button
@@ -24,7 +27,7 @@ export default function FavoriteButton({
     >
       <HeartIcon filled={isFavorite} />
       <span className={compact ? "sr-only" : ""}>
-        {isFavorite ? "Favorited" : "Favorite"}
+        {isFavorite ? words.added : words.add}
       </span>
     </button>
   );

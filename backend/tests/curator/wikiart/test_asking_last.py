@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import Choices
+from artwall.catalog.saving.choices import Choices
+from artwall.core.codes import told
 from support.curating import curated, details, found, looking_at, saving, searching
 from support.evidence import evidence_of, tell_nothing
 from support.fake_source import Museum
@@ -46,7 +47,10 @@ def test_a_work_that_only_wikiart_has_comes_from_there(
         "name": "WikiArt",
         "link": f"{wikiart.base}/en/paul-signac/port-of-la-rochelle-1921",
     }
-    assert "Searched WikiArt for “Signac La Rochelle”" in work["curator_steps"]
+    assert (
+        told("source-searched", source="WikiArt", words="Signac La Rochelle")
+        in work["curator_steps"]
+    )
 
 
 def test_wikiart_is_not_asked_before_the_other_sources(

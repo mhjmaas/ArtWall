@@ -1,7 +1,7 @@
 """Opening the user's own pictures to compare them.
 
 They can be of any format that hangs, and as large as Pillow opens. Pictures from
-elsewhere cannot, so those go through lookup/picture.py. That one takes the content of
+elsewhere cannot, so those go through lookup/results/picture.py. That one takes the content of
 a picture, and this one only an open file, so neither works in the place of the other.
 """
 

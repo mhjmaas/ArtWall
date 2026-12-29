@@ -138,6 +138,24 @@
     resize: vertical;
   }
 
+  .list-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    padding: 8px 14px;
+    background: var(--color-note);
+  }
+
+  .list-note p {
+    flex: 1 1 220px;
+    margin: 6px 0;
+  }
+
+  .same-names {
+    margin-top: 18px;
+  }
+
   .list-question {
     display: flex;
     flex-wrap: wrap;
@@ -151,6 +169,25 @@
   .list-question p {
     flex: 1 1 220px;
     margin: 6px 0;
+  }
+
+  .list-emptied {
+    margin: 6px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  /* As the fields of the other forms. The padding makes room for the border. */
+  .lists-columns .input-field[aria-invalid="true"],
+  .proposal-edit .input-field[aria-invalid="true"] {
+    border-width: 3px;
+    padding-inline: 12.5px;
+  }
+
+  .lists-columns .list-description[aria-invalid="true"],
+  .proposal-edit .list-description[aria-invalid="true"] {
+    padding-block: 8.5px;
   }
 
   .lists-problem {

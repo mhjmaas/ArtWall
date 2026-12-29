@@ -4,21 +4,26 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.curators_art import files_told_by
+from artwall.artworks.work_reasons import curators_words
+from artwall.catalog.for_curator.known_details import files_told_by
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.names.named import ProposedKey
+from artwall.core.codes import ToldCode
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice, Situation
 from artwall.curator.source_order import SourceOrder, SwitchedOn
+from artwall.curator.steps import Step
 from artwall.curator.unanswered import Unanswered
 from artwall.curator.web_task import WebTask
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID
-from artwall.lookup.store import SourceStore
+from artwall.languages.offered import ENGLISH
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.recent import RecentResults
+from artwall.lookup.sources.source import WIKIART_ID, WIKIPEDIA_ID
+from artwall.lookup.sources.store import SourceStore
 from artwall.lookup.web.search import WebSearch
 from artwall.thumbnails.store import ThumbnailStore
 
@@ -33,12 +38,20 @@ nothing, not even what it saved before."""
 class Library:
     """Everything the tools read. They change nothing."""
 
-    catalog: Catalog
+    open_catalog: Callable[[], Catalog]
+    """Returns the catalog as it is now. A trial reads a copy, which is another one
+    after the user changed something."""
     thumbnails: ThumbnailStore
     sources: SourceStore
     courtesy: Courtesy
     recent: RecentResults
     web: WebSearch
+
+    @property
+    def catalog(self) -> Catalog:
+        """The catalog to read from. Ask the library for it each time, and keep none:
+        so nothing that the user hides meanwhile is told, also not in a trial."""
+        return self.open_catalog()
 
     def in_use(self, *, without_wikiart: bool = False) -> SwitchedOn:
         """Return the sources that are on, with WikiArt and Wikipedia by themselves, or
@@ -54,20 +67,11 @@ class Library:
 class Doing:
     """What a task does right now, before it is a step that was taken."""
 
-    # In plain words, such as "Searching Wikidata for “Die Welle”".
-    text: str
+    # A code, such as searching-source with the source and the words.
+    told: ToldCode
     # How far it is, for what is counted, such as pictures that are compared.
     done: int | None = None
     of: int | None = None
-
-
-@dataclass(frozen=True)
-class Step:
-    """What a task did, in plain words."""
-
-    text: str
-    # It did not work, so it is not shown as something that was done.
-    failed: bool = False
 
 
 OnStep = Callable[[Step], None]
@@ -83,10 +87,12 @@ class Workbench:
     on_step: OnStep | None = None
     # Told of what it does now, and of None while the model decides what is next.
     on_doing: OnDoing | None = None
-    # The steps so far, in plain words.
-    steps: list[str] = field(default_factory=list)
+    # The steps so far.
+    steps: list[Step] = field(default_factory=list)
     # The full record of the task, for the Curator's log.
     entries: list[Entry] = field(default_factory=list)
+    # The language in which the Curator writes in this task.
+    language: str = ENGLISH
     # The work of art that the task is about, by ID, if it is about one.
     artwork_id: str | None = None
     # What the task tells its model to do in the situations that tools name.
@@ -99,6 +105,16 @@ class Workbench:
     # came from, and folders.
     told_works: dict[str, set[str]] = field(default_factory=dict)
     told_folders: set[str] = field(default_factory=set)
+    # The names of artists that it told as those of the art, by the work without which
+    # they were looked for.
+    told_artists: dict[str, set[str]] = field(default_factory=dict)
+    # The artists, styles, tags, and collections that it told by themselves, by the IDs
+    # of their entries.
+    told_entries: set[int] = field(default_factory=set)
+    # What it proposed for the lists and nobody added yet, with the words that tell it.
+    told_proposed: dict[ProposedKey, frozenset[str]] = field(default_factory=dict)
+    # Its own words from before that it told, about each work.
+    told_words: dict[str, set[str]] = field(default_factory=dict)
     # Whether pictures go to the model.
     sees_pictures: bool = False
     # The pictures that tools gave for the model, by the ID of the work of art or
@@ -130,11 +146,25 @@ class Workbench:
     web: WebTask = field(default_factory=WebTask)
     _tools_running: int = 0
 
-    def tells_of(self, records: Iterable[ArtworkRecord]) -> None:
-        """Note that the model is to hear of these works, as the Curator knows them."""
+    def tells_of(self, records: Iterable[ArtworkRecord], *, with_notes: bool) -> None:
+        """Note that the model is to hear of these works, as the Curator knows them, and
+        whether also of what the Curator wrote about them: its notes and reasons."""
         for record in records:
             files = self.told_works.setdefault(record.id, set())
             files |= files_told_by(record)
+            if with_notes and (words := curators_words(record)):
+                self.told_words[record.id] = words
+
+    def tells_of_entries(self, entry_ids: Iterable[int]) -> None:
+        """Note that the model is to hear of these artists, styles, tags, or
+        collections by themselves, whatever works have them."""
+        self.told_entries.update(entry_ids)
+
+    def tells_of_proposed(self, told: Mapping[ProposedKey, frozenset[str]]) -> None:
+        """Note that the model is to hear of what the Curator proposed for the lists,
+        with the words that it hears of each."""
+        for key, words in told.items():
+            self.told_proposed[key] = self.told_proposed.get(key, frozenset()) | words
 
     def tells_of_folders(self, folders: Iterable[str]) -> None:
         """Note that the model is to hear of these folders."""
@@ -189,16 +219,18 @@ class Workbench:
         if not self._tools_running and self.on_doing is not None:
             self.on_doing(None)
 
-    def doing(self, text: str, done: int | None = None, of: int | None = None) -> None:
+    def doing(
+        self, told: ToldCode, done: int | None = None, of: int | None = None
+    ) -> None:
         """Tell what a tool does now. Of several at once, the latest is shown."""
         if self.on_doing is not None:
-            self.on_doing(Doing(text, done, of))
+            self.on_doing(Doing(told, done, of))
 
     def report(
         self, step: Step, seconds: float | None = None, answer: str = ""
     ) -> None:
         """Keep a step with what it answered, and tell whoever follows the task."""
-        self.steps.append(step.text)
+        self.steps.append(step)
         self.entries.append(Entry(step.text, seconds, answer))
         if self.on_step is not None:
             self.on_step(step)

@@ -8,10 +8,11 @@ from itertools import chain, combinations, product
 
 import pytest
 
-from artwall.catalog.choices import PARTS, Choices
+from artwall.catalog.saving.choices import PARTS, Choices
 from artwall.curator.curating.goal import goal_of
 from artwall.curator.curating.task import SOURCE_TOOLS, WEB_TOOLS
 from artwall.curator.task import PLAIN_NAMES
+from artwall.languages.offered import OFFERED
 
 WEB = {*WEB_TOOLS, "name_web_work"}
 EVERY_TOOL = {*PLAIN_NAMES, "save_details"}
@@ -27,8 +28,9 @@ def _every_choice() -> Iterator[Choices]:
     "choices", [*_every_choice()], ids=lambda one: str(one.as_words())
 )
 @pytest.mark.parametrize("without_entries", [False, True], ids=["entries", "none"])
+@pytest.mark.parametrize("language", OFFERED)
 def test_it_names_only_what_the_task_has(
-    choices: Choices, without_entries: bool
+    choices: Choices, without_entries: bool, language: str
 ) -> None:
     asked = choices
     if without_entries:
@@ -36,7 +38,7 @@ def test_it_names_only_what_the_task_has(
     details = "details" in asked.parts
 
     for elsewhere, web in product((False, True), repeat=2):
-        goal = goal_of(choices, asked, elsewhere=elsewhere, web=web)
+        goal = goal_of(choices, asked, language, elsewhere=elsewhere, web=web)
 
         offered = {"save_details"}
         if details:
@@ -51,10 +53,11 @@ def test_it_names_only_what_the_task_has(
         assert "wikipedia" not in goal.lower()
 
 
-def test_a_whole_run_is_told_briefly() -> None:
+@pytest.mark.parametrize("language", OFFERED)
+def test_a_whole_run_is_told_briefly(language: str) -> None:
     everything = Choices(frozenset(PARTS))
 
-    goal = goal_of(everything, everything, elsewhere=True, web=True)
+    goal = goal_of(everything, everything, language, elsewhere=True, web=True)
 
     assert len(goal) < 4_000
     assert max(map(len, goal.split("\n"))) < 800

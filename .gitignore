@@ -21,3 +21,5 @@ __pycache__/
 
 /backend/src/artwall/static/
 /backend/dist/
+/translations/
+/e2e/walk/pictures/

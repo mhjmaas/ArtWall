@@ -29,6 +29,37 @@ Where code lives, so that a file is found by its name and the folder it is in. T
 
 Code that was written before this section is brought into line one part at a time. Review a diff for what it adds or moves; do not move code in passing within an unrelated change.
 
+## Words for users
+
+Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-than-one-language.md)), so **no component and no server module has a sentence for users of its own.** That goes for names for screen readers too. The logs, and what goes to the Curator's model, are in English.
+
+### Messages
+
+- **A feature has its messages in `en.ts` and `nl.ts`**, and `messages.ts` puts them together, as in `features/folders/`. A large feature can have them for each of its subfolders. Shared parts have theirs in `lib/language/`, and the screens of `app/` in `app/language/`.
+- **A component gets them with `useMessages(messages)`**, and the shared ones with `useMessages(sharedMessages)`. A module without React gets the words as a parameter, and does not keep them.
+- **A message is a text, or a function of its values.** It is a whole sentence: no component joins pieces, adds a full stop, or chooses between forms for a number. A message with a link gets a function that makes it, in `en.tsx`: `noSource: (link) => <>No source has it. {link("Add one")}.</>`.
+- **What went wrong and has a heading** is a message with a `title` and an `advice`, made by `titled({ title, advice })` of `writing.ts`, which adds the one sentence for where there is no heading. No component puts the two together.
+- **Numbers, plurals, times, days, and lists** are written by `english` and `dutch` of `lib/language/writing.ts`, inside the message. `en-GB` and `toLocaleString` are nowhere else.
+- **A comment above a message tells where it shows**, when its name does not. Whoever reads the translation sees that comment in [the spreadsheet](docs/languages/README.md#reading-it-in-a-spreadsheet), which has every message by itself.
+- **State keeps what happened, and not its words**, or they stay behind after a switch: keep an error with `asError`, and show it with `reasonOf(error, shared)`.
+- **A text from the server that is not in the language of the page** gets the `lang` of its own, by `useLangOf()`: `<h1 lang={langOf(artwork.title_language)}>`. What is loaded by name loads again when `useLanguage().served` changes, unless it follows the snapshot already.
+- **A new screen goes in the walk**, and so does a new message for what goes wrong. It opens each screen in every language, and finds words that were left in English or do not fit. [Developing Artwall](docs/development.md#walk-through-every-screen) tells how to add one.
+- **Dutch follows [`docs/languages/nl.md`](docs/languages/nl.md).** A word that is missing there is added to it.
+
+### Codes
+
+What the server tells a user is a code with values, which the browser makes words of. To add one:
+
+1. Add it to `backend/src/artwall/core/codes.json`, in the group of its package, with an example of each of its values. The example tells what kind of value it is, also inside a list or an object, so a list has one thing in it. Where a value is a code itself, such as why something could not be done, the example is any code with its values, and the message gets its words as a text. No two groups have the same code. Its name says what happened, in small letters with hyphens. A name of what was wrong lets the message say more than "invalid".
+2. Tell it: `raise refused(404, "folder-not-there", folder=folder)` in a router, `raise problem(told("…", most=200))` in the check of a field, `refused_field("title", told("…"))` for a field that only the stored data can refuse, or `told("…")` as a part of an answer. The code and the names of its values stand in the call itself, because `tests/core/test_codes_in_use.py` reads them there. Every value of a code is always told: when one can be missing, that is a code of its own.
+3. Give it words in `frontend/src/lib/language/codes/en.ts` and `nl.ts`. The type check fails until both have them. They are a text, or `titled({ title, advice })` where a part of the page shows a heading. `wordsWithTitle` returns the parts, and `codeWords` the sentence. When a group gets long, it moves to `codes/<group>/en.ts` and `nl.ts`, as `export const lookup: WordsOf<"lookup"> = {…}`, and `codes/en.ts` names it: `{ lookup, folders: {…} }`. Never spread one group into another, because a code that is in both would be lost without a word.
+
+`fieldProblems(error, shared)` gives the words for each field of a form, and never the `msg` for programmers that can stand beside a code.
+
+**What an earlier Artwall stored as a sentence** becomes a code with `core/known_sentences.py`, in the upgrade of that file or of the catalog, and only when it matches as a whole.
+
+**A code of a release is never removed, and never gets another meaning or other values.** `tests/core/test_codes.py` compares those that a release recorded. A new meaning is a new code. Until its first release, a code can still change.
+
 ## Maximum file size
 
 There is no universal industry maximum source-file size. PEP 8 discusses line length, not file length; TypeScript does not impose a file-size limit. Artwall uses a two-level maintainability budget:
@@ -116,11 +147,11 @@ frontend/src/
   features/       one folder per feature (wall, filters, detail, edit, lookup, sending, …); the Layout table in AGENTS.md lists them
   components/     components that more than one feature uses
   hooks/          hooks that more than one feature uses
-  lib/            shared code without React: the API client and its types, the address and browser history, caches, text and keyboard helpers
+  lib/            shared code without React: the API client and its types, the languages, the address and browser history, caches, text and keyboard helpers
   styles/         global CSS: tokens, fonts, surfaces, and shared controls
 ```
 
-- **A feature folder holds everything that only that feature uses**: its components, hooks, plain modules, its `api.ts` for its requests, and its stylesheet (`wall.css`). Its files sit flat until there are about 20. Then it gets `components/`, `hooks/`, and `lib/` subfolders, and only the ones it needs.
+- **A feature folder holds everything that only that feature uses**: its components, hooks, plain modules, its `api.ts` for its requests, its messages, and its stylesheet (`wall.css`). Its files sit flat until there are about 20. Then it gets `components/`, `hooks/`, and `lib/` subfolders, and only the ones it needs.
 - **Imports point one way: shared → features → app.** `components/`, `hooks/`, `lib/`, and `styles/` import no feature. A feature imports no other feature. When two features need the same code, move it to the shared folders. When a screen combines features, compose them in `app/`. ESLint's `import/no-restricted-paths` enforces both rules, with one zone per feature.
 - **Imports use the `@/` alias** for `src/` (`@/lib/api`, `@/features/edit/useEditing`), configured in both `tsconfig.json` and `vite.config.ts`. Use a relative `./` import only within the same folder.
 - **No `index.ts` barrel files.** Bulletproof React has stopped recommending them, because they get in the way of Vite's tree-shaking. Import each file directly.
@@ -163,6 +194,7 @@ e2e/
   pages/          helpers for one part of the screen each, named as a user sees it (filter_drawer, wall_menu, lookup_panel, edit_form)
   support/        the art that tests hang: numbered walls, folder walls, described works; waiting for what a page does
   <feature>/      tests per frontend feature, mirroring frontend/src/features/ (wall/, filters/, detail/, edit/, …)
+  walk/           every screen in every language: their list, and what is wrong with them
   home_assistant/ behind a stand-in for Home Assistant: the prefix, and the address of the frame
   image/          the built image, only when ARTWALL_IMAGE names one
 ```
@@ -171,7 +203,7 @@ e2e/
 - **Keep `e2e/` apart from `backend/tests/`.** It imports nothing from there. It may import the `artwall` package only to configure and start a server and its data. A helper that both need is written twice, or moves into the `artwall` package when the app itself uses it.
 - **Find elements the way a user does.** Prefer Playwright's `get_by_role`, `get_by_label`, and `get_by_text` to CSS selectors. Use a CSS selector only for what has no role or name, and keep it in a page helper.
 - **Wait for a condition, not for time.** Use Playwright's auto-waiting and `expect`, and `support/waiting.py`: `wait_until` for what a test collects, such as held requests, `released` or `handled` for an answer the page must have handled, and `next_frames` to let the page show what it already has. Hold a request with a route to see the page while it waits, instead of slowing the answer down. A fixed wait (`wait_for_timeout`, `time.sleep`) is allowed only to show that something does not happen, with a comment that says so.
-- **Pages leave out motion, and give up soon.** The `browser` fixture opens pages with reduced motion, so a test need not wait for movement; a test of the movement itself asks for `reduced_motion="no-preference"`. A page waits at most 5 seconds for anything, and a test fails after 60.
+- **Pages speak English, leave out motion, and give up soon.** A new Artwall starts in the language of the browser, so the `browser` fixture gives its pages English on any computer, and a test of another language asks for `locale="nl-NL"`. It also opens pages with reduced motion, so a test need not wait for movement; a test of the movement itself asks for `reduced_motion="no-preference"`. A page waits at most 5 seconds for anything, and a test fails after 60.
 - **Each test uses its own server, art root, and data directory,** so it can run alone and in any order. The servers are forked from a process that has imported Artwall once (`support/serving.py`), because importing it takes seconds. Start one with `running_server`, not with the command.
 
 ## Robustness, security, and verification

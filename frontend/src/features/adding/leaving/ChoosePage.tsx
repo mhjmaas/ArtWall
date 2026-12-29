@@ -1,4 +1,5 @@
-import { TRYING_AGAIN } from "@/features/adding/problems";
+import { messages } from "@/features/adding/language/messages";
+import { useMessages } from "@/hooks/useMessages";
 import type { WayOut } from "@/features/adding/AddingLedge";
 import StepWithoutPicture from "@/features/adding/StepWithoutPicture";
 import type { Search } from "@/features/adding/usePictureToAdd";
@@ -22,6 +23,7 @@ export default function ChoosePage({
   onDrop,
   onClose,
 }: ChoosePageProps) {
+  const words = useMessages(messages);
   const canChoose = search !== "asking";
   return (
     <StepWithoutPicture
@@ -35,16 +37,16 @@ export default function ChoosePage({
             className="button button-filled"
             onClick={onChoose}
           >
-            Choose a picture
+            {words.choosing.action}
           </button>
         )
       }
     >
-      <h1>Your picture</h1>
+      <h1>{words.picture}</h1>
       <p role="status">
         {search === "trying"
-          ? TRYING_AGAIN
-          : canChoose && "Choose the picture that you want to add."}
+          ? words.arriving.tryingAgain
+          : canChoose && words.choosing.text}
       </p>
     </StepWithoutPicture>
   );

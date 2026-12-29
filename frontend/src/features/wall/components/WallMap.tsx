@@ -1,16 +1,23 @@
 import {
   memo,
+  useRef,
   useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent,
 } from "react";
+import type { MapWays } from "@/features/wall/hooks/useWallWays";
 import type { Hang } from "@/features/wall/lib/hang";
 import type { WallPosition } from "@/features/wall/lib/wallPosition";
 import type { WallSection } from "@/lib/wallSections";
-import { positionLabel } from "@/lib/wallPlaces";
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 // A run of folders too small to see is drawn as segments of about this share.
 const MIN_SHARE = 1 / 80;
+// A press that moves less than this many pixels is no drag yet.
+const DRAG_FROM = 4;
 
 /** A part of the map, as shares of its width. */
 interface Segment {
@@ -69,7 +76,16 @@ interface WallMapProps {
   position: WallPosition;
   /** Count within each section, because works hang in several. */
   bySection: boolean;
-  onJump: (position: number) => void;
+  ways: MapWays;
+}
+
+/** A press on the map, until it is let go. */
+interface Press {
+  /** Where on the screen it started, and whether it became a drag. */
+  x: number;
+  isDrag: boolean;
+  /** The wall glides to where it was pressed. */
+  went: boolean;
 }
 
 /** A strip of the whole wall, which shows and changes where the screen is. */
@@ -77,8 +93,10 @@ export default function WallMap({
   hang,
   position,
   bySection,
-  onJump,
+  ways,
 }: WallMapProps) {
+  const { map } = useMessages(messages);
+  const { places } = useMessages(sharedMessages);
   const { sections, count } = hang;
   // A new hang may be shorter than the one before it.
   const current = Math.min(
@@ -93,8 +111,42 @@ export default function WallMap({
     size: sectionCount / count,
   };
   const label = bySection
-    ? positionLabel(current - sectionStart, sectionCount)
-    : positionLabel(current, count);
+    ? places.position(current - sectionStart + 1, sectionCount)
+    : places.position(current + 1, count);
+
+  const pressRef = useRef<Press | null>(null);
+  const startPress = ({ clientX }: PointerEvent) => {
+    const press: Press = { x: clientX, isDrag: false, went: false };
+    pressRef.current = press;
+    // The hand can leave the map on a drag.
+    const letGo = new AbortController();
+    const { signal } = letGo;
+    const end = () => {
+      letGo.abort();
+      pressRef.current = null;
+    };
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        press.isDrag ||= Math.abs(event.clientX - press.x) >= DRAG_FROM;
+      },
+      // Before the map hears of its new value.
+      { capture: true, signal },
+    );
+    window.addEventListener("pointerup", end, { signal });
+    window.addEventListener("pointercancel", end, { signal });
+  };
+  const goTo = (target: number) => {
+    const press = pressRef.current;
+    if (!press) {
+      ways.jump(target);
+    } else if (press.isDrag) {
+      ways.follow(target);
+    } else if (!press.went) {
+      press.went = true;
+      ways.glide(target);
+    }
+  };
 
   const jumpByPage = (event: KeyboardEvent) => {
     const step = { PageDown: 1, PageUp: -1 }[event.key];
@@ -105,13 +157,13 @@ export default function WallMap({
     event.preventDefault();
     if (sections.length === 1) {
       const target = current + step * Math.ceil(count / 10);
-      onJump(Math.min(count - 1, Math.max(0, target)));
+      ways.jump(Math.min(count - 1, Math.max(0, target)));
       return;
     }
     if (step < 0 && current > sectionStart) {
-      onJump(sectionStart);
+      ways.jump(sectionStart);
     } else if (sections[section + step]) {
-      onJump(hang.sectionStart(section + step));
+      ways.jump(hang.sectionStart(section + step));
     }
   };
 
@@ -134,9 +186,10 @@ export default function WallMap({
         min={1}
         max={count}
         value={current + 1}
-        aria-label="Position along the wall"
-        aria-valuetext={`${label}, ${name}`}
-        onChange={(event) => onJump(event.target.valueAsNumber - 1)}
+        aria-label={map.name}
+        aria-valuetext={map.place(label, name)}
+        onChange={(event) => goTo(event.target.valueAsNumber - 1)}
+        onPointerDown={startPress}
         onKeyDown={jumpByPage}
       />
     </div>

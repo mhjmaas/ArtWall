@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.curating import (
     LA_ROCHELLE,
     LA_ROCHELLE_PICTURE,
@@ -295,8 +295,8 @@ def test_a_picture_that_there_was_no_time_to_compare_says_nothing(
     )
     assert script.answers[1]["leads"][0]["same_picture"] is True
     assert "saved" in script.answers[-1]
-    notes = details(client, welle)["curators_notes"]
-    assert "Artwall did not compare your work" in notes
+    below = [one["code"] for one in details(client, welle)["artwalls_notes"]]
+    assert "match-not-compared" in below
 
 
 @pytest.mark.parametrize("title", ["Restless Sea", "Breakers"])

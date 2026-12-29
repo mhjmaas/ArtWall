@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/hooks/useLanguage";
 import { requestPicture, type ReceivedPicture } from "./api";
 import {
   forgetKept,
@@ -83,6 +84,7 @@ function aborted(signal: AbortSignal): Promise<never> {
 /** Keep the picture that is being added, and let go of it once its page is left. When
  * the page opens without one, look for the one that is kept from before. */
 export function usePictureToAdd(open: boolean): ChosenPicture {
+  const { served } = useLanguage();
   const [picture, setPicture] = useState<PictureToAdd | null>(null);
   const [search, setSearch] = useState<Search>("asking");
   const [kept, setKept] = useState<KeptPicture | null>(null);
@@ -127,14 +129,14 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
     }
     try {
       const received = await patiently(
-        () => requestPicture(found.id),
+        () => requestPicture(found.id, found.language),
         () => setSearch("trying"),
         signal,
       );
       signal.throwIfAborted();
       setKept(found);
       ask(true);
-      taskRef.current = resumePicture(received, found.chosenAt, tell);
+      taskRef.current = resumePicture(received, found, tell);
     } catch (error: unknown) {
       if (signal.aborted) {
         return;
@@ -171,7 +173,9 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
     lookingRef.current?.abort();
     taskRef.current?.drop(false);
     savingRef.current = false;
-    taskRef.current = startPicture(file, tell);
+    // The form stays with what was filled in when only the file was not right.
+    const language = latestRef.current?.language ?? served;
+    taskRef.current = startPicture(file, language, tell);
   };
 
   return {

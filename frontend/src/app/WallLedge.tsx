@@ -8,15 +8,18 @@ import StepButtons from "@/features/wall/components/StepButtons";
 import type { FilterDrawerControls } from "@/features/filters/hooks/useFilterDrawer";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
+import type { MapWays } from "@/features/wall/hooks/useWallWays";
 import WallMap from "@/features/wall/components/WallMap";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { hangsInSeveral } from "@/lib/wallPlaces";
 import {
   activeFilterCount,
-  worksLabel,
   type ChangeFilters,
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
+import { messages } from "./language/messages";
 
 interface WallLedgeProps {
   state: WallState;
@@ -34,6 +37,7 @@ interface WallLedgeProps {
   onFrame: ReactNode;
   onFiltersChange: ChangeFilters;
   onHome: () => void;
+  mapWays: MapWays;
   onStep: (rows: Rows) => void;
   onAddPicture: () => void;
 }
@@ -52,15 +56,18 @@ export default function WallLedge({
   onFrame,
   onFiltersChange,
   onHome,
+  mapWays,
   onStep,
   onAddPicture,
 }: WallLedgeProps) {
+  const { ledge } = useMessages(messages);
+  const { works } = useMessages(sharedMessages);
   const active = activeFilterCount(filters);
-  let placeholder = "Search artwork";
+  let placeholder = ledge.search;
   if (active > 0) {
-    placeholder = "Add words";
+    placeholder = ledge.addWords;
   } else if (state.catalogTotal) {
-    placeholder = `Search ${state.catalogTotal.toLocaleString("en-GB")} works`;
+    placeholder = ledge.searchWorks(state.catalogTotal);
   }
 
   // While new results load, the number before them is closer than none.
@@ -72,7 +79,7 @@ export default function WallLedge({
   const logoOnWall = scroll.showsLogo && (scroll.hang !== null || state.loading);
   // Then there is nothing to step closer to or to choose from.
   const hasNoArt = state.catalogTotal === 0;
-  const matches = worksLabel(matchesRef.current);
+  const matches = matchesRef.current;
 
   return (
     <div className={`wall-ledge ledge ${drawer.open ? "wall-ledge-finding" : ""}`}>
@@ -80,13 +87,14 @@ export default function WallLedge({
         type="button"
         className="ledge-logo max-sm:hidden"
         data-away={logoOnWall || undefined}
-        aria-label="Artwall, back to the start of the wall"
+        aria-label={ledge.logo}
         onClick={onHome}
       >
         <Logo />
       </button>
       <SearchField
         filters={filters}
+        called={state.called}
         placeholder={placeholder}
         fontsReady={fontsReady}
         onFiltersChange={onFiltersChange}
@@ -105,10 +113,10 @@ export default function WallLedge({
             aria-busy={state.loading}
             onClick={drawer.close}
           >
-            Show {matches}
+            {ledge.show(matches)}
           </button>
           <p className="sr-only" role="status">
-            {matches}
+            {works(matches)}
           </p>
         </>
       ) : (
@@ -121,14 +129,14 @@ export default function WallLedge({
             aria-controls={drawerId}
             onClick={drawer.openToChoose}
           >
-            {active > 0 ? `Filters, ${active} on` : "Filters"}
+            {ledge.filters(active)}
           </button>
           {scroll.hang && (
             <WallMap
               hang={scroll.hang}
               position={scroll.position}
               bySection={hangsInSeveral(state)}
-              onJump={scroll.jumpTo}
+              ways={mapWays}
             />
           )}
           {curating}

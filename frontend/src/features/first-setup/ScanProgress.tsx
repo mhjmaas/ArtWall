@@ -1,27 +1,32 @@
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
+
 interface ScanProgressProps {
   /** The pictures found so far. */
   found: number;
   onFrame: () => void;
 }
 
-/** The first scan as it goes on, which step 1 waits for. */
+/** The first scan as it goes on, which the folders wait for. */
 export default function ScanProgress({ found, onFrame }: ScanProgressProps) {
+  const { scan } = useMessages(messages);
   return (
     <section
       className="first-setup-panel"
       aria-labelledby="scan-progress-heading"
     >
-      <h2 id="scan-progress-heading">Artwall is looking through your pictures</h2>
+      <h2 id="scan-progress-heading">{scan.title}</h2>
       <p className="first-setup-hint" role="status">
-        You can mark the folders once it is done. With 80,000 pictures, that
-        takes about 15 minutes.
+        {scan.text}
       </p>
       <p className="scan-count">
-        {found.toLocaleString("en-GB")} <span>pictures found</span>
+        {scan.found(found, (words) => (
+          <span>{words}</span>
+        ))}
       </p>
       <div className="first-setup-actions">
         <button type="button" className="button" onClick={onFrame}>
-          Connect your Frame meanwhile
+          {scan.toFrame}
         </button>
       </div>
     </section>

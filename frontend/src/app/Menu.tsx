@@ -2,7 +2,7 @@ import MenuLink from "@/components/MenuLink";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import CuratorMenuRow from "@/features/curator/CuratorMenuRow";
 import type { CuratorModel } from "@/features/curator/api";
-import { curateThese } from "@/features/curator/queueWords";
+import { messages as queueMessages } from "@/features/curator/language/queue/messages";
 import type { Queue } from "@/features/curator/useQueue";
 import { RandomMenuSection } from "@/features/random-work/RandomWork";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
@@ -14,8 +14,11 @@ import GroupChoice, {
 } from "@/features/wall/components/GroupChoice";
 import WallMenu from "@/features/wall/components/WallMenu";
 import type { Lights } from "@/features/wall/hooks/useLights";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { PageLink } from "@/lib/navigation/routing";
 import type { WallState } from "@/lib/wallState";
+import { messages } from "./language/messages";
 
 interface MenuProps {
   state: WallState;
@@ -59,9 +62,12 @@ export default function Menu({
   onCurateAgain,
   onRescan,
 }: MenuProps) {
+  const { menu } = useMessages(messages);
+  const { again } = useMessages(queueMessages);
+  const { addPicture } = useMessages(sharedMessages).wall;
   const { works, staleness } = state;
   return (
-    <WallMenu attention={staleness && "The catalog may be out of date"}>
+    <WallMenu attention={staleness && menu.outOfDate}>
       {(close) => (
         <>
           {finishLink && <FinishSettingUp link={finishLink} />}
@@ -76,7 +82,7 @@ export default function Menu({
                   onHome();
                 }}
               >
-                Back to the start
+                {menu.toStart}
               </button>
             )}
             {(onAddPicture || random) && (
@@ -90,7 +96,7 @@ export default function Menu({
                       onAddPicture();
                     }}
                   >
-                    Add a picture
+                    {addPicture}
                   </button>
                 )}
                 {random && <RandomMenuSection random={random} />}
@@ -107,7 +113,7 @@ export default function Menu({
               curateThese={
                 filtered && works > 0
                   ? {
-                      label: curateThese(works),
+                      label: again.these(works),
                       onOpen: () => onCurateAgain("wall"),
                     }
                   : null
@@ -117,7 +123,7 @@ export default function Menu({
             <div className="menu-part">
               <MenuLink
                 link={settingsLink}
-                line="Folders, sources, Frames and model"
+                line={menu.settings}
               />
             </div>
           </div>

@@ -2,27 +2,31 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from artwall.artworks.search_text import name_key
-from artwall.catalog.edit import MAX_LENGTHS
+from artwall.catalog.saving.edit import MAX_LENGTHS
+from artwall.core.codes import told
+from artwall.languages.offered import ENGLISH
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.each import fetch_each
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.cleveland import with_plain_artists
-from artwall.lookup.client import SourceClient, SourceError
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.each import fetch_each
-from artwall.lookup.found_text import (
+from artwall.lookup.exceptions import SourceError
+from artwall.lookup.results.found_text import (
     clean_line,
     clean_text,
     parse_year,
     shortened,
     web_address,
 )
-from artwall.lookup.mapping import scalar_text, texts_for, values_at
-from artwall.lookup.pace import Priority
+from artwall.lookup.results.result import NamedArtist, SourceResult
 from artwall.lookup.rijksmuseum.search import search_rijksmuseum
-from artwall.lookup.source import (
+from artwall.lookup.sources.mapping import scalar_text, texts_for, values_at
+from artwall.lookup.sources.source import (
     CLEVELAND_ID,
     RIJKSMUSEUM_ID,
     THE_MET_ID,
@@ -33,35 +37,11 @@ from artwall.lookup.source import (
 )
 from artwall.lookup.wikiart.client import WikiArtClient
 from artwall.lookup.wikiart.search import search_wikiart, wikiart_details
-from artwall.lookup.wikidata import search_wikidata
+from artwall.lookup.wikidata.search import search_wikidata
 from artwall.lookup.wikipedia.search import search_wikipedia
 
 MAX_RESULTS = 10
 MAX_TAGS = 50
-
-
-@dataclass(frozen=True)
-class SourceResult:
-    """What a source tells about an artwork that may be the right one."""
-
-    title: str | None
-    artist: str | None
-    year: int | None
-    style: str | None
-    description: str | None
-    tags: tuple[str, ...]
-    picture: str | None
-    """The address of a picture to recognize it by."""
-    link: str | None
-    """The page about it, for people."""
-    names: tuple[str, ...] = ()
-    """Its titles in every language, when the source tells them."""
-    details_id: str | None = None
-    """What to ask its other details by, when the search did not ask for them."""
-    wikidata_id: str | None = None
-    """The item of the work in Wikidata, when the source tells it."""
-    picture_not_shared: bool = False
-    """Whether the source keeps the picture to its own page, because of its rights."""
 
 
 async def search(
@@ -71,18 +51,24 @@ async def search(
     *,
     priority: Priority = Priority.BY_HAND,
     fresh: bool = False,
+    language: str = ENGLISH,
 ) -> list[SourceResult]:
     """Return up to ten results in the source's order, five of Wikidata
     and Wikipedia.
 
     Raises SourceError. Manual lookup searches by hand, and the Curator with its own
-    priority.
+    priority, and in the language in which it writes: of Wikipedia, that returns up to
+    five in that language before the English ones.
 
     A source also answers with works that do not match, so none is a match by itself.
     What the source answered before is used again, unless the search is fresh.
     """
     if source.has_place_for_key and not source.key:
-        raise SourceError("key", "The address has a place for an API key. Enter one.")
+        raise SourceError(
+            "key",
+            told("key-place-empty"),
+            "The address has a place for an API key. Enter one.",
+        )
     results: Sequence[object]
     if source.id == WIKIART_ID:
         async with WikiArtClient(
@@ -95,7 +81,9 @@ async def search(
             works = await search_wikidata(client.fetch, courtesy.wikidata, words)
             return [read_from_wikidata(source, work) for work in works]
         if source.id == WIKIPEDIA_ID:
-            works = await search_wikipedia(client.fetch, courtesy.wikidata, words)
+            works = await search_wikipedia(
+                client.fetch, courtesy.wikidata, words, language
+            )
             return [read_from_wikidata(source, work) for work in works]
         if source.id == RIJKSMUSEUM_ID:
             works = await search_rijksmuseum(client, courtesy.rijksmuseum, words)
@@ -106,10 +94,12 @@ async def search(
             results = await results_with_details(source, client, results[:MAX_RESULTS])
     found = [read_result(source, result) for result in results[:MAX_RESULTS]]
     if found and not source.built_in and not any(one.title for one in found):
+        field, names = source.fields.title, _names_in(results[0])
         raise SourceError(
             "mapping",
-            "The fields did not work: no result has a title at "
-            f"“{source.fields.title}”. {_names_in(results[0])}",
+            told("title-not-there", field=field, names=names),
+            f"The fields did not work: no result has a title at “{field}”."
+            f"{_it_has(names)}",
         )
     return found
 
@@ -143,17 +133,41 @@ async def with_details(
 def read_from_wikidata(source: Source, result: dict[str, Any]) -> SourceResult:
     """Read a work of Wikidata, which has its title in many languages, or the article
     of Wikipedia about it."""
-    return replace(_with_names(source, result), wikidata_id=result["id"])
+    descriptions = result.get("descriptions", {})
+    read = _with_languages(source, {**result, "descriptions": descriptions})
+    return replace(read, wikidata_id=result["id"])
 
 
 def read_from_rijksmuseum(source: Source, result: dict[str, Any]) -> SourceResult:
     """Read a work of the Rijksmuseum, which has its titles in English and Dutch."""
-    return _with_names(source, result)
+    return _with_languages(source, result)
 
 
-def _with_names(source: Source, result: dict[str, Any]) -> SourceResult:
+def _with_languages(source: Source, result: dict[str, Any]) -> SourceResult:
+    """Read a work of a source that marks the language of its texts."""
     names = tuple(filter(None, map(clean_line, result["names"])))
-    return replace(read_result(source, result), names=names)
+    # The artist of the result is the first who has a name.
+    creators: list[NamedArtist] = result["artists"]
+    artists = ((one["id"], _cleaned(one["names"], "artist")) for one in creators)
+    artist_id, artist_names = next((one for one in artists if one[1]), (None, {}))
+    return replace(
+        read_result(source, result),
+        names=names,
+        titles=_cleaned(result["titles"], "title"),
+        descriptions=_cleaned(result["descriptions"], "description"),
+        artist_names=artist_names,
+        artist_id=artist_id,
+    )
+
+
+def _cleaned(texts: Mapping[str, str], field: str) -> dict[str, str]:
+    """Return texts by language as read_result makes them."""
+    clean = clean_text if field == "description" else clean_line
+    return {
+        language: shortened(cleaned, MAX_LENGTHS[field])
+        for language, text in texts.items()
+        if (cleaned := clean(text))
+    }
 
 
 def read_from_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:
@@ -168,11 +182,14 @@ def listed_results(source: Source, answer: object) -> list[object]:
     if at_path == [None]:
         return []  # How The Met says that it found nothing.
     if not at_path or not isinstance(at_path[0], list):
+        names = _names_in(answer)
         where = f"at “{path}”" if path else "in the answer itself"
         raise SourceError(
             "results",
-            f"The result list did not work: there is no list {where}. "
-            f"{_names_in(answer)}",
+            told("results-not-there", path=path, names=names)
+            if path
+            else told("results-not-itself", names=names),
+            f"The result list did not work: there is no list {where}.{_it_has(names)}",
         )
     results = [
         value
@@ -185,14 +202,18 @@ def listed_results(source: Source, answer: object) -> list[object]:
         if (_id_of(result) if source.details_address else isinstance(result, dict))
     ]
     if results and not usable:
+        at = source.results_path
+        said = f"The result list did not work: the results at “{at}”"
+        if source.details_address:
+            raise SourceError(
+                "results",
+                told("results-without-id", path=at),
+                f"{said} have no ID for the details address.",
+            )
         raise SourceError(
             "results",
-            f"The result list did not work: the results at “{source.results_path}” "
-            + (
-                "have no ID for the details address."
-                if source.details_address
-                else "are not complete. If they are IDs, enter a details address."
-            ),
+            told("results-not-complete", path=at),
+            f"{said} are not complete. If they are IDs, enter a details address.",
         )
     return usable
 
@@ -201,10 +222,15 @@ def _id_of(result: object) -> str:
     return scalar_text(result.get("id") if isinstance(result, dict) else result)
 
 
-def _names_in(value: object) -> str:
+def _names_in(value: object) -> list[str]:
     """Help to find the right name, by telling those that are there."""
-    names = [clean_line(name)[:40] for name in value] if isinstance(value, dict) else []
-    return f"It has: {', '.join(names[:30])}." if names else ""
+    if not isinstance(value, dict):
+        return []
+    return [clean_line(name)[:40] for name in value][:30]
+
+
+def _it_has(names: list[str]) -> str:
+    return f" It has: {', '.join(names)}." if names else ""
 
 
 async def results_with_details(

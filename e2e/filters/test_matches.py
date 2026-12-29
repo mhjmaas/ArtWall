@@ -65,7 +65,7 @@ def test_typing_lists_matches_of_every_kind(
         page.wait_for_url("**year=*")
         assert filters_in_address(page) == {
             "artist": ["Claude Monet", "Paul Signac"],
-            "year": ["1880s"],
+            "year": ["1880-1889"],
             "tag": ["Sea"],
         }
         page.reload()
@@ -178,7 +178,7 @@ def test_older_titles_never_replace_newer_ones(
     hang_works(tmp_path / "art")
     with open_library(browser, tmp_path, {}) as page:
         held: list[Route] = []
-        page.route("**/api/art?*title=mon&*", held.append)
+        page.route("**/api/art/titles?*title=mon&*", held.append)
         search = page.get_by_role("searchbox")
         search.fill("mon")
         page.locator(".match-column", has_text="Artists").wait_for()
@@ -191,11 +191,11 @@ def test_older_titles_never_replace_newer_ones(
             released(page, route)
         assert matches(page, "Titles") == ["Monkshood"]
 
-        page.route("**/api/art?*title=harbor*", lambda route: route.abort())
+        page.route("**/api/art/titles?*title=harbor*", lambda route: route.abort())
         search.fill("harbor")
         page.get_by_role("alert").get_by_text("could not be loaded").wait_for()
         assert matches(page, "Titles") == []
-        page.unroute("**/api/art?*title=harbor*")
+        page.unroute("**/api/art/titles?*title=harbor*")
         page.get_by_role("button", name="Try again").click()
         page.get_by_role("link", name="Harbor", exact=True).wait_for()
         search.fill("1880")

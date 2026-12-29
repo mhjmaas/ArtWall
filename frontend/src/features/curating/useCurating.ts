@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { openEvents, reasonOf } from "@/lib/api";
+import { followEvents } from "@/lib/followEvents";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import {
   CURATING_EVENTS,
@@ -8,8 +11,7 @@ import {
   type WorkStatus,
   requestWork,
 } from "./api";
-
-const RECONNECT_MS = 3000;
+import { messages } from "./messages";
 
 export interface Curating {
   /** How the Curator does with this work; null when it has not this time. */
@@ -29,7 +31,9 @@ export function useCurating(
 ): Curating {
   const [statuses, setStatuses] = useState<Record<string, WorkStatus>>({});
   const [followed, setFollowed] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{ id: string; text: string } | null>(
+  const { notes } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const [problem, setProblem] = useState<{ id: string; reason: Error } | null>(
     null,
   );
   const busyRef = useRef<Record<string, boolean>>({});
@@ -39,8 +43,6 @@ export function useCurating(
   shownIdRef.current = artworkId;
 
   useEffect(() => {
-    let source: EventSource;
-    let reconnectTimer: number | undefined;
     const controller = new AbortController();
     const reload = (curatedId: string) => {
       requestWork(curatedId, controller.signal).then(
@@ -53,42 +55,26 @@ export function useCurating(
         () => undefined,
       );
     };
-    const connect = () => {
-      source = openEvents(CURATING_EVENTS);
-      source.onmessage = (event: MessageEvent<string>) => {
-        let told;
-        try {
-          told = curatingStatuses(JSON.parse(event.data));
-        } catch {
-          // Not a status. The next event tells it again.
-          return;
+    const unfollow = followEvents(CURATING_EVENTS, (event) => {
+      const told = curatingStatuses(event);
+      if (!told) {
+        return;
+      }
+      for (const [id, status] of Object.entries(told)) {
+        // A work that waits is not done either. A short task can start and end
+        // between two events, so that none tells that it runs.
+        const busy = status.running || status.waiting;
+        const ended = busyRef.current[id] && !busy;
+        busyRef.current[id] = busy;
+        if (ended && status.ended?.result !== "failed") {
+          reload(id);
         }
-        if (!told) {
-          return;
-        }
-        for (const [id, status] of Object.entries(told)) {
-          // A work that waits is not done either. A short task can start and end
-          // between two events, so that none tells that it runs.
-          const busy = status.running || status.waiting;
-          const ended = busyRef.current[id] && !busy;
-          busyRef.current[id] = busy;
-          if (ended && status.ended?.result !== "failed") {
-            reload(id);
-          }
-        }
-        setStatuses(told);
-      };
-      source.onerror = () => {
-        if (source.readyState === EventSource.CLOSED) {
-          reconnectTimer = window.setTimeout(connect, RECONNECT_MS);
-        }
-      };
-    };
-    connect();
+      }
+      setStatuses(told);
+    });
     return () => {
-      window.clearTimeout(reconnectTimer);
       controller.abort();
-      source.close();
+      unfollow();
     };
   }, []);
 
@@ -96,7 +82,10 @@ export function useCurating(
   return {
     // How an earlier task ended is told only on the page that started it.
     status: status && (status.running || followed === artworkId) ? status : null,
-    problem: problem?.id === artworkId ? problem.text : null,
+    problem:
+      problem?.id === artworkId
+        ? notes.notStarted(reasonOf(problem.reason, shared))
+        : null,
     start: () => {
       setProblem(null);
       setFollowed(artworkId);
@@ -104,10 +93,7 @@ export function useCurating(
       // The events tell that it runs, and they may tell that it is done before
       // this answer comes.
       startCurating(artworkId).catch((reason: unknown) =>
-        setProblem({
-          id: artworkId,
-          text: `The Curator could not start. ${reasonOf(reason)}`,
-        }),
+        setProblem({ id: artworkId, reason: asError(reason) }),
       );
     },
   };

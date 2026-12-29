@@ -271,6 +271,8 @@ def test_a_found_value_keeps_its_source(
         answer(page, "Go on")
         expect(text(page, "Title")).to_have_value("The Bedroom")
         expect(details(page)).to_contain_text("Museum")
+        # It is there once the folders are, and without it nothing is added.
+        expect(folder_button(page)).to_contain_text("Albums")
         add_button(page).click()
         expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert stored(page)["origins"]["title"]["name"] == "Museum"

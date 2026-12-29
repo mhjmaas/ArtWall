@@ -8,9 +8,11 @@ from dataclasses import dataclass, field
 from typing import Literal, get_args
 
 from artwall.artworks.search_text import name_key
+from artwall.core.codes import told
 from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import Step
 from artwall.lookup.by_artist.listed import artist_key
-from artwall.lookup.source import Source
+from artwall.lookup.sources.source import Source
 
 Where = Literal["sources", "wikiart", "wikipedia"]
 """Where a tool looks. The sources are those other than WikiArt and Wikipedia."""
@@ -23,10 +25,19 @@ COMES_AFTER: Mapping[Place, tuple[Where, ...]] = {
     "web": ("sources", "wikiart"),
 }
 # What users hear when the model asks for one too early.
-TOO_EARLY: Mapping[Place, str] = {
-    "wikiart": "Wanted to ask WikiArt, which comes after the other sources",
-    "wikipedia": "Wanted to ask Wikipedia, which comes after the other sources",
-    "web": "Wanted to search the web, which comes after the sources",
+TOO_EARLY: Mapping[Place, Step] = {
+    "wikiart": Step(
+        told("wikiart-too-early"),
+        "Wanted to ask WikiArt, which comes after the other sources",
+    ),
+    "wikipedia": Step(
+        told("wikipedia-too-early"),
+        "Wanted to ask Wikipedia, which comes after the other sources",
+    ),
+    "web": Step(
+        told("web-too-early"),
+        "Wanted to search the web, which comes after the sources",
+    ),
 }
 # What the model hears then.
 SEARCH_FIRST = "Use search_sources first."

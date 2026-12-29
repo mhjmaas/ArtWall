@@ -1,15 +1,12 @@
-import {
-  errorMessage,
-  isFiniteNumber,
-  isNullableString,
-  isRecord,
-  RequestError,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isFiniteNumber, isNullableString, isRecord } from "@/lib/guards";
+import { isToldCode, type ToldCode } from "@/lib/language/codes/list";
 import { toAddress } from "@/lib/navigation/addressText";
 
 export interface MatType {
+  /** What the TV calls it. */
   id: string;
+  /** In English, for one that Artwall has no name for. */
   name: string;
   /** Of the screen's width at both sides, and of its height above and below. Null
    * when it is not known. */
@@ -41,8 +38,8 @@ export interface Sender {
 export type Mat = { type: string; color: string } | null;
 
 export interface SendResult {
-  /** Tells what happened, in the words of the sender. */
-  message: string;
+  /** Tells what happened. */
+  message: ToldCode;
 }
 
 function isMatType(value: unknown): value is MatType {
@@ -93,12 +90,7 @@ function isSender(value: unknown): value is Sender {
 }
 
 function isSendResult(value: unknown): value is SendResult {
-  return isRecord(value) && typeof value.message === "string";
-}
-
-/** Why the mats are not known, in the sender's own words where it has them. */
-export function senderReason(error: unknown): string {
-  return (error instanceof RequestError && error.reason) || errorMessage(error);
+  return isRecord(value) && isToldCode(value.message);
 }
 
 /** The mats of a Frame, or a sample of them without one. When an artwork is given,

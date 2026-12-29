@@ -1,6 +1,8 @@
 import { useRef, type Ref } from "react";
 import { ChevronIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
 import type { Side } from "@/lib/motion";
+import { messages } from "./messages";
 import type { SetupPart } from "./parts";
 import { useInkGlide } from "./useInkGlide";
 
@@ -26,14 +28,15 @@ export default function SetupMenu({
   titleRef,
   onOpen,
 }: SetupMenuProps) {
+  const words = useMessages(messages);
   const listRef = useRef<HTMLUListElement>(null);
   useInkGlide(listRef, openId);
 
   return (
-    <nav className="setup-nav label-card" aria-label="Settings">
+    <nav className="setup-nav label-card" aria-label={words.name}>
       <div className="setup-words card-words" data-from={from ?? undefined}>
         <h1 ref={titleRef} tabIndex={-1}>
-          Settings
+          {words.name}
         </h1>
         <ul ref={listRef}>
           {parts.map(({ id, name, note }) => (

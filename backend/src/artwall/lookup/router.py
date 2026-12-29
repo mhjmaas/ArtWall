@@ -13,26 +13,16 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from artwall.catalog.store import Catalog
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
-from artwall.lookup.client import SourceBusyError, SourceError
-from artwall.lookup.considered import considered_by_source, remembered
-from artwall.lookup.contact import UnreadableContactError
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.leaving import unless_left
-from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
-from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.search import search
-from artwall.lookup.settings import applied, blank, paced
-from artwall.lookup.shown import (
-    busy_problem,
-    payload_of,
-    public_source,
-    report_of,
-    shown_result,
-    store_problems,
-)
-from artwall.lookup.source import BUILT_IN_IDS
-from artwall.lookup.source_input import (
+from artwall.lookup.asking.contact import UnreadableContactError
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.leaving import unless_left
+from artwall.lookup.exceptions import SourceBusyError, SourceError
+from artwall.lookup.results.considered import considered_by_source, remembered
+from artwall.lookup.results.picture import UnusablePictureError, fetch_small_picture
+from artwall.lookup.results.recent import RecentResults
+from artwall.lookup.schemas import (
     BuiltInTestInput,
     ConsideredInput,
     ContactInput,
@@ -41,8 +31,18 @@ from artwall.lookup.source_input import (
     SourceInput,
     SourceTestInput,
 )
-from artwall.lookup.spent import told
-from artwall.lookup.store import (
+from artwall.lookup.search import search
+from artwall.lookup.shown import (
+    busy_problem,
+    payload_of,
+    public_source,
+    report_of,
+    shown_result,
+    store_problems,
+)
+from artwall.lookup.sources.settings import applied, blank, paced
+from artwall.lookup.sources.source import BUILT_IN_IDS
+from artwall.lookup.sources.store import (
     SourceStore,
 )
 from artwall.lookup.wikiart.details import completed
@@ -64,7 +64,7 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
         try:
             return {"address": courtesy.contact.get()}
         except UnreadableContactError as error:
-            raise HTTPException(500, str(error)) from error
+            raise HTTPException(500, error.reason) from error
 
     @router.put("/api/lookup/contact")
     def set_contact(payload: Annotated[Any, Body()]) -> dict[str, Any]:
@@ -73,9 +73,7 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
         try:
             courtesy.contact.set(address)
         except OSError as error:
-            raise HTTPException(
-                500, "The contact address could not be stored."
-            ) from error
+            raise refused(500, "contact-not-stored") from error
         return {"address": address}
 
     @router.get("/api/sources")
@@ -138,7 +136,7 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
             source = paced(settings, stored)
         else:
             settings = validated(SourceTestInput, payload)
-            stored = blank("", "This source")
+            stored = blank("", "")
             if settings.id is not None:
                 with store_problems():
                     stored = await run_in_threadpool(store.get, settings.id)
@@ -149,7 +147,7 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
                 request, search(source, settings.words, courtesy, fresh=True)
             )
         except SourceError as error:
-            return {"problem": error.part, "message": told(error), "first": None}
+            return {"problem": error.part, "message": error.reason, "first": None}
         return {
             "problem": None,
             "message": report_of(source, settings.words, found),
@@ -172,7 +170,7 @@ def create_lookup_router(
         asked = validated(ConsideredInput, payload)
         record = catalog.find(asked.id)
         if record is None:
-            raise HTTPException(404, "Artwork not found")
+            raise refused(404, "artwork-not-found")
         with store_problems():
             considered = considered_by_source(record.curator_candidates, store)
         return {
@@ -180,9 +178,9 @@ def create_lookup_router(
                 {
                     "id": source.id,
                     "name": source.name,
-                    "results": list(map(payload_of, references, results)),
+                    "results": list(map(payload_of, results)),
                 }
-                for source, references, results in remembered(considered, recent)
+                for source, results in remembered(considered, recent)
             ]
         }
 
@@ -195,7 +193,7 @@ def create_lookup_router(
         with store_problems():
             source = await run_in_threadpool(store.get, source_id)
         if not source.enabled:
-            raise HTTPException(409, "This source is switched off.")
+            raise refused(409, "source-switched-off")
         try:
             results = await unless_left(
                 request, search(source, asked.words, courtesy, fresh=asked.fresh)
@@ -203,9 +201,8 @@ def create_lookup_router(
         except SourceBusyError as error:
             raise busy_problem(error) from error
         except SourceError as error:
-            raise HTTPException(502, str(error)) from error
-        references = recent.remember(source, results)
-        return {"results": list(map(payload_of, references, results))}
+            raise HTTPException(502, error.reason) from error
+        return {"results": list(map(payload_of, recent.found(source, results)))}
 
     @router.post("/api/lookup/results/{reference}/details")
     async def complete_result(request: Request, reference: str) -> dict[str, Any]:
@@ -218,17 +215,17 @@ def create_lookup_router(
             except SourceBusyError as error:
                 raise busy_problem(error) from error
             except SourceError as error:
-                raise HTTPException(502, str(error)) from error
+                raise HTTPException(502, error.reason) from error
         if found is None:
-            raise HTTPException(404, "There is no such result. Search again.")
-        return payload_of(reference, found.result)
+            raise refused(404, "result-not-there")
+        return payload_of(found)
 
     @router.get("/api/lookup/pictures/{reference}")
     async def found_picture(request: Request, reference: str) -> Response:
         """Return a small picture of a result to recognize it by."""
         found = recent.get(reference)
         if found is None or found.result.picture is None:
-            raise HTTPException(404, "There is no such picture.")
+            raise refused(404, "result-picture-not-there")
         try:
             content = await unless_left(
                 request,
@@ -237,7 +234,7 @@ def create_lookup_router(
         except SourceBusyError as error:
             raise busy_problem(error) from error
         except (SourceError, UnusablePictureError) as error:
-            raise HTTPException(502, str(error)) from error
+            raise HTTPException(502, error.reason) from error
         return Response(
             content,
             media_type="image/webp",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 
 _NAME = r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
@@ -19,7 +20,7 @@ def tidy_address(value: object) -> str:
     address = tidy_text(value).removeprefix("http://").removesuffix("/").lower()
     match = _ADDRESS.fullmatch(address)
     if not match or not 0 < int(match["port"] or 1) < 65536:
-        raise problem("Enter an address such as 192.168.1.50.")
+        raise problem(told("tv-address-not-accepted"))
     return address
 
 

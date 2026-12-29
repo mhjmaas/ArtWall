@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 from artwall.art_root.scanner import ImageFile
-from artwall.art_root.stored_records import is_settled
+from artwall.art_root.settled import is_settled
 from artwall.artworks.record import ArtworkRecord
 
 logger = logging.getLogger(__name__)

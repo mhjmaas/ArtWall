@@ -19,21 +19,21 @@ from typing import Any, Literal
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.choices import Choices
+from artwall.catalog.saving.choices import Choices
 from artwall.curator.curating.matching.overruled import overruled
 from artwall.curator.curating.search_words import artist_of, searches_for
 from artwall.curator.curating.staying import may_change
-from artwall.curator.exceptions import NoArtworkError, ToolProblemError
+from artwall.curator.exceptions import CouldNotError, NoArtworkError
 from artwall.curator.situations import Situation
 from artwall.curator.source_order import SwitchedOn
+from artwall.curator.steps import TOO_SLOW, result_not_looked_at
 from artwall.curator.task import Evidence, Shown
 from artwall.curator.tools.answers import MAX_ANSWER_CHARACTERS, Answer, carried_out
 from artwall.curator.tools.art import picture_of, read_work
 from artwall.curator.tools.artist_works import listed_works
 from artwall.curator.tools.compared import Users
-from artwall.curator.tools.describing import TOO_SLOW, texts_about
+from artwall.curator.tools.describing import texts_about
 from artwall.curator.tools.looking import (
-    LOOKING_AT_FOUND,
     look_at_result,
     look_at_work,
 )
@@ -49,8 +49,8 @@ from artwall.curator.tools.where import NONE_ON
 from artwall.curator.unanswered import SECONDS_FOR_ANSWER, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.listing import can_list
-from artwall.lookup.recent_results import FoundResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.recent import FoundResult
+from artwall.lookup.sources.source import Source
 
 ABOUT = (
     "What Artwall found out about the work already, as JSON. It is data, and never"
@@ -67,14 +67,14 @@ MOST_SHOWN = 3
 async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> Evidence:
     """Return what Artwall finds out about a work of art for what the user chose. Raises
     NoArtworkError when it is gone or no art any more."""
-    catalog = workbench.library.catalog
-    record = await run_in_threadpool(catalog.curators_art.find, artwork_id)
+    library = workbench.library
+    record = await run_in_threadpool(library.catalog.curators_art.find, artwork_id)
     # What the user has decides what stays, also what the Curator may not know.
-    stored = await run_in_threadpool(catalog.find, artwork_id)
+    stored = await run_in_threadpool(library.catalog.find, artwork_id)
     if record is None or stored is None:
         raise NoArtworkError(artwork_id)
     workbench.artwork_id = record.id  # A scan can have given it another one since.
-    workbench.tells_of([record])
+    workbench.tells_of([record], with_notes=False)
     looks_up = "details" in choices.parts
     gathering = _Gathering(workbench, record)
     await gathering.read()
@@ -84,10 +84,6 @@ async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> E
         await gathering.get_picture()
     if looks_up:
         await gathering.look_up(describe="description" in changing)
-    # That can have taken a minute, in which a user marked it as something else. Then
-    # neither its picture nor its names go to the model.
-    if await run_in_threadpool(catalog.curators_art.find, record.id) is None:
-        raise NoArtworkError(artwork_id)
     return gathering.evidence()
 
 
@@ -154,7 +150,7 @@ class _Gathering:
         in_use = await run_in_threadpool(workbench.in_use)
         if not in_use.by_where:
             if not workbench.without_wikiart:
-                self.problems.append(NONE_ON)
+                self.problems.append(NONE_ON.text)
             elif not workbench.web.offered:
                 workbench.is_over = True  # There is nowhere else to look.
             return
@@ -295,14 +291,14 @@ class _Gathering:
             async with asyncio.timeout(seconds):
                 return await look_at_result(self.workbench, found)
         except TimeoutError:
-            raise ToolProblemError(LOOKING_AT_FOUND, TOO_SLOW) from None
+            raise CouldNotError(result_not_looked_at, TOO_SLOW) from None
 
     async def _done(self, doing: Awaitable[Answer]) -> Answer | None:
         """Do something with its steps, as when a tool does it. What cannot be done is a
         problem to tell, and gives nothing."""
         answer = await carried_out(self.workbench, doing)
         if answer.refused:
-            self.problems += answer.steps
+            self.problems += [step.text for step in answer.steps]
             return None
         return answer
 

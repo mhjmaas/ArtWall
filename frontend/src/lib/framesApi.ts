@@ -1,16 +1,12 @@
 /** The user's Frames: what the server knows about them, and changing them. */
 
+import { isArtwork, requestValidated, type Artwork } from "./api";
 import {
-  isArtwork,
   isFiniteNumber,
   isNullableNumber,
   isNullableString,
   isRecord,
-  reasonOf,
-  RequestError,
-  requestValidated,
-  type Artwork,
-} from "./api";
+} from "./guards";
 
 const ADDRESS = "/api/frames";
 
@@ -66,14 +62,6 @@ export interface FoundTv {
   model: string | null;
 }
 
-/** Why a Frame did not do what was asked, in words for the user. */
-export interface FrameProblem {
-  /** Tells what can be done about it. */
-  kind: string;
-  title: string;
-  advice: string;
-}
-
 function isFrame(value: unknown): value is Frame {
   return (
     isRecord(value) &&
@@ -120,21 +108,6 @@ const isConnected = (
 
 const isMoved = (value: unknown): value is Household & { found: FoundTv } =>
   isHousehold(value) && "found" in value && isFoundTv(value.found);
-
-/** Read why a request about a Frame failed. */
-export function frameProblem(error: unknown): FrameProblem {
-  if (error instanceof RequestError && isRecord(error.detail)) {
-    const { kind, title, advice } = error.detail;
-    if (
-      typeof kind === "string" &&
-      typeof title === "string" &&
-      typeof advice === "string"
-    ) {
-      return { kind, title, advice };
-    }
-  }
-  return { kind: "failed", title: "That did not work", advice: reasonOf(error) };
-}
 
 const withBody = (method: string, body: object, signal?: AbortSignal) => ({
   method,

@@ -1,7 +1,9 @@
 import type { CSSProperties } from "react";
 import MarkChoice from "@/components/MarkChoice";
+import { useMessages } from "@/hooks/useMessages";
 import type { Kind } from "@/lib/completeArtwork";
-import { countText, type FolderRow } from "./folderList";
+import type { FolderRow } from "./folderList";
+import { messages } from "./messages";
 
 interface FolderItemProps {
   row: FolderRow;
@@ -17,6 +19,7 @@ export default function FolderItem({
   onToggle,
   onMark,
 }: FolderItemProps) {
+  const words = useMessages(messages);
   const { folder, name, depth, hasFolders } = row;
   const isRoot = folder.path === "";
   return (
@@ -26,7 +29,7 @@ export default function FolderItem({
           <button
             type="button"
             className="folder-open"
-            aria-label={`Show folders in ${name}`}
+            aria-label={words.showFolders(name)}
             aria-expanded={open}
             onClick={onToggle}
           >
@@ -36,10 +39,10 @@ export default function FolderItem({
           </button>
         )}
         <b>{name}</b>
-        <span className="folder-count">{countText(folder)}</span>
+        <span className="folder-count">{words.pictures(folder)}</span>
       </div>
       <MarkChoice
-        aria-label={`What ${name} holds`}
+        aria-label={words.holds(name)}
         kind={folder.kind}
         // The art root is other until it is marked, which is no folder's doing.
         follows={folder.mark === null && !isRoot}

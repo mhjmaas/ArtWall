@@ -7,23 +7,22 @@ other works too, and its own title is often not that of the work.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import texts_of, with_texts
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.matching.titles import has_same_title
-from artwall.curator.curating.texts import MAX_SOURCE_NAME
+from artwall.curator.texts import MAX_SOURCE_NAME
 from artwall.curator.workbench import Workbench
-from artwall.lookup.found_text import shortened
+from artwall.lookup.results.found_text import shortened
 from artwall.lookup.web.found import ReadPage
 from artwall.lookup.web.sites import same_site, site_of
 from artwall.lookup.web.words import has_all_words, says
 
-ONLY_ONE_SITE = "Match not confirmed: only {source} gives this title."
-
 
 def why_title_not_proven(
     workbench: Workbench, record: ArtworkRecord, reference: str
-) -> str:
+) -> tuple[ToldCode, ...]:
     """Return what the notes tell about a match from the web in whose picture Artwall
     recognized the work, when nothing proves its title. Nothing for any other match. It
     looks again, because the task can have found more since it named the work."""
@@ -33,9 +32,9 @@ def why_title_not_proven(
         or named.proven
         or is_proven(workbench, record, named.title, named.page)
     ):
-        return ""
+        return ()
     site = shortened(site_of(named.page.address), MAX_SOURCE_NAME)
-    return ONLY_ONE_SITE.format(source=site)
+    return (told("title-of-one-website", site=site),)
 
 
 def is_proven(
@@ -60,12 +59,14 @@ def is_proven(
 
 
 def _as_the_file_has_it(record: ArtworkRecord) -> ArtworkRecord:
-    """Return a work without a title that came from somewhere else before, which would
-    only confirm itself."""
-    origin = record.origins.fields.get("title")
-    if origin is None or origin.type in ("file", "user"):
-        return record
-    return replace(record, title="")
+    """Return a work without the titles, in any language, that came from somewhere else
+    before, which would only confirm themselves."""
+    own = {
+        language: one
+        for language, one in texts_of(record, "title").items()
+        if one.origin.type in ("file", "user")
+    }
+    return with_texts(record, "title", own)
 
 
 def _said_by_websites(

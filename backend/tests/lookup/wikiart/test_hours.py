@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from artwall.lookup.pace import Priority
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.wikiart.hours import HourlyCount, HourSpentError
 
 

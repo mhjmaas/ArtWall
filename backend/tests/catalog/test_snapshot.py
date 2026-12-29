@@ -11,7 +11,8 @@ import pytest
 
 from artwall.artworks.origins import Origin, Origins
 from artwall.artworks.record import ArtworkRecord, CurationStatus, make_artwork_id
-from artwall.catalog.edit import ArtworkEdit
+from artwall.artworks.work_texts import showing_in
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 
 
@@ -83,7 +84,7 @@ def test_merge_keeps_what_the_curator_stores(
     tmp_path: Path, status: CurationStatus
 ) -> None:
     """Notes, status, origins, and removed names follow a renamed file."""
-    stored = replace(
+    described = replace(
         _record("Albums/Old.png", "Boats"),
         style="Impressionism",
         # Art, as only art waits for the Curator.
@@ -102,9 +103,11 @@ def test_merge_keeps_what_the_curator_stores(
         removed_tags=("paint",),
         removed_collections=("Harbors",),
     )
+    # With its texts by language, as the catalog returns it.
+    stored = showing_in(described, "en")
     scanned = replace(_record("Albums/New.png", "New fallback"), file_size=2)
     catalog = Catalog(tmp_path)
-    catalog.replace_all([stored])
+    catalog.replace_all([described])
     assert _without_places(catalog, stored.id) == stored
 
     catalog.replace_all([scanned])
@@ -128,7 +131,7 @@ def test_staging_failure_restores_previous_catalog(tmp_path: Path) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         catalog.replace_all([first, second])
 
-    assert _without_places(catalog, original.id) == original
+    assert _without_places(catalog, original.id) == showing_in(original, "en")
     page = catalog.snapshot_page(10, 0)
     assert page.total == 1
     assert [record.relative_path for record in page.records] == ["Albums/Original.png"]
@@ -143,10 +146,11 @@ def test_collections_that_only_differ_in_letter_case_or_spaces_are_one(
     record = replace(_record("Albums/A.png", "A"), collections=names)
     catalog.replace_all([record])
 
-    edited = catalog.save_edit(record.id, ArtworkEdit({"collections": (*names, "New")}))
+    saved = catalog.save_edit(record.id, ArtworkEdit({"collections": (*names, "New")}))
 
+    assert saved is not None
+    edited = saved.record
     assert edited == catalog.get(record.id)
-    assert edited is not None
     assert edited.collections == ("Boats", "Old Harbors", "New")
     assert edited.removed_collections == ()
     assert edited.origins.collections == {"New": Origin("user")}

@@ -1,7 +1,15 @@
 /** The lists of styles, tags, and collections that a user sorts their art into. */
 
-import { isCount, isRecord, requestValidated } from "@/lib/api";
-import { toAddress } from "@/lib/navigation/addressText";
+import { requestValidated } from "@/lib/api";
+import type { Language } from "@/lib/language/language";
+import {
+  isCount,
+  isNullableNumber,
+  isNullableString,
+  isRecord,
+  isStringArray,
+} from "@/lib/guards";
+import { isOtherName, type OtherName } from "@/lib/nameMatches";
 
 const ADDRESS = "/api/lists";
 
@@ -20,9 +28,24 @@ export function byList<T>(make: (list: ListName) => T): Record<ListName, T> {
 
 /** A style, tag, or collection, with how much uses it. */
 export interface ListEntry {
+  /** Tells it apart from another one, also when both show the same name. */
+  id: number;
   name: string;
+  /** That of the name, when there is none in the language of Artwall. */
+  language: string | null;
   /** What belongs here, in a sentence. Empty when the user has not said. */
   description: string;
+  /** As that of the name. */
+  description_language: string | null;
+  /** The other languages that still say something once the description is emptied. */
+  other_descriptions: string[];
+  /** What tells it apart from another entry that shows the same name. */
+  other_name: OtherName | null;
+  /** The ID of an older entry of the same name to combine it with, if a user wants. Null
+   * without one, and for two that a user keeps apart. */
+  combine_into: number | null;
+  /** Its name came with Artwall. */
+  from_starter_list: boolean;
   curator_may_use: boolean;
   /** It came from sidecars or keywords in the pictures. */
   from_files: boolean;
@@ -37,8 +60,15 @@ export type Lists = Record<ListName, ListEntry[]>;
 function isListEntry(value: unknown): value is ListEntry {
   return (
     isRecord(value) &&
+    typeof value.id === "number" &&
     typeof value.name === "string" &&
+    isNullableString(value.language) &&
     typeof value.description === "string" &&
+    isNullableString(value.description_language) &&
+    isStringArray(value.other_descriptions) &&
+    (value.other_name === null || isOtherName(value.other_name)) &&
+    isNullableNumber(value.combine_into) &&
+    typeof value.from_starter_list === "boolean" &&
     typeof value.curator_may_use === "boolean" &&
     typeof value.from_files === "boolean" &&
     isCount(value.count) &&
@@ -79,27 +109,48 @@ export function addEntry(list: ListName, name: string): Promise<Lists> {
 /** Change what belongs in an entry, or whether the Curator may use it. */
 export function describeEntry(
   list: ListName,
-  name: string,
-  about: { description?: string; curator_may_use?: boolean },
+  { id }: ListEntry,
+  about: {
+    description?: string;
+    /** That of the description. */
+    language?: Language;
+    curator_may_use?: boolean;
+  },
 ): Promise<Lists> {
-  return send(`${ADDRESS}/${list}`, "PATCH", { name, ...about });
+  return send(`${ADDRESS}/${list}`, "PATCH", { id, ...about });
 }
 
-/** Rename an entry everywhere, or combine it with the one that has the new name. */
+/** Give an entry another name everywhere. */
 export function renameEntry(
   list: ListName,
-  name: string,
+  { id }: ListEntry,
   to: string,
-  combine: boolean,
+  /** That of the new name. */
+  language: Language,
 ): Promise<Lists> {
-  return send(`${ADDRESS}/${list}/rename`, "POST", { name, to, combine });
+  return send(`${ADDRESS}/${list}/rename`, "POST", { id, to, language });
 }
 
-export function removeEntry(list: ListName, name: string): Promise<Lists> {
-  return send(
-    `${ADDRESS}/${list}?name=${toAddress(name)}`,
-    "DELETE",
-  );
+/** Let an entry go on as another one everywhere. */
+export function combineEntries(
+  list: ListName,
+  { id }: ListEntry,
+  into: ListEntry,
+): Promise<Lists> {
+  return send(`${ADDRESS}/${list}/combine`, "POST", { id, into: into.id });
+}
+
+/** Never ask again whether two entries of the same name are one. */
+export function keepBoth(
+  list: ListName,
+  { id }: ListEntry,
+  other: ListEntry,
+): Promise<Lists> {
+  return send(`${ADDRESS}/${list}/keep-both`, "POST", { id, into: other.id });
+}
+
+export function removeEntry(list: ListName, { id }: ListEntry): Promise<Lists> {
+  return send(`${ADDRESS}/${list}?id=${id}`, "DELETE");
 }
 
 /** Remove the entries of a list that no work has. */

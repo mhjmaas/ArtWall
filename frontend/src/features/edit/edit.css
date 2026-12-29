@@ -32,7 +32,7 @@
   .edit-field-head {
     display: flex;
     justify-content: space-between;
-    gap: 10px;
+    gap: 6px;
     font-size: 0.9375rem;
     line-height: 1.3;
   }
@@ -55,6 +55,16 @@
     text-underline-offset: 3px;
   }
 
+  /* A long name is cut off, and the language stays. */
+  .edit-origin-in-language {
+    display: flex;
+    white-space: pre;
+  }
+
+  .edit-origin-in-language > :last-child {
+    flex: none;
+  }
+
   .edit-row {
     display: grid;
     align-items: start;
@@ -69,6 +79,28 @@
   @media (width >= 40rem) {
     .edit-row-artist {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Below both, in the whole width of the form. */
+    .same-artist {
+      grid-area: 2 / 1 / auto / -1;
+    }
+  }
+
+  /* The button stays where it is when longer words take the place of the question. */
+  .same-artist > .found-from {
+    align-items: flex-start;
+  }
+
+  .same-artist-words {
+    flex: 1 1 11rem;
+    padding-block-start: 4px;
+    line-height: 1.35;
+  }
+
+  @media (pointer: coarse) {
+    .same-artist-words {
+      padding-block: 11px;
     }
   }
 

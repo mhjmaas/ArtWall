@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.core.config import Settings
 from support.client import rescan
 from support.copies import missing, missing_from
@@ -49,8 +49,8 @@ def _add(client: TestClient, content: bytes, **wanted: Any) -> Any:
 def _refusal(client: TestClient, content: bytes, **wanted: Any) -> str:
     answer = put(client, sent(client, content)["id"], **wanted)
     assert answer.status_code in (409, 422), answer.text
-    kind: str = answer.json()["detail"]["kind"]
-    return kind
+    code: str = answer.json()["detail"]["code"]
+    return code
 
 
 @pytest.fixture
@@ -335,12 +335,12 @@ def test_it_is_told_when_the_form_started_with_something_else(
     lose(client, art_root, BLUE_RAY)
     answer = put(client, id, kind="art", returns=False)
     assert answer.status_code == 409
-    assert answer.json()["detail"]["kind"] == "known-otherwise"
+    assert answer.json()["detail"]["code"] == "known-otherwise"
     assert missing(client) == (1, 0)
     told = {"works": 1, "copies": 0}
     assert client.delete("/api/scan/missing", params=told).is_success
     answer = put(client, id, kind="art", returns=True)
-    assert answer.json()["detail"]["kind"] == "known-otherwise"
+    assert answer.json()["detail"]["code"] == "known-otherwise"
     assert save(client, id).json()["returned"] is False
 
 

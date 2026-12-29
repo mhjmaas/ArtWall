@@ -8,7 +8,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from artwall.lookup.source import FieldMapping, Source, WikidataSites
+from artwall.lookup.sources.source import FieldMapping, Source, WikidataSites
 from support.fake_source import BEDROOM, Answer, Museum
 
 PICTURE_PATH = "/pictures/6644/829f.jpg"

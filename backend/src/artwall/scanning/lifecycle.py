@@ -16,6 +16,8 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.missing import Missing
 from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
+from artwall.catalog.texts.language_store import NOTHING_SHOWN, CatalogLanguage
+from artwall.core.codes import ToldError, told
 from artwall.core.config import Settings
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.scanning import changes
@@ -69,6 +71,8 @@ class ScanManager:
         # The newest one, which is also the pending or the active one.
         self._last = NO_SCAN
         self._commit: CatalogCommit | None = None
+        self._language = CatalogLanguage(settings.data_dir)
+        self._shown = NOTHING_SHOWN
         # Reported by the watcher, and not yet compared with a scan or the catalog.
         self._changes = ArtChanges(self._condition)
         # They differ from the catalog, and an automatic scan follows them.
@@ -96,6 +100,7 @@ class ScanManager:
     def start(self) -> None:
         """Start working in the background, with the startup scan first."""
         self._commit = self.catalog.last_commit()
+        self._shown = self._language.shown()
         self.request_execution("startup")
         self._worker_thread.start()
         self._watch_supervisor.start()
@@ -110,7 +115,7 @@ class ScanManager:
             for execution in (self._pending, self._active):
                 if execution is not None:
                     execution.status = "failed"
-                    execution.error = "Scan cancelled"
+                    execution.error = told("scan-cancelled")
                     execution.done.set()
             self._feed.send(None)
             self._condition.notify_all()
@@ -210,10 +215,14 @@ class ScanManager:
             self._changes.note_activity()
 
     def announce_edit(self) -> None:
-        """Tell everyone who follows the status that an edit changed the catalog."""
-        commit = self.catalog.last_commit()
+        """Tell everyone who follows the status that an edit changed the catalog, or
+        that it shows its names in another language."""
+        commit, shown = self.catalog.last_commit(), self._language.shown()
         with self._condition:
             self._keep_newer(commit)
+            # As for the commit, another edit can have told a newer one.
+            if shown.snapshot >= self._shown.snapshot:
+                self._shown = shown
             self._send_locked()
 
     def status(self) -> dict[str, Any]:
@@ -233,6 +242,7 @@ class ScanManager:
             self._watcher.error,
             self._is_stale(),
             self._is_changing(),
+            self._shown.language,
         )
 
     def _is_changing(self) -> bool:
@@ -445,7 +455,12 @@ class ScanManager:
                 execution.status = "completed"
             else:
                 execution.status = "failed"
-                execution.error = str(error) or "Scan failed"
+                # Words of the system are only in the log.
+                execution.error = (
+                    error.reason
+                    if isinstance(error, ToldError)
+                    else told("scan-failed")
+                )
             self._behind = error is not None
             self._keep_newer(commit)
             self._active = None

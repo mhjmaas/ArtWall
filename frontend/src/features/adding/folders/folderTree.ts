@@ -1,19 +1,13 @@
 /** The rows of the list of folders to choose from, and what they say. */
 
-import type { Kind } from "@/lib/completeArtwork";
-import { kindName } from "@/lib/curation";
 import { wordFinder } from "@/lib/searchText";
-import { folderName, parentOf, pathLabel } from "@/lib/wallSections";
+import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import type { FolderToChoose } from "@/features/adding/savingApi";
-
-export const ART_ROOT = "Your art folder itself";
+import type { FolderWords } from "./messages";
 
 /** A folder as the button for it says it. */
-export const folderLabel = (path: string) =>
-  path ? pathLabel(path) : ART_ROOT;
-
-export const markName = (kind: Kind | null) =>
-  kind ? kindName(kind) : "No mark";
+export const folderLabel = (path: string, { artRoot }: FolderWords) =>
+  path ? pathLabel(path) : artRoot;
 
 export interface FolderRow {
   folder: FolderToChoose;
@@ -40,6 +34,7 @@ export function folderRows(
   folders: FolderToChoose[],
   open: ReadonlySet<string>,
   query: string,
+  words: FolderWords,
 ): FolderRow[] {
   if (query.trim()) {
     const hasWords = wordFinder(query);
@@ -60,8 +55,8 @@ export function folderRows(
       const { path } = folder;
       return {
         folder,
-        name: path ? folderName(path) : ART_ROOT,
-        note: path ? "" : "Its works hang without a heading",
+        name: path ? folderName(path) : words.artRoot,
+        note: path ? "" : words.artRootNote,
         depth: foldersAround(path).length,
         hasFolders: path !== "" && parents.has(path),
       };

@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.store import ModelStore
-from artwall.curator.trial import Line, TrialResult
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import Line, TrialResult
 from support.curating import CHOSEN, curated, details, found, saving, searching
 from support.scripted_model import Calls, Script, Turn
 

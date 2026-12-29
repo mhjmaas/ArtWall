@@ -4,7 +4,7 @@
  * makes the frame around Artwall anew each time it is opened.
  */
 
-import { isRecord } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import type { Grouping } from "@/lib/wallGroups";
 import { initialWallState, isFiltered } from "@/lib/wallState";
 import { anchorFrom } from "./historyEntry";

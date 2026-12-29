@@ -18,9 +18,10 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
+from artwall.core.codes import told
 from artwall.curator.exceptions import HiddenSinceError, NoArtworkError
 from artwall.curator.log import Entry
-from artwall.curator.problems import FAILURES
+from artwall.curator.model.problems import FAILURES
 from artwall.curator.record import (
     asked_again,
     given,
@@ -28,11 +29,11 @@ from artwall.curator.record import (
     why_stopped,
     written,
 )
+from artwall.curator.steps import WIKIART_SPENT, Step
 from artwall.curator.still_art import OnlyArt
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
-from artwall.curator.tools.answers import SPENT
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
-from artwall.curator.workbench import Library, OnDoing, OnStep, Step, Workbench
+from artwall.curator.workbench import Library, OnDoing, OnStep, Workbench
 
 # What every task's model learns before its goal. The tools enforce it as well.
 RULES = (
@@ -59,6 +60,8 @@ STARTED_AGAIN = Entry(
     None,
     "Something that the model was told is hidden from the Curator now.",
 )
+MOST_STARTS = 10
+"""How often a task may start, the first time included."""
 # How often the model may give a tool what it cannot use, before the task fails.
 _TOOL_RETRIES = 3
 
@@ -86,11 +89,12 @@ async def run_task(
     Every step is told as it is taken, and before that what it does now. The works of
     art that it sees are kept in seen, by ID with their folders, for whoever follows
     how much it has seen. When a user hides something meanwhile that the model was told,
-    the task starts again, within the same time.
+    the task starts again, within the same time. It does so a few times at most, or
+    something that is hidden each time anew would keep it busy until its time is over.
     """
     entries: list[Entry] = []
     ends_at = time.monotonic() + task.limits.seconds
-    while True:
+    for start in range(1, MOST_STARTS + 1):
         workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
         workbench.entries, workbench.ends_at = entries, ends_at
         if seen is not None:
@@ -98,9 +102,13 @@ async def run_task(
         try:
             return await _run_once(task, model, ways, workbench)
         except HiddenSinceError:
-            entries.append(STARTED_AGAIN)
             workbench.seen.clear()
             task.forget()
+            if start < MOST_STARTS:
+                entries.append(STARTED_AGAIN)
+    outcome = TaskOutcome(None, task.limits, problem="hidden too often")
+    entries.append(why_stopped(outcome.result))
+    return replace(outcome, entries=tuple(entries))
 
 
 async def _run_once(
@@ -109,6 +117,7 @@ async def _run_once(
     """Run a task from its start. Raises HiddenSinceError when it has to start again."""
     workbench.artwork_id = task.artwork_id
     workbench.advice = task.advice
+    workbench.language = task.language
     workbench.without_wikiart = task.without_wikiart
     workbench.web.offered = "search_web" in task.tools
     instructions = f"{RULES}{PROGRAMS if ways.code else ''}\n\nGoal: {task.goal}"
@@ -139,14 +148,19 @@ async def _run_once(
         # answer, or a work that is gone, says nothing about WikiArt.
         if workbench.without_wikiart and problem not in ("unreachable", "gone"):
             found = replace(found, waits=task.needs_wikiart())
-        if found.result != "Done":
+        if not found.done:
             workbench.entries.append(why_stopped(found.result))
         return replace(found, entries=tuple(workbench.entries))
 
     if ways.without_pictures and PICTURE_TOOLS.intersection(task.tools):
-        workbench.report(Step(ways.without_pictures))
+        workbench.report(ways.without_pictures)
     if task.without_wikiart:
-        workbench.report(Step(f"Goes on without WikiArt: {SPENT}"))
+        workbench.report(
+            Step(
+                told("goes-on-without-wikiart"),
+                f"Goes on without WikiArt: {WIKIART_SPENT.text}",
+            )
+        )
     workbench.most_requests = task.limits.requests
     limit = asyncio.timeout(workbench.seconds_left())
     try:

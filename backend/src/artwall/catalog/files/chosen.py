@@ -5,9 +5,9 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Sequence
 
-from artwall.catalog.active_filters import ActiveFilters, saved_filters
-from artwall.catalog.collection_filters import parse_collection_filters
-from artwall.catalog.conditions import file_is_inside
+from artwall.catalog.filters.active import ActiveFilters, saved_filters
+from artwall.catalog.filters.collections import parse_collection_filters
+from artwall.catalog.filters.conditions import file_is_inside
 from artwall.catalog.saved_searches import SavedSearchStore
 
 _COLLECTIONS = frozenset({"sidecar", "saved-search"})

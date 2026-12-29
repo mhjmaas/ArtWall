@@ -1,9 +1,14 @@
 import { useMemo, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, inWords, reasonOf, refusedFields } from "@/lib/requestErrors";
+import type { Told } from "@/lib/told";
 import { changeCount, draftOf, saveSource, type Source, type SourceDraft } from "@/features/lookup/sources/api";
+import { messages } from "@/features/lookup/sources/messages";
 import type { SourceListState } from "./useSourceList";
 
-export type SourceProblems = Partial<Record<string, string>>;
+/** What is wrong with each field, as the server told it. */
+export type SourceProblems = Partial<Record<string, Told>>;
 
 /** How Artwall reads a source, which is saved by hand. */
 export interface SourceForm {
@@ -11,8 +16,9 @@ export interface SourceForm {
   source: Source | null;
   draft: SourceDraft;
   changes: number;
-  problems: SourceProblems;
-  /** Why it could not be saved, when that is about no field. */
+  /** What is wrong with each field, in words. */
+  problems: Partial<Record<string, string>>;
+  /** Why it could not be saved, when that is about no field, in words. */
   error: string | null;
   saving: boolean;
   /** Its fields show. Those of a new source always do. */
@@ -34,7 +40,8 @@ interface Session {
   level: string | null;
   edits: Partial<SourceDraft>;
   problems: SourceProblems;
-  error: string | null;
+  /** Why it could not be saved, when that is about no field. */
+  failure: Error | null;
   open: boolean;
 }
 
@@ -42,7 +49,7 @@ const fresh = (level: string | null): Session => ({
   level,
   edits: {},
   problems: {},
-  error: null,
+  failure: null,
   open: false,
 });
 
@@ -56,6 +63,8 @@ export function useSourceForm(
   /** It was stored, and is a new one when it was not there before. */
   onSaved: (saved: "added" | "changed") => void,
 ): SourceForm {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [session, setSession] = useState(() => fresh(level));
   const [saving, setSaving] = useState(false);
   const [stops, setStops] = useState(0);
@@ -98,7 +107,7 @@ export function useSourceForm(
       return;
     }
     setSaving(true);
-    revise({ error: null });
+    revise({ failure: null });
     try {
       await store();
       revise({ edits: {}, problems: {} });
@@ -106,11 +115,11 @@ export function useSourceForm(
         onSaved(source ? "changed" : "added");
       }
     } catch (reason: unknown) {
-      const refused = fieldProblems(reason);
+      const refused = refusedFields(reason);
       if (Object.keys(refused).length > 0) {
         refuse(refused);
       } else {
-        revise({ error: `The source could not be saved. ${reasonOf(reason)}` });
+        revise({ failure: asError(reason) });
       }
     } finally {
       setSaving(false);
@@ -121,8 +130,10 @@ export function useSourceForm(
     source,
     draft,
     changes,
-    problems: session.problems,
-    error: session.error,
+    problems: inWords(session.problems, shared),
+    error:
+      session.failure &&
+      words.own.notSaved(reasonOf(session.failure, shared)),
     saving,
     open: session.open,
     setOpen: (open) => revise({ open }),
@@ -136,12 +147,12 @@ export function useSourceForm(
               ([field]) => !(field in changed),
             ),
           ),
-          error: null,
+          failure: null,
         });
       }
     },
     save: () => void save(),
-    reset: () => revise({ edits: {}, problems: {}, error: null }),
+    reset: () => revise({ edits: {}, problems: {}, failure: null }),
     refuse,
     stops,
   };

@@ -1,0 +1,480 @@
+{
+  "requests": {
+    "not-accepted": {},
+    "request-left": {}
+  },
+  "forms": {
+    "text-expected": {},
+    "characters-not-shown": {},
+    "text-too-long": { "most": 200 },
+    "name-missing": {},
+    "key-not-accepted": {}
+  },
+  "wall": {
+    "artwork-not-found": {},
+    "after-not-accepted": {},
+    "collections-not-accepted": {}
+  },
+  "thumbnails": {
+    "picture-file-missing": {},
+    "thumbnail-not-made": {}
+  },
+  "scanning": {
+    "art-folder-missing": { "folder": "/media/art" },
+    "art-folder-is-file": { "folder": "/media/art" },
+    "no-art-found": {},
+    "scan-failed": {},
+    "scan-cancelled": {},
+    "nothing-missing": {},
+    "other-works-missing": { "works": 214, "copies": 3 }
+  },
+  "saved-searches": {
+    "saved-search-name-missing": {},
+    "saved-search-exists": { "name": "Evening" },
+    "saved-search-not-found": { "name": "Evening" }
+  },
+  "deleting": {
+    "artwork-changed": {},
+    "files-not-deleted": {}
+  },
+  "editing": {
+    "title-missing": {},
+    "year-not-accepted": { "first": 1, "last": 2100 },
+    "kind-not-accepted": {},
+    "names-expected": {},
+    "name-too-long": { "most": 100 },
+    "too-many-names": { "most": 100 },
+    "style-not-in-list": {},
+    "style-found-too-long-ago": {},
+    "same-artist-changed": {},
+    "nothing-to-save": {}
+  },
+  "lookup": {
+    "source-removed": {},
+    "source-built-in": { "source": "Wikidata" },
+    "source-name-taken": {},
+    "source-switched-off": {},
+    "sources-unreadable": { "file": "sources.json" },
+    "sources-not-stored": {},
+    "contact-unreadable": { "file": "contact.json" },
+    "contact-not-stored": {},
+    "result-not-there": {},
+    "result-picture-not-there": {},
+    "result-picture-too-large": {},
+    "result-picture-unreadable": {},
+    "search-words-missing": {},
+    "email-address-not-accepted": {},
+    "number-not-accepted": { "most": 6000 },
+    "at-once-not-accepted": { "most": 3 },
+    "search-address-missing": {},
+    "address-not-complete": {},
+    "address-has-password": {},
+    "server-not-in-address": {},
+    "place-missing": { "place": "{query}" },
+    "place-unknown": { "place": "{query}" },
+    "results-path-not-accepted": {},
+    "title-field-missing": {},
+    "field-not-accepted": {},
+    "header-name-not-accepted": {},
+    "header-is-artwalls": {},
+    "header-value-not-accepted": { "most": 500 },
+    "header-name-missing": {},
+    "header-value-missing": {},
+    "key-for-other-server": {},
+    "source-works": {
+      "title": "The Bedroom",
+      "facts": ["Vincent van Gogh", "1889"],
+      "lacks": ["year"]
+    },
+    "source-found-nothing": { "words": "the bedroom" },
+    "source-busy": { "source": "The Met", "seconds": 30 },
+    "source-spent": { "source": "WikiArt", "again_at": 1798380000.5 },
+    "source-slow": { "source": "The Met" },
+    "source-refuses": { "source": "WikiArt" },
+    "source-unreachable": { "source": "WikiArt" },
+    "source-answer-unexpected": { "source": "Wikidata" },
+    "key-place-empty": {},
+    "key-refused": { "host": "museum.example" },
+    "key-may-be-needed": { "address": "search", "host": "museum.example" },
+    "wikiart-keys-missing": {},
+    "wikiart-keys-refused": {},
+    "wikiart-off-without-keys": {},
+    "keys-checks-spent": { "source": "WikiArt", "again_at": 1798380000.5 },
+    "address-invalid": { "address": "search" },
+    "address-refuses": { "address": "search", "host": "museum.example" },
+    "address-empty": { "address": "search", "host": "museum.example" },
+    "address-error": {
+      "address": "search",
+      "host": "museum.example",
+      "status": 500
+    },
+    "address-slow": { "address": "search", "host": "museum.example" },
+    "address-unreachable": { "address": "search", "host": "museum.example" },
+    "address-not-json": { "address": "search", "host": "museum.example" },
+    "address-too-much": { "address": "search", "host": "museum.example" },
+    "address-compressed": { "address": "search", "host": "museum.example" },
+    "address-damaged": { "address": "search", "host": "museum.example" },
+    "address-leads-nowhere": { "address": "search", "host": "museum.example" },
+    "address-sends-key-on": { "address": "search", "host": "museum.example" },
+    "address-redirects": { "address": "search", "host": "museum.example" },
+    "address-not-usual": { "address": "page", "host": "museum.example" },
+    "address-not-public": { "address": "page", "host": "museum.example" },
+    "details-not-there": {},
+    "results-not-there": { "path": "data.items", "names": ["total"] },
+    "results-not-itself": { "names": ["total"] },
+    "results-without-id": { "path": "data.items" },
+    "results-not-complete": { "path": "data.items" },
+    "title-not-there": { "field": "title", "names": ["name"] },
+    "limits-unknown": {},
+    "limits-of-wikidata": {},
+    "limits-of-wikipedia": {},
+    "limits-of-the-art-institute": {},
+    "limits-of-the-met": {},
+    "limits-of-cleveland": {},
+    "limits-of-the-rijksmuseum": {},
+    "limits-of-wikiart": {}
+  },
+  "web-search": {
+    "web-search-off": {},
+    "web-search-not-set-up": {},
+    "web-search-unreadable": { "file": "web_search.json" },
+    "web-search-not-stored": {},
+    "web-searches-spent": {},
+    "web-search-works": { "title": "Die Welle", "site": "museum.example" },
+    "web-search-found-nothing": { "words": "die welle" },
+    "whole-number-not-accepted": { "most": 10 },
+    "tavily-key-refused": {},
+    "tavily-credits-spent": {},
+    "tavily-has-problem": {},
+    "searxng-address-not-complete": {},
+    "searxng-address-has-password": {},
+    "searxng-address-has-more": {},
+    "searxng-not-json": {},
+    "searxng-not-there": {},
+    "searxng-has-problem": {},
+    "search-engines-silent": {},
+    "web-service-busy": { "service": "tavily" },
+    "web-service-slow": { "service": "tavily" },
+    "web-service-unreachable": { "service": "tavily" },
+    "page-is-something-else": { "site": "museum.example" }
+  },
+  "lists": {
+    "list-not-there": {},
+    "entry-not-there": {},
+    "suggestion-not-there": {},
+    "no-lists-suggested": {},
+    "style-exists": { "name": "Impressionism" },
+    "tag-exists": { "name": "night" },
+    "collection-exists": { "name": "Quiet Evenings" }
+  },
+  "folders": {
+    "folder-not-there": { "folder": "Albums/Nested" }
+  },
+  "curator": {
+    "no-model": {},
+    "only-art-curated": {},
+    "only-curated-translated": {},
+    "curated-already": {},
+    "lists-suggested-already": {},
+    "model-address-not-accepted": {},
+    "key-in-model-address": {},
+    "model-name-too-long": {},
+    "model-key-not-accepted": {},
+    "model-missed-nothing": {},
+    "model-not-complete": {},
+    "model-unreadable": { "file": "curator_model.json" },
+    "model-not-stored": {},
+    "logged-task-gone": {},
+    "log-not-changed": {}
+  },
+  "curator-model": {
+    "no-model-server": {},
+    "model-server-error": {},
+    "model-answer-too-long": {},
+    "model-silent": { "seconds": 600 },
+    "nothing-at-model-address": {},
+    "model-answer-broke-off": {},
+    "model-key-refused": {},
+    "model-key-needed": {},
+    "model-not-at-address": {},
+    "model-answer-unreadable": {},
+    "model-answered": { "seconds": 2.3 },
+    "steps-make-faster": {},
+    "tools-not-used": {},
+    "long-message-forgotten": {},
+    "long-message-refused": {},
+    "pictures-not-seen": {},
+    "steps-not-together": {},
+    "translation-not-saved": {},
+    "translation-in-another-language": { "language": "en" },
+    "translation-without-years": { "years": [1874] },
+    "not-tried": {}
+  },
+  "curator-now": {
+    "testing-model": {},
+    "reading-details": {},
+    "looking-at-picture": {},
+    "looking-at-untitled-result": { "source": "Wikidata" },
+    "looking-at-result": { "title": "Die Welle", "source": "Wikidata" },
+    "searching-source": { "source": "Wikidata", "words": "die welle" },
+    "searching-sources": { "words": "die welle" },
+    "comparing-with-source": { "source": "Wikidata" },
+    "comparing-with-web": {},
+    "comparing-with-artist": { "artist": "Paul Signac" },
+    "looking-up-artist": { "artist": "Paul Signac" },
+    "reading-about": { "title": "Die Welle" },
+    "reading-about-untitled": {},
+    "searching-web": { "words": "die welle" },
+    "reading-page": { "site": "museum.example" },
+    "looking-through-folders": {},
+    "looking-through-art": {},
+    "looking-for-art": { "words": "harbour" },
+    "reading-lists": {},
+    "saving-details": {}
+  },
+  "curator-steps": {
+    "folders-looked-through": {},
+    "works-found": { "works": 12 },
+    "works-found-for": { "works": 12, "words": "harbour" },
+    "lists-read": {},
+    "details-read": { "title": "Die Welle" },
+    "untitled-details-read": {},
+    "picture-looked-at": { "title": "Die Welle" },
+    "untitled-looked-at": {},
+    "untitled-result-looked-at": { "source": "Wikidata" },
+    "result-looked-at": { "title": "Die Welle", "source": "Wikidata" },
+    "source-searched": { "source": "Wikidata", "words": "die welle" },
+    "work-recognized": { "source": "Wikidata" },
+    "artist-looked-through": {
+      "works": 20,
+      "artist": "Paul Signac",
+      "source": "Wikidata"
+    },
+    "artist-without-works": { "artist": "Paul Signac", "source": "Wikidata" },
+    "no-source-lists-artist": { "artist": "Paul Signac" },
+    "pictures-compared": { "others": 12 },
+    "pictures-compared-in-part": { "others": 12, "left": 30 },
+    "pictures-compared-and-recognized": { "others": 12 },
+    "pictures-compared-and-close": { "others": 12 },
+    "read-about": { "title": "Die Welle", "source": "Wikidata" },
+    "read-about-untitled": { "source": "Wikidata" },
+    "nothing-more-about": { "title": "Die Welle" },
+    "nothing-more-about-untitled": {},
+    "description-looked-for": { "title": "Die Welle" },
+    "no-description-found": { "title": "Die Welle" },
+    "no-other-source": { "source": "WikiArt" },
+    "web-searched": { "words": "die welle" },
+    "work-recognized-on-web": { "sites": ["museum.example"] },
+    "page-read": { "site": "museum.example" },
+    "facts-taken": {
+      "taken": [{ "facts": ["title"], "site": "museum.example" }]
+    },
+    "details-saved": { "title": "Die Welle" },
+    "untitled-details-saved": {},
+    "work-waits-for-wikiart": { "title": "Die Welle" },
+    "untitled-waits-for-wikiart": {},
+    "goes-on-without-wikiart": {},
+    "pictures-switched-off": {},
+    "pictures-missed-in-test": {},
+    "pictures-not-tested": {},
+    "texts-translated": { "parts": ["title"] },
+    "names-translated": {},
+    "translation-refused": {},
+    "lists-suggested": { "styles": 52, "tags": 96, "collections": 12 }
+  },
+  "curator-failures": {
+    "source-not-searched": {
+      "source": "Wikidata",
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "sources-not-searched": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "works-not-listed": {
+      "source": "Wikidata",
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "artist-not-listed": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "own-picture-not-looked-at": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "result-not-looked-at": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "pictures-not-compared": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "article-not-read": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "description-not-looked-for": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "web-not-searched": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "page-not-read": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "asked-for-nothing-there": {},
+    "details-not-accepted": {},
+    "lists-not-accepted": {},
+    "wikiart-too-early": {},
+    "wikipedia-too-early": {},
+    "web-too-early": {}
+  },
+  "curator-reasons": {
+    "picture-not-readable": {},
+    "result-without-picture": {},
+    "took-too-long": {},
+    "no-source-on": {},
+    "no-words": {},
+    "wikiart-spent": {},
+    "no-time-for-source": { "source": "Wikidata" },
+    "no-time-for-web": {},
+    "work-searches-spent": { "searches": 3 },
+    "picture-without-page": {},
+    "enough-pages-read": { "pages": 6 },
+    "site-refuses": { "site": "museum.example" },
+    "site-busy": { "site": "museum.example" },
+    "source-off-then": { "source": "WikiArt" },
+    "result-of-wikiart": {},
+    "result-without-names": {},
+    "wikiart-spent-and-waits": {},
+    "wikiart-spent-so-save": {},
+    "picture-without-page-search-again": {},
+    "enough-pages-for-work": { "pages": 6 },
+    "go-on-without-web": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "read-another-page": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "read-another-website": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    }
+  },
+  "curator-endings": {
+    "curated": {},
+    "no-match-found": {},
+    "no-art-any-more": {},
+    "work-gone": {},
+    "works-without-model": {},
+    "model-lost": {},
+    "waits-for-wikiart": {},
+    "tries-again": {
+      "why": { "code": "stopped-by-time", "values": { "seconds": 600 } }
+    },
+    "stopped-by-requests": { "requests": 40 },
+    "stopped-by-time": { "seconds": 600 },
+    "tools-misused": {},
+    "answers-unusable": {},
+    "art-kept-changing": {},
+    "nothing-saved": {},
+    "went-wrong": {},
+    "lists-stopped": {},
+    "lists-without-model": {},
+    "lists-went-wrong": {},
+    "lists-none": {},
+    "lists-stopped-by-requests": { "requests": 200 },
+    "lists-stopped-by-time": { "seconds": 1800 },
+    "lists-tools-misused": {},
+    "lists-answers-unusable": {},
+    "lists-art-kept-changing": {},
+    "lists-model-unreachable": {},
+    "lists-ready": {},
+    "lists-nothing-new": {},
+    "lists-additions": { "entries": 3 }
+  },
+  "curator-notes": {
+    "match-without-picture": { "source": "Wikidata" },
+    "match-not-recognized": { "source": "Wikidata" },
+    "match-not-compared": { "source": "Wikidata" },
+    "curator-saw-both-pictures": {},
+    "curator-saw-not-both-pictures": {},
+    "title-of-one-website": { "site": "gallery.example" },
+    "earlier-details-not-confirmed": {},
+    "earlier-match-not-confirmed": {},
+    "file-calls-it-otherwise": {
+      "own": "Sunset One",
+      "other": "The Bedroom"
+    },
+    "file-title-not-full": { "own": "Winter", "other": "Winter in Pontoise" },
+    "only-artwall-compared": {},
+    "curator-disagrees": {
+      "source": "Wikidata",
+      "why": "The boats are on the other side"
+    },
+    "curator-disagrees-without-reason": { "source": "Wikidata" },
+    "sources-silent": { "sources": ["Wikidata"] },
+    "many-sources-silent": { "sources": ["Wikidata"] },
+    "web-searches-were-spent": {},
+    "no-style-fits": { "why": "It is a page of a letter" }
+  },
+  "curator-gave-up": {
+    "gave-up-after-time": {},
+    "gave-up-after-requests": {},
+    "gave-up-after-answers": {},
+    "gave-up-after-errors": {}
+  },
+  "sending": {
+    "practice-sent": {},
+    "now-on-frame": { "frame": "Living Room" },
+    "mat-not-there": {},
+    "frame-not-connected": {},
+    "frame-name-missing": {},
+    "frame-name-too-long": { "most": 60 },
+    "frame-name-taken": {},
+    "frames-unreadable": { "file": "frames.json" },
+    "frames-not-stored": {},
+    "tv-address-not-accepted": {},
+    "nothing-at-address": {},
+    "tv-is-no-frame": {},
+    "tv-connected-already": { "frame": "Living Room" },
+    "other-tv-at-address": { "frame": "Living Room" },
+    "connecting-denied": {},
+    "connecting-unanswered": {},
+    "connecting-stopped": {},
+    "frame-refuses-art": {},
+    "frame-asleep": {},
+    "frame-silent": {},
+    "frame-forgot-artwall": {},
+    "frame-refused-work": {},
+    "frame-too-slow": {},
+    "work-not-shown": {},
+    "works-not-deleted": {},
+    "work-unreadable": {},
+    "no-works-to-show": {}
+  },
+  "adding": {
+    "format-unknown": {},
+    "format-not-read": { "format": "HEIC" },
+    "picture-damaged": {},
+    "picture-too-large": { "megabytes": 240, "most": 200 },
+    "picture-over-limit": { "most": 200 },
+    "too-many-pixels": { "megapixels": 171, "most": 170 },
+    "disk-almost-full": { "least": 500 },
+    "art-folder-empty": {},
+    "picture-gone": {},
+    "folder-refused": {},
+    "folder-name-skipped": {},
+    "folder-name-unusable": {},
+    "folder-gone": { "folder": "Albums/Klee" },
+    "folder-shut": { "folder": "Albums/Klee" },
+    "folder-full": { "folder": "Albums/Klee" },
+    "kind-missing": {},
+    "holds-missing": {},
+    "known-otherwise": {},
+    "own-disk-full": {},
+    "crop-refused": {}
+  },
+  "language": {
+    "language-not-offered": {}
+  },
+  "starting-over": {
+    "catalog-not-copied": {},
+    "not-everything-removed": {}
+  }
+}

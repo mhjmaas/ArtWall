@@ -1,19 +1,20 @@
 import { useRef, useState } from "react";
-import { errorMessage, type Artwork } from "@/lib/api";
+import { type Artwork } from "@/lib/api";
+import { asError } from "@/lib/requestErrors";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 
 export interface Favorite {
   isFavorite: boolean;
   pending: boolean;
-  error: string | null;
+  error: Error | null;
   toggle: () => void;
 }
 
 interface Change {
   artworkId: string;
   /** Null while it is being saved. */
-  error: string | null;
+  error: Error | null;
 }
 
 /**
@@ -53,7 +54,7 @@ export function useFavorite(
     } catch (reason: unknown) {
       finish({
         artworkId,
-        error: `Favorite could not be updated. Try again. ${errorMessage(reason)}`,
+        error: asError(reason),
       });
     } finally {
       savingRef.current.delete(artworkId);

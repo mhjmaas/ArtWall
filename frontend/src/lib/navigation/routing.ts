@@ -15,11 +15,10 @@ const CURATOR_PATH = "/curator";
 const FIRST_SETUP_PATH = "/first-setup";
 const ADDING_PATH = "/add";
 const FIRST_ADDING_PATH = "/first-setup/add";
-const INVALID_DETAIL_MESSAGE = "This artwork detail URL is invalid.";
 
 export interface DetailLocation {
+  /** Null when the address has none that can be read. */
   artworkId: string | null;
-  error: string | null;
 }
 
 export interface AppLocation {
@@ -120,12 +119,12 @@ function detailLocation(pathname: string): DetailLocation | null {
     // A plain Artwork ID is one that somebody wrote in the address themselves.
     const artworkId = fromAddress(written) ?? decodeURIComponent(written);
     if (artworkId) {
-      return { artworkId, error: null };
+      return { artworkId };
     }
   } catch {
     // A broken escape sequence is as useless as no Artwork ID.
   }
-  return { artworkId: null, error: INVALID_DETAIL_MESSAGE };
+  return { artworkId: null };
 }
 
 /** Follow a link in the page itself, unless the browser is to open it elsewhere. */

@@ -1,12 +1,9 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
-import {
-  isCount,
-  isNullableString,
-  isRecord,
-  RequestError,
-  requestValidated,
-} from "@/lib/api";
+import type { Language } from "@/lib/language/language";
+import { requestValidated } from "@/lib/api";
+import { isCount, isRecord, isStringArray } from "@/lib/guards";
+import { isToldCode, type ToldCode } from "@/lib/language/codes/list";
 import {
   isCompleteArtwork,
   isKind,
@@ -14,11 +11,11 @@ import {
   type DetailChanges,
   type Kind,
 } from "@/lib/completeArtwork";
-import { isUnanswered, refusedKind } from "@/features/adding/sending/refusals";
 import { toAddress } from "@/lib/navigation/addressText";
-import { folderName, parentOf } from "@/lib/wallSections";
+import { folderName, parentOf } from "@/lib/folderPaths";
 import { ADDRESS } from "./api";
 import type { CropParts } from "@/features/adding/crop/geometry";
+import type { AddingWords } from "./language/messages";
 
 /** A folder on the disk or a new one, or the art root, whose path is empty. */
 export interface FolderToChoose {
@@ -77,7 +74,7 @@ export async function requestFoldersToChoose(
 export interface NamedFolder {
   name: string;
   /** Why it cannot be used. */
-  problem: string | null;
+  problem: ToldCode | null;
   /** The new one, or the one that is there already. Null with a problem. */
   folder: FolderToChoose | null;
 }
@@ -88,7 +85,7 @@ function isNamedFolder(
   return (
     isRecord(value) &&
     typeof value.name === "string" &&
-    isNullableString(value.problem) &&
+    (value.problem === null || isToldCode(value.problem)) &&
     (value.folder === null || isFolderToChoose(value.folder)) &&
     typeof value.is_new === "boolean"
   );
@@ -131,12 +128,14 @@ export interface TypedName {
   year: string;
 }
 
-/** Ask what a picture would be called in a folder, or without one, in any. */
+/** Ask what a picture would be called in a folder, or without one, in any. The language is
+ * that of the form. */
 export function requestName(
   id: string,
   folder: string | null,
   typed: TypedName,
   cropped: boolean,
+  language: Language,
   signal: AbortSignal,
 ): Promise<NameToGet> {
   const told = Object.entries({ ...typed, ...(folder !== null && { folder }) })
@@ -146,7 +145,7 @@ export function requestName(
     })
     .join("&");
   return requestValidated(
-    `${ADDRESS}/${id}/name?cropped=${cropped}&${told}`,
+    `${ADDRESS}/${id}/name?cropped=${cropped}&language=${language}&${told}`,
     { signal },
     isNameToGet,
   );
@@ -160,6 +159,8 @@ export interface SavedPicture {
   returned: boolean;
   /** It waits for the Curator. */
   waits: boolean;
+  /** The names of the artists whom saving it made one, or none. */
+  one_artist_now: string[];
 }
 
 function isSavedPicture(value: unknown): value is SavedPicture {
@@ -168,7 +169,8 @@ function isSavedPicture(value: unknown): value is SavedPicture {
     isCompleteArtwork(value.artwork) &&
     typeof value.already === "boolean" &&
     typeof value.returned === "boolean" &&
-    typeof value.waits === "boolean"
+    typeof value.waits === "boolean" &&
+    isStringArray(value.one_artist_now)
   );
 }
 
@@ -176,6 +178,10 @@ function isSavedPicture(value: unknown): value is SavedPicture {
 export interface ChangedDetails {
   changes: DetailChanges;
   found: object;
+  /** That of what was typed. */
+  language: Language;
+  /** What the user said about the artist of a work that returns. */
+  sameArtist: object | null;
 }
 
 /** A browser refuses more than 64 KiB for a page that is left. */
@@ -188,7 +194,12 @@ export function savePicture(
   id: string,
   folder: FolderToChoose,
   holds: Kind | null,
-  { changes: { kind, ...details }, found }: ChangedDetails,
+  {
+    changes: { kind, ...details },
+    found,
+    language,
+    sameArtist,
+  }: ChangedDetails,
   crop: CropParts | null,
   returns: boolean,
 ): Promise<SavedPicture> {
@@ -201,7 +212,7 @@ export function savePicture(
     ...((returns || !isNewOrEmpty(folder)) && { kind }),
     crop,
     returns,
-    details: { ...details, found },
+    details: { ...details, found, language, same_artist: sameArtist },
   });
   return requestValidated(
     `${ADDRESS}/${id}/save`,
@@ -216,57 +227,6 @@ export function savePicture(
   );
 }
 
-/** What a problem with saving is about, where the page tells it. */
-export interface SavingProblem {
-  about: "folder" | "kind" | "holds" | "file";
-  message: string;
-  /** Whether it was added is not known. */
-  unanswered: boolean;
-}
-
-const ABOUT: Partial<Record<string, SavingProblem["about"]>> = {
-  "kind-missing": "kind",
-  "holds-missing": "holds",
-  "known-otherwise": "file",
-  "own-disk-full": "file",
-  "crop-refused": "file",
-};
-
-/** The browser showed the picture on its side while it was cropped, so what was chosen
- * is another part of it. */
-export class TurnedSinceError extends Error {}
-
-/** Tell why a picture was not saved, in the server's words if it told. */
-export function savingProblemOf(error: unknown): SavingProblem {
-  if (error instanceof TurnedSinceError) {
-    return {
-      about: "file",
-      message:
-        "This picture was on its side while you cropped it. Go back and crop it again.",
-      unanswered: false,
-    };
-  }
-  if (isUnanswered(error)) {
-    return {
-      about: "file",
-      message:
-        "The connection dropped before Artwall could answer, so the picture may be on your wall already. Try again: it is never added twice.",
-      unanswered: true,
-    };
-  }
-  const kind = refusedKind(error);
-  const detail = error instanceof RequestError ? error.detail : null;
-  if (kind && isRecord(detail) && typeof detail.message === "string") {
-    const about = ABOUT[kind] ?? "folder";
-    return { about, message: detail.message, unanswered: false };
-  }
-  return {
-    about: "file",
-    message: "Something went wrong in Artwall. Its log may tell more.",
-    unanswered: false,
-  };
-}
-
 /** The work that a picture became, with where the user put it. */
 export interface AddedPicture extends SavedPicture {
   folder: string;
@@ -277,25 +237,31 @@ export interface AddedPicture extends SavedPicture {
 /** What the page of the work says about a picture that was just added. */
 export interface AddedWords {
   title: string;
-  note: string | null;
+  notes: string[];
 }
 
-export function addedWords({
-  already,
-  returned,
-  afterLostAnswer,
-  waits,
-  folder,
-}: AddedPicture): AddedWords {
+export function addedWords(
+  {
+    already,
+    returned,
+    afterLostAnswer,
+    waits,
+    folder,
+    one_artist_now: artists,
+  }: AddedPicture,
+  { added }: AddingWords,
+): AddedWords {
   if (already) {
     return {
-      title: "It was added already",
-      note: afterLostAnswer ? "Just before the connection dropped." : null,
+      title: added.already,
+      notes: afterLostAnswer ? [added.beforeLostAnswer] : [],
     };
   }
-  const where = folder ? `“${folderName(folder)}”` : "your art folder";
   return {
-    title: returned ? `It is back, in ${where}` : `Added to ${where}`,
-    note: waits ? "The Curator looks at it soon." : null,
+    title: (returned ? added.returned : added.to)(folderName(folder)),
+    notes: [
+      ...(artists.length > 0 ? [added.oneArtist(artists)] : []),
+      ...(waits ? [added.waits] : []),
+    ],
   };
 }

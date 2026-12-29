@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from support.asking_again import DOWN, SILENT_AGAIN, STILL_SILENT, told_again
 from support.by_artist import searching_like
-from support.curating import curated, details, saving
+from support.curating import both_notes, curated, details, saving
 from support.fake_source import NOTHING, Answer, InTurns, Museum
 from support.scripted_model import Script
 
@@ -59,7 +59,7 @@ def test_it_hears_which_source_stayed_silent_and_that_the_notes_tell_so(
     assert first["changed"] == [SILENT_AGAIN]
     assert "answered_since" not in first
     assert "changed" not in second
-    assert details(client, winter)["curators_notes"] == f"Nothing clear. {STILL_SILENT}"
+    assert both_notes(client, winter) == ("Nothing clear.", [STILL_SILENT])
 
 
 def test_a_source_that_is_silent_for_one_search_counts_as_silent(

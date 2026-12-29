@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
+from artwall.core.codes import told
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.curating.goal import WEB as WEB_GOAL
-from support.curating import curated, details, saving
+from support.curating import both_notes, curated, details, saving
 from support.fake_tavily import Tavily
 from support.queue_requests import queue_status
 from support.scripted_model import Script
@@ -21,10 +22,7 @@ from support.web_curating import SEARCH_SOURCES, searching_web
 from support.web_requests import WEB, limit, web_search
 
 WEB_TOOLS = {"search_web", "read_web_page", "name_web_work"}
-SPENT = (
-    "Nothing clear. The web searches for this month were used up, so this work is worth"
-    " curating again."
-)
+SPENT = ("Nothing clear.", [told("web-searches-were-spent")])
 
 
 def task_of(
@@ -115,7 +113,7 @@ def test_a_work_without_a_search_because_they_are_used_up_says_so(
     client.app.state.curator.library.web.count.nothing_left("tavily")  # type: ignore[attr-defined]
     scripts.append(Script([SEARCH_SOURCES, saving()]))
     curated(client, welle)
-    assert details(client, welle)["curators_notes"] == SPENT
+    assert both_notes(client, welle) == SPENT
 
     client.app.state.curator.library.web.count.try_again("tavily")  # type: ignore[attr-defined]
     tavily.status = 432
@@ -123,7 +121,7 @@ def test_a_work_without_a_search_because_they_are_used_up_says_so(
     scripts.append(script)
     curated(client, welle)
     assert script.answers[1]["problem"].startswith("The web searches for this month")
-    assert details(client, welle)["curators_notes"] == SPENT
+    assert both_notes(client, welle) == SPENT
 
 
 @pytest.mark.parametrize("refuses", [True, False], ids=["a refused key", "silent"])
@@ -139,10 +137,9 @@ def test_a_service_without_an_answer_is_named_in_the_notes(
     scripts.append(script)
     curated(client, welle)
     assert script.answers[1]["next"] == ADVICE["no web"]
-    assert "without the web" not in str(details(client, welle)["curator_steps"])
-    assert details(client, welle)["curators_notes"] == (
-        "Nothing clear. Tavily did not answer, so this work is worth curating again."
-    )
+    assert "go-on-without-web" not in str(details(client, welle)["curator_steps"])
+    silent = told("sources-silent", sources=["Tavily"])
+    assert both_notes(client, welle) == ("Nothing clear.", [silent])
     assert web_search(client)["key_refused"] is refuses
 
 

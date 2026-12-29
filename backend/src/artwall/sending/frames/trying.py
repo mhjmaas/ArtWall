@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.core.codes import told
 from artwall.sending.frames.contacts import Contact, Contacts
 from artwall.sending.frames.exceptions import FrameProblem
 from artwall.sending.frames.knowledge import Knowledge
@@ -47,11 +48,7 @@ class Trying:
         """
         artwork = await asyncio.to_thread(self._choose)
         if artwork is None:
-            raise FrameProblem(
-                "no-works",
-                "There is no work to show yet",
-                "Artwall has to find your art first.",
-            )
+            raise FrameProblem(told("no-works-to-show"), "There is no work to show yet")
         frame = self._store.get().get(frame_id)
         mat = start_mat(frame, artwork)
         contact = self._contacts.of(frame)

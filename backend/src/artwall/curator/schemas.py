@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict
 
+from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 
 _LONGEST = 500
@@ -17,7 +18,7 @@ def _address(value: object) -> str:
     address = tidy_text(value)
     if not address:
         return ""
-    wrong = problem("Enter an address that starts with http:// or https://.")
+    wrong = problem(told("model-address-not-accepted"))
     try:
         parts = urlsplit(address)
         # Read here, because a port that is no number raises.
@@ -32,14 +33,14 @@ def _address(value: object) -> str:
     ):
         raise wrong
     if parts.username is not None or parts.password is not None:
-        raise problem("Leave the key out of the address, and enter it below.")
+        raise problem(told("key-in-model-address"))
     return address
 
 
 def _name(value: object) -> str:
     name = tidy_text(value)
     if len(name) > _LONGEST:
-        raise problem("Enter a shorter name.")
+        raise problem(told("model-name-too-long"))
     return name
 
 
@@ -48,11 +49,11 @@ def _key(value: object) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str) or len(value) > _LONGEST:
-        raise problem("Enter the key as it was given to you.")
+        raise problem(told("model-key-not-accepted"))
     key = value.strip()
     # Only these characters can go along with a request.
     if not key.isascii() or not key.isprintable():
-        raise problem("Enter the key as it was given to you.")
+        raise problem(told("model-key-not-accepted"))
     return key or None
 
 

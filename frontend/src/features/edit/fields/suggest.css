@@ -105,6 +105,14 @@
     color: var(--surface-fill-ink);
   }
 
+  .suggest-list .line-below {
+    line-height: 1.2;
+  }
+
+  .suggest-list li[aria-selected="true"] .line-below {
+    color: inherit;
+  }
+
   @media (hover: hover) {
     .suggest-list li:not([aria-selected="true"]):hover {
       background: color-mix(in srgb, var(--surface-ink) 8%, var(--color-field));

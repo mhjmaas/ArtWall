@@ -8,9 +8,14 @@ from __future__ import annotations
 
 from typing import Any
 
-_NOT_BY_THEM = ("after", "attributed", "circle", "possibly", "style", "manner")
-_NOT_BY_THEM += ("follower", "imitator", "school", "studio", "workshop", "assistant")
-_NOT_BY_THEM += ("copy", "cast")
+from artwall.languages.words.english import WORDS
+from artwall.languages.words.together import phrases_of
+
+_NOT_BY_THEM = (
+    *phrases_of(WORDS.by_another),
+    *phrases_of(WORDS.unsure),
+    "cast",
+)
 """How a qualifier starts that says that a work is not surely by the artist. Others,
 such as "and" and "firm of", say nothing against it."""
 

@@ -1,7 +1,13 @@
 import { useId } from "react";
 import CheckMark from "@/components/CheckMark";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { keptWords } from "@/lib/told";
 import type { CuratorModel, ModelTest } from "./api";
+import { messages } from "./language/messages";
 import type { CuratorModelState } from "./useCuratorModel";
+import { WritingLine, WritingSample } from "./WritingResult";
 
 /** The button that tests the model, and what the last test found, line by line. */
 export default function ModelTestResult({
@@ -16,6 +22,7 @@ export default function ModelTestResult({
 }) {
   const { testing, testError, runTest, chooseAnyway } = state;
   const { test } = model;
+  const words = useMessages(messages).test;
   const reasonId = useId();
   const off = testing || whyNot !== null;
 
@@ -30,17 +37,14 @@ export default function ModelTestResult({
           aria-describedby={whyNot ? reasonId : undefined}
           onClick={() => !off && runTest()}
         >
-          {testing ? "Testing the model…" : "Test the model"}
+          {testing ? words.running : words.run}
         </button>
         {!testing && whyNot && <span id={reasonId}>{whyNot}</span>}
       </div>
       {/* Always there, so that a new result in it is announced. */}
       <div role="status" className="model-result">
         {testing ? (
-          <p>
-            It tries a few short requests and one long one, with made-up
-            examples. A large model may take a few minutes.
-          </p>
+          <p>{words.about}</p>
         ) : testError ? (
           <p className="edit-problem">{testError}</p>
         ) : (
@@ -66,34 +70,48 @@ function TestLines({
   useAnyway: boolean;
   onChooseAnyway: () => void;
 }) {
+  const words = useMessages(messages).test;
+  const shared = useMessages(sharedMessages);
+  const langOf = useLangOf();
   return (
     <>
-      <b>{test.summary}</b>
+      <b>{test.ready ? words.ready : words.notReady}</b>
       <ul className="model-lines">
         {test.lines.map((line) => (
           <li key={line.id} data-missed={!line.passed || undefined}>
             <CheckMark checked={line.passed} />
             <span>
-              <span className="sr-only">
-                {line.passed ? "Passed: " : "Missed: "}
-              </span>
-              {line.name}
-              {line.note && <small> {line.note}</small>}
+              {words.line(
+                line,
+                line.note && keptWords(line.note, shared),
+                (hidden) => (
+                  <span className="sr-only">{hidden}</span>
+                ),
+                (small) => (
+                  // What an earlier Artwall kept as a sentence is in English.
+                  <small
+                    lang={
+                      typeof line.note === "string" ? langOf("en") : undefined
+                    }
+                  >
+                    {small}
+                  </small>
+                ),
+              )}
             </span>
           </li>
         ))}
+        <WritingLine writing={test.writing} />
       </ul>
+      <WritingSample writing={test.writing} />
       {!test.ready &&
         (useAnyway ? (
-          <p>You chose to use it anyway. This note goes away once a test passes.</p>
+          <p>{words.usedAnyway}</p>
         ) : (
           <div className="model-anyway">
-            <span>
-              You can still use it. The Curator may then stop with many works
-              unfinished.
-            </span>
+            <span>{words.canUseAnyway}</span>
             <button type="button" className="button" onClick={onChooseAnyway}>
-              Use it anyway
+              {words.useAnyway}
             </button>
           </div>
         ))}

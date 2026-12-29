@@ -1,16 +1,24 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { nameKey, tidyName } from "@/lib/searchText";
+import { inPlainWords } from "@/lib/told";
 import type { ListEntry, ListName } from "./api";
-import { COLLECTION_IDEAS, count, LIST_WORDS } from "./wording";
+import FieldProblem, { withProblem } from "./FieldProblem";
+import { messages } from "./messages";
+import type { Refused } from "./useRefused";
 
 interface ListNamesProps {
   list: ListName;
   entries: ListEntry[];
-  /** The key of the name that is chosen. */
-  chosen: string | null;
+  /** The ID of the entry that is chosen. */
+  chosen: number | null;
   onChoose: (entry: ListEntry) => void;
-  /** A name that the list does not have yet. */
-  onAdd: (name: string) => void;
+  /** Add a name that the list does not have yet, and tell whether it was added. */
+  onAdd: (name: string) => Promise<boolean>;
+  /** The last name that could not be added, for what is wrong with it. */
+  refused: Refused | undefined;
   onScratch: () => void;
   onStarter: () => void;
 }
@@ -22,58 +30,77 @@ export default function ListNames({
   chosen,
   onChoose,
   onAdd,
+  refused,
   onScratch,
   onStarter,
 }: ListNamesProps) {
-  const [typed, setTyped] = useState("");
-  const words = LIST_WORDS[list];
-  const addWhat = `Add a ${words.one}`;
+  const [typed, setTyped] = useState(refused?.typed ?? "");
+  const addingRef = useRef(false);
+  const words = useMessages(messages);
+  const langOf = useLangOf();
+  const shared = useMessages(sharedMessages);
+  const problemId = useId();
+  const problem =
+    refused && refused.typed === tidyName(typed)
+      ? inPlainWords(refused.told, shared)
+      : undefined;
 
-  const add = () => {
+  const add = async () => {
     const name = tidyName(typed);
-    if (!name) {
+    if (!name || addingRef.current) {
       return;
     }
     const listed = entries.find((entry) => nameKey(entry.name) === nameKey(name));
     if (listed) {
       onChoose(listed);
-    } else {
-      onAdd(name);
+      setTyped("");
+      return;
     }
-    setTyped("");
+    addingRef.current = true;
+    const added = await onAdd(name);
+    addingRef.current = false;
+    if (added) {
+      // What was typed since is for the next one.
+      setTyped((latest) => (tidyName(latest) === name ? "" : latest));
+    }
   };
 
   return (
     <div>
       {entries.length > 0 ? (
-        <ul className="list-names" aria-label={words.name}>
+        <ul className="list-names" aria-label={words.names[list]}>
           {entries.map((entry) => (
-            <li key={nameKey(entry.name)}>
+            <li key={entry.id}>
               <button
                 type="button"
-                aria-pressed={nameKey(entry.name) === chosen}
+                aria-pressed={entry.id === chosen}
                 onClick={() => onChoose(entry)}
               >
                 <span className="list-name">
-                  <b>{entry.name}</b>
-                  {entry.from_files && <small>From your files</small>}
+                  <b lang={langOf(entry.language)}>{entry.name}</b>
+                  {entry.other_name && (
+                    <small lang={langOf(entry.other_name.language)}>
+                      {entry.other_name.name}
+                    </small>
+                  )}
+                  {entry.from_files && <small>{words.fromFiles}</small>}
+                  {entry.language && (
+                    <small>{words.inLanguage(entry.language)}</small>
+                  )}
                 </span>
-                <span className="list-count">{count(entry.count)}</span>
+                <span className="list-count">{words.count(entry.count)}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="list-empty">
-          {list === "collections"
-            ? `No collections yet. A collection is your own choice of works, such as ${COLLECTION_IDEAS}.`
-            : `No ${words.name.toLowerCase()} yet. Add your own, or bring back the starter lists.`}
-        </p>
+        <p className="list-empty">{words.empty[list]}</p>
       )}
       <input
+        {...withProblem(problemId, problem)}
         className="input-field list-add"
-        aria-label={addWhat}
-        placeholder={addWhat}
+        aria-label={words.add[list]}
+        placeholder={words.add[list]}
         autoComplete="off"
         enterKeyHint="done"
         value={typed}
@@ -81,16 +108,17 @@ export default function ListNames({
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            add();
+            void add();
           }
         }}
       />
+      <FieldProblem id={problemId} problem={problem} />
       <div className="list-actions">
         <button type="button" className="text-link" onClick={onScratch}>
-          Start from scratch
+          {words.fromScratch}
         </button>
         <button type="button" className="text-link" onClick={onStarter}>
-          Bring back the starter lists
+          {words.bringBack}
         </button>
       </div>
     </div>

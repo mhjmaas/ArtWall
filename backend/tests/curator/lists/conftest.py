@@ -12,7 +12,7 @@ from pydantic_ai.models import Model
 
 from artwall.app import create_app
 from artwall.core.config import Settings
-from artwall.curator.connection import Connection
+from artwall.curator.model.connection import Connection
 from support.client import wait_for_initial_scan
 from support.curator_runs import MARKS, mark_folders, seeing, stored
 from support.scripted_model import Script

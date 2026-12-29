@@ -81,9 +81,9 @@ def searches(museum: Museum) -> list[str]:
     return [one["query"]["q"][0] for one in museum.requests if one["query"]]
 
 
-def panel(page: Page) -> Locator:
+def panel(page: Page, name: str = "Look it up") -> Locator:
     """Return the panel with the results."""
-    return page.get_by_role("region", name="Look it up")
+    return page.get_by_role("region", name=name)
 
 
 def status(page: Page) -> Locator:
@@ -91,9 +91,9 @@ def status(page: Page) -> Locator:
     return page.locator(".lookup-status")
 
 
-def result(page: Page, title: str) -> Locator:
-    """Return the button that picks a result."""
-    return panel(page).get_by_role("button", name=title)
+def result(page: Page, title: str, panel_name: str = "Look it up") -> Locator:
+    """Return the button that picks a result, with its title at the start."""
+    return panel(page, panel_name).get_by_role("button", name=title)
 
 
 def result_rows(page: Page) -> Locator:
@@ -106,9 +106,32 @@ def fill_box(page: Page) -> Locator:
     return page.locator(".fill-box")
 
 
-def words(page: Page) -> Locator:
+def words(page: Page, name: str = "Words to search for") -> Locator:
     """Return the field with the words to search for."""
-    return page.get_by_role("searchbox", name="Words to search for")
+    return page.get_by_role("searchbox", name=name)
+
+
+def searched_line(page: Page) -> Locator:
+    """Return what tells which sources were searched with a title in another
+    language."""
+    return page.locator(".lookup-searched")
+
+
+def found_value(page: Page, use: str) -> Locator:
+    """Return what was found for a field, by the name of the button that uses it."""
+    row = page.locator(".found-value").filter(
+        has=page.get_by_role("button", name=use, exact=True)
+    )
+    return row.locator(".found-text")
+
+
+def filled_from(page: Page, undo: str) -> Locator:
+    """Return what tells where a value was filled in from, by the name of the button
+    that takes it out again."""
+    row = page.locator(".found-from").filter(
+        has=page.get_by_role("button", name=undo, exact=True)
+    )
+    return row.locator(".found-source")
 
 
 def look_up_bedroom(page: Page) -> None:
@@ -121,3 +144,13 @@ def look_up_bedroom(page: Page) -> None:
 def filled_flashes(page: Page) -> Locator:
     """Return what lights up over the fields that were just filled in."""
     return page.locator(".found-flash")
+
+
+def outcome(page: Page) -> Locator:
+    """Return what tells how many fields were filled in."""
+    return page.locator(".fill-outcome")
+
+
+def lookup_problem(page: Page) -> Locator:
+    """Return what tells which source could not be searched, and why."""
+    return page.locator(".lookup-problem")

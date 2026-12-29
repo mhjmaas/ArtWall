@@ -7,11 +7,12 @@ from collections.abc import Callable
 
 import pytest
 
-from artwall.lookup.client import SourceError
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.rijksmuseum.search import pairs_in
-from artwall.lookup.search import SourceResult, search
-from artwall.lookup.source import Source
+from artwall.lookup.search import search
+from artwall.lookup.sources.source import Source
 from support.fake_rijksmuseum import Rijksmuseum, Work
 
 Search = Callable[[str], list[SourceResult]]

@@ -1,10 +1,13 @@
 import { useEffect } from "react";
 import PassingFrames from "./PassingFrames";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
+import { loadProblemText, scanProblemText } from "@/lib/wallProblems";
 import {
   isFiltered,
   isScanning,
-  scanProgress,
   type FilterState,
+  type ScanStep,
   type WallState,
 } from "@/lib/wallState";
 
@@ -32,73 +35,72 @@ interface Message {
   passing?: boolean;
 }
 
-const UNREACHABLE = "Artwall cannot be reached";
-const LOADING: Message = { title: "Loading artwork…", delayed: true };
-
 /** Choose the words for a wall without artwork. */
-function emptyWallMessage({
-  state,
-  filters,
-  onAddPicture,
-  onRescan,
-  onReload,
-  onClearFilters,
-}: WallMessageProps): Message {
+function emptyWallMessage(
+  {
+    state,
+    filters,
+    onAddPicture,
+    onRescan,
+    onReload,
+    onClearFilters,
+  }: WallMessageProps,
+  words: SharedMessages,
+): Message {
+  const { wall, tryAgain } = words;
+  const loading: Message = { title: wall.loading, delayed: true };
   if (state.disconnected) {
     return {
-      title: UNREACHABLE,
-      text: "Check that it is running and that this device is on your network. The wall comes back by itself.",
-      action: { label: "Try again", run: onReload },
+      title: wall.unreachable.title,
+      text: wall.unreachable.advice,
+      action: { label: tryAgain, run: onReload },
       role: "alert",
       delayed: true,
     };
   }
-  if (state.loadError) {
+  if (state.loadProblem) {
     return {
-      title: "The wall could not be loaded",
-      text: state.loadError,
-      action: { label: "Try again", run: onReload },
+      title: wall.notLoaded.title,
+      text: loadProblemText(state.loadProblem, words),
+      action: { label: tryAgain, run: onReload },
       role: "alert",
     };
   }
   if (isFiltered(filters)) {
     return state.loading
-      ? LOADING
+      ? loading
       : {
-          title: "Nothing here matches all of that",
-          text: "Remove a filter, or try fewer words. Every filter you add narrows the wall.",
-          action: { label: "Clear search and filters", run: onClearFilters },
+          title: wall.noMatch.title,
+          text: wall.noMatch.advice,
+          action: { label: wall.noMatch.clear, run: onClearFilters },
         };
   }
   if (isScanning(state)) {
     return {
-      title: "Hanging your art",
-      text: "Artwall is looking through your art folder. The first time can take a while.",
-      detail: scanProgress(state),
+      title: wall.firstScan.title,
+      text: wall.firstScan.text,
+      detail: state.scanned > 0 ? wall.scan.soFar(state.scanned) : undefined,
       passing: true,
     };
   }
   if (state.changing) {
-    return {
-      title: "Your art is arriving",
-      text: "It hangs here once the changes in your art folder are complete.",
-    };
+    return { title: wall.arriving.title, text: wall.arriving.text };
   }
-  if (state.scanError) {
+  if (state.scanProblem) {
     return {
-      title: "Your art could not be scanned",
-      text: state.scanError,
-      action: { label: "Rescan art", run: onRescan },
+      title: wall.scan.notScanned,
+      text: scanProblemText(state.scanProblem, words),
+      action: { label: wall.rescan, run: onRescan },
       role: "alert",
     };
   }
   return state.loading
-    ? LOADING
+    ? loading
     : {
-        title: "This wall is still empty",
-        text: "Add your first picture here, or copy art into your art folder. Artwall notices that by itself.",
-        action: { label: "Add a picture", run: onAddPicture },
-        link: { label: "Rescan art", run: onRescan },
+        title: wall.empty.title,
+        text: wall.empty.advice,
+        action: { label: wall.addPicture, run: onAddPicture },
+        link: { label: wall.rescan, run: onRescan },
       };
 }
 
@@ -153,7 +155,10 @@ export function WallWords({
 
 /** Words for a wall where no artwork hangs. */
 export function EmptyWallMessage(props: WallMessageProps) {
-  const { passing, ...message } = emptyWallMessage(props);
+  const { passing, ...message } = emptyWallMessage(
+    props,
+    useMessages(sharedMessages),
+  );
   return (
     <>
       {passing && <PassingFrames />}
@@ -210,25 +215,42 @@ export function WallNotice({
   onRescan,
   onReload,
 }: Pick<WallMessageProps, "state" | "onRescan" | "onReload">) {
-  const error = state.disconnected
-    ? `${UNREACHABLE}.`
-    : state.loadError;
-  const reload = { label: "Try again", run: onReload };
+  const words = useMessages(sharedMessages);
+  const { wall, tryAgain } = words;
+  const reload = { label: tryAgain, run: onReload };
+  let error = state.loadProblem && loadProblemText(state.loadProblem, words);
+  if (state.disconnected) {
+    error = wall.unreachable.sentence;
+  }
 
   if (!state.disconnected && isScanning(state)) {
-    return <p className="wall-notice label-card appears">{state.scanStatus}</p>;
+    return <ScanNotice step={state.scanStep} />;
   }
   if (error) {
     return <ErrorNotice className="wall-notice" error={error} retry={reload} />;
   }
   if (state.changing) {
-    return <p className="wall-notice label-card appears">{state.scanStatus}</p>;
+    return <ScanNotice step={state.scanStep} />;
   }
-  return state.scanError ? (
+  return state.scanProblem ? (
     <ErrorNotice
       className="wall-notice"
-      error={state.scanError}
-      retry={{ label: "Rescan art", run: onRescan }}
+      error={scanProblemText(state.scanProblem, words)}
+      retry={{ label: wall.rescan, run: onRescan }}
     />
   ) : null;
+}
+
+/** What a scan does or did last. */
+export function ScanWords({ step }: { step: ScanStep }) {
+  const { steps, completed } = useMessages(sharedMessages).wall.scan;
+  return step.step === "completed" ? completed(step.count) : steps[step.step];
+}
+
+function ScanNotice({ step }: { step: ScanStep }) {
+  return (
+    <p className="wall-notice label-card appears">
+      <ScanWords step={step} />
+    </p>
+  );
 }

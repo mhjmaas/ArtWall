@@ -9,6 +9,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/package.json frontend/
 RUN pnpm install --frozen-lockfile --filter artwall-frontend
 COPY frontend frontend
+# The list of codes, which the server and the frontend both read.
+COPY backend/src/artwall/core/codes.json backend/src/artwall/core/
 RUN pnpm --dir frontend build
 
 FROM python:3.13-slim-trixie AS server

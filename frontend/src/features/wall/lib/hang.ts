@@ -47,6 +47,26 @@ export interface Hang {
   stopX: (position: number) => number;
 }
 
+/** Where the map leads for an artwork, as far as the wall goes. */
+export function stopOf(hang: Hang, position: number, screen: number): number {
+  const x = hang.stopX(Math.min(position, hang.count - 1));
+  return Math.min(Math.max(0, x), hang.width - screen);
+}
+
+/**
+ * Where a drag along the map leads. Artworks of a group hang above each other, so the next
+ * one can be further back. A drag goes evenly from one group to the next instead.
+ */
+export function passingX(hang: Hang, position: number, screen: number): number {
+  const last = hang.count - 1;
+  const group = hang.groupOf(Math.min(position, last));
+  const first = hang.firstPosition(group);
+  const next = hang.firstPosition(group + 1);
+  const from = stopOf(hang, first, screen);
+  const to = next > last ? hang.width - screen : stopOf(hang, next, screen);
+  return from + ((to - from) * (position - first)) / Math.max(1, next - first);
+}
+
 /** The index of the last start that is not after the value. */
 function lastStart(starts: readonly number[], value: number): number {
   let low = 0;

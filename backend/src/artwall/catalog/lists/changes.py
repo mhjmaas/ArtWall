@@ -1,253 +1,110 @@
-"""Renaming, combining, and removing names of the lists, on every artwork and saved
-search, and remembering it for the files that are scanned later."""
+"""Renaming, combining, and removing the entries of the lists, and remembering their
+earlier names for the files that are scanned later.
+
+Works and saved searches point to an entry, so a new name reaches all of them without
+writing any."""
 
 from __future__ import annotations
 
-import json
 import sqlite3
-from collections.abc import Callable, Sequence
-from dataclasses import replace
+from collections.abc import Iterable
 
-from artwall.artworks.origins import NameOrigins, Origins
-from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.search_text import name_key, tag_entry
-from artwall.artworks.starter_lists import ListName
-from artwall.catalog.codec import (
-    ARTWORK_TABLES,
-    ArtworkTable,
-    detail_from_row,
-    string_list,
-    update_row,
-)
-from artwall.catalog.lists.counts import COLLECTION_SOURCE
+from artwall.artworks.origins import USER
+from artwall.artworks.search_text import name_key
+from artwall.artworks.starter_lists import EntryType, ListName
+from artwall.artworks.texts import Text, Texts, combined, with_text, with_typed_first
+from artwall.catalog.lists.entries import forget_earlier_name
+from artwall.catalog.lists.ids import Entry, find_unlisted, forget_unlisted, go_on_as
+from artwall.catalog.lists.in_searches import replace_in_searches
+from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
+from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
-# What becomes of a name: another name, the same one, or None when it goes.
-Rename = Callable[[str], str | None]
 
-_SEARCH_COLUMNS: dict[ListName, str] = {
-    "style": "styles",
-    "tag": "tags",
-    "collection": "collections",
-}
-
-
-def _renamed(
-    names: Sequence[str], origins: NameOrigins, rename: Rename
-) -> tuple[tuple[str, ...], NameOrigins]:
-    """Rename names, each of them once, and keep their origins."""
-    kept: dict[str, str] = {}
-    kept_origins = {}
-    for name in names:
-        new = rename(name)
-        if new is None or name_key(new) in kept:
-            continue
-        kept[name_key(new)] = new
-        if name in origins:
-            kept_origins[new] = origins[name]
-    return tuple(kept.values()), kept_origins
-
-
-def renamed_record(
-    record: ArtworkRecord, list_name: ListName, rename: Rename
-) -> ArtworkRecord:
-    """Return an artwork with the names of one list renamed or taken off.
-
-    A style that goes has no origin, so that a style can be chosen for it again.
-    """
-    if list_name == "style":
-        style = record.style and rename(record.style)
-        fields = dict(record.origins.fields)
-        if style is None:
-            fields.pop("style", None)
-        return replace(
-            record, style=style, origins=replace(record.origins, fields=fields)
-        )
-    if list_name == "tag":
-        tags, origins = _renamed(record.tags, record.origins.tags, rename)
-        removed, _ = _renamed(
-            record.removed_tags, {}, lambda name: rename(name) or name
-        )
-        return replace(
-            record,
-            tags=tags,
-            removed_tags=removed,
-            origins=replace(record.origins, tags=origins),
-        )
-    collections, origins = _renamed(
-        record.collections, record.origins.collections, rename
-    )
-    removed, _ = _renamed(
-        record.removed_collections, {}, lambda name: rename(name) or name
-    )
-    return replace(
-        record,
-        collections=collections,
-        removed_collections=removed,
-        origins=Origins(record.origins.fields, record.origins.tags, origins),
-    )
-
-
-def _rows_with(
-    connection: sqlite3.Connection, table: ArtworkTable, list_name: ListName, key: str
-) -> list[sqlite3.Row]:
-    """Return the artworks of a table that have a name of a list."""
-    if list_name == "style":
-        query, value = f"SELECT * FROM {table} WHERE style_key = ?", key
-    elif list_name == "tag":
-        query, value = (
-            f"SELECT * FROM {table} WHERE instr(tag_keys, ?) > 0",
-            tag_entry(key),
-        )
-    else:
-        return [
-            row
-            for row in connection.execute(
-                f"SELECT * FROM {table} WHERE collections != '[]'"
-            )
-            if any(name_key(name) == key for name in string_list(row["collections"]))
-        ]
-    return connection.execute(query, (value,)).fetchall()
-
-
-def _rename_on_artworks(
-    connection: sqlite3.Connection, list_name: ListName, key: str, rename: Rename
-) -> None:
-    for table in ARTWORK_TABLES:
-        for row in _rows_with(connection, table, list_name, key):
-            record = renamed_record(detail_from_row(row), list_name, rename)
-            update_row(connection, record, table)
-
-
-def _rename_in_saved_searches(
-    connection: sqlite3.Connection, list_name: ListName, rename: Rename
-) -> None:
-    column = _SEARCH_COLUMNS[list_name]
-    prefix = COLLECTION_SOURCE if list_name == "collection" else ""
-
-    def rename_value(value: str) -> str | None:
-        if not value.startswith(prefix):
-            return value
-        new = rename(value.removeprefix(prefix))
-        return None if new is None else prefix + new
-
-    for name, values in connection.execute(
-        f"SELECT name, {column} FROM saved_searches"
-    ).fetchall():
-        old = string_list(values)
-        new, _ = _renamed(old, {}, rename_value)
-        if new != old:
-            connection.execute(
-                f"UPDATE saved_searches SET {column} = ? WHERE name = ?",
-                (json.dumps(new), name),
-            )
-
-
-def _remember(
+def rename_entry(
     connection: sqlite3.Connection,
     list_name: ListName,
-    old: str,
-    new: str | None,
+    entry: Entry,
+    name: str,
+    language: str,
 ) -> None:
-    """Remember what became of a name, also for those that became it before."""
-    connection.execute(
-        "UPDATE list_changes SET name = ? WHERE list_name = ? AND name = ?",
-        (new, list_name, old),
-    )
-    if new is None or name_key(new) != name_key(old):
-        connection.execute(
-            "INSERT OR REPLACE INTO list_changes (list_name, name_key, name)"
-            " VALUES (?, ?, ?)",
-            (list_name, name_key(old), new),
-        )
-    if new is not None:
-        connection.execute(
-            "DELETE FROM list_changes WHERE list_name = ? AND name_key = ?",
-            (list_name, name_key(new)),
-        )
+    """Give an entry a name in a language, which no other one of the list shows there. It is the user's now. Its names in other languages stay."""
+    # What was taken off a work under the new name, before the list had it.
+    unlisted = find_unlisted(connection, list_name, name)
+    if unlisted is not None:
+        go_on_as(connection, unlisted.id, entry.id)
+    texts = read_texts(connection, [entry.id])[entry.id]
+    before = texts.names
+    after = with_text(before, language, Text(tidy_name(name), USER))
+    replace_texts(connection, entry.id, EntryTexts(after, texts.sentences))
+    remember_lost(connection, list_name, _all(before), _all(after), entry.id)
+    forget_earlier_name(connection, list_name, name)
+    connection.execute("UPDATE list_entries SET by_user = 1 WHERE id = ?", (entry.id,))
 
 
-def change_name(
-    connection: sqlite3.Connection, list_name: ListName, old: str, new: str | None
+def combine_entries(
+    connection: sqlite3.Connection, list_name: ListName, entry: Entry, target: Entry
 ) -> None:
-    """Give every artwork and saved search with a name of a list another one, or take
-    it off with None. The entry of the old name goes, unless it is the new one.
+    """Let one entry go on as another one, which is the user's now. That one takes over
+    the names and sentences in the languages that it lacks, and shows what it showed.
+    Only a sentence that Artwall brought gives way to one that a user typed."""
+    texts = read_texts(connection, [entry.id, target.id])
+    theirs, ours = texts[entry.id], texts[target.id]
+    chosen = shown_language(connection)
+    names = combined(ours.names, theirs.names, chosen)
+    typed_first = with_typed_first(ours.sentences, theirs.sentences, chosen)
+    sentences = combined(typed_first, theirs.sentences, chosen)
+    go_on_as(connection, entry.id, target.id)
+    replace_texts(connection, target.id, EntryTexts(names, sentences))
+    remember_lost(connection, list_name, _all(theirs.names), _all(names), target.id)
+    for one in names.values():
+        forget_earlier_name(connection, list_name, one.text)
+    connection.execute("UPDATE list_entries SET by_user = 1 WHERE id = ?", (target.id,))
 
-    Both names are as the list spells them, apart from a new one that is not there.
-    The entry of the new name is the user's.
-    """
-    key = name_key(old)
 
-    def rename(name: str) -> str | None:
-        return (new if name_key(name) == key else name) or None
+def remove_entry(
+    connection: sqlite3.Connection, list_name: ListName, entry: Entry
+) -> None:
+    """Take an entry off its list, every work, and every saved search, in every
+    language.
 
-    _rename_on_artworks(connection, list_name, key, rename)
-    _rename_in_saved_searches(connection, list_name, rename)
-    _remember(connection, list_name, old, new)
-    if new is not None and name_key(new) == key:
-        connection.execute(
-            "UPDATE list_entries SET name = ?, by_user = 1"
-            " WHERE list_name = ? AND name_key = ?",
-            (new, list_name, key),
-        )
-        return
-    if new is not None:
-        # The old entry becomes the new one, unless there is one already.
-        connection.execute(
-            "UPDATE OR IGNORE list_entries SET name = ?, name_key = ?"
-            " WHERE list_name = ? AND name_key = ?",
-            (new, name_key(new), list_name, key),
-        )
-        connection.execute(
-            "UPDATE list_entries SET by_user = 1 WHERE list_name = ? AND name_key = ?",
-            (list_name, name_key(new)),
-        )
+    Where a user took it off before, it stays off, also when the name is added again. A
+    style that goes has no origin, so that a style can be chosen for the work again."""
     connection.execute(
-        "DELETE FROM list_entries WHERE list_name = ? AND name_key = ?",
-        (list_name, key),
+        "DELETE FROM artwork_entries WHERE entry_id = ? AND NOT taken_off", (entry.id,)
     )
+    for table in ("artworks", "missing_artworks"):
+        connection.execute(
+            f"UPDATE {table} SET style_id = NULL,"
+            " origins = json_remove(origins, '$.fields.style') WHERE style_id = ?",
+            (entry.id,),
+        )
+    replace_in_searches(connection, entry.id, None)
+    connection.execute(
+        "UPDATE earlier_names SET entry_id = NULL WHERE entry_id = ?", (entry.id,)
+    )
+    names = read_texts(connection, [entry.id])[entry.id].names
+    remember_lost(connection, list_name, _all(names), [], None)
+    connection.execute("UPDATE list_entries SET listed = 0 WHERE id = ?", (entry.id,))
+    forget_unlisted(connection)
 
 
-def tags_following_lists(
-    connection: sqlite3.Connection, tags: Sequence[str]
-) -> tuple[str, ...]:
-    """Return tags from a file as a newly scanned artwork gets them."""
-    return _renamed(tags, {}, _following(connection)["tag"])[0]
-
-
-def _following(connection: sqlite3.Connection) -> dict[ListName, Rename]:
-    """Return what becomes of a tag and of a collection from a file.
-
-    A name that a user renamed or combined gets the new one, a removed one is left
-    out, and the others are spelled as the lists do.
-    """
-    names: dict[ListName, dict[str, str | None]] = {"tag": {}, "collection": {}}
-    for list_name, key, name in connection.execute(
-        "SELECT list_name, name_key, name FROM list_entries"
-        " WHERE list_name IN ('tag', 'collection')"
-    ):
-        names[list_name][key] = name
-    for list_name, key, name in connection.execute(
-        "SELECT list_name, name_key, name FROM list_changes"
-        " WHERE list_name IN ('tag', 'collection')"
-    ):
-        names[list_name][key] = name
-
-    def as_listed(listed: dict[str, str | None]) -> Rename:
-        return lambda name: listed.get(name_key(name), tidy_name(name))
-
-    return {list_name: as_listed(listed) for list_name, listed in names.items()}
-
-
-def following_lists(
+def remember_lost(
     connection: sqlite3.Connection,
-) -> Callable[[ArtworkRecord], ArtworkRecord]:
-    """Return what gives a newly scanned artwork the names of the lists."""
-    renames = _following(connection)
+    list_name: EntryType,
+    before: Iterable[str],
+    after: Iterable[str],
+    now: int | None,
+) -> None:
+    """Remember which entry has the names now that an entry had before and lacks after,
+    or that none has."""
+    lost = {name_key(name) for name in before} - {name_key(name) for name in after}
+    connection.executemany(
+        "INSERT OR REPLACE INTO earlier_names (list_name, name_key, entry_id)"
+        " VALUES (?, ?, ?)",
+        [(list_name, key, now) for key in lost],
+    )
 
-    def follow(record: ArtworkRecord) -> ArtworkRecord:
-        for list_name, rename in renames.items():
-            record = renamed_record(record, list_name, rename)
-        return record
 
-    return follow
+def _all(names: Texts) -> list[str]:
+    return [one.text for one in names.values()]

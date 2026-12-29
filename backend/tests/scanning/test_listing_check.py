@@ -91,7 +91,8 @@ def test_share_that_fails_for_a_moment_loses_no_art(
 
     monkeypatch.setattr(scanner.os, "walk", fail_to_list)
     status = wait_for_scan_status(share, lambda status: status["status"] == "failed")
-    assert "Input/output error" in status["error"]
+    # The words of the system are for the log.
+    assert status["error"] == {"code": "scan-failed", "values": {}}
     assert share.get("/api/art").json() == before
 
     monkeypatch.setattr(scanner.os, "walk", walk)

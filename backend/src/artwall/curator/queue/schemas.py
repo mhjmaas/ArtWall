@@ -6,7 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from artwall.catalog.choices import Part
+from artwall.catalog.saving.choices import Part
 
 
 class CurateInput(BaseModel):

@@ -126,7 +126,7 @@ def test_asking_about_a_picture_keeps_it(client: TestClient, clock: Clock) -> No
     clock.time += 24 * HOUR
     gone = client.get(address)
     assert gone.status_code == 404
-    assert gone.json()["detail"]["kind"] == "picture-gone"
+    assert gone.json()["detail"]["code"] == "picture-gone"
 
 
 def test_a_saved_picture_does_not_wait_any_more(client: TestClient) -> None:
@@ -134,7 +134,7 @@ def test_a_saved_picture_does_not_wait_any_more(client: TestClient) -> None:
     saved(client, id)
     gone = client.get(f"{ADDRESS}/{id}")
     assert gone.status_code == 404
-    assert gone.json()["detail"]["kind"] == "picture-gone"
+    assert gone.json()["detail"]["code"] == "picture-gone"
 
 
 @pytest.mark.parametrize("works", [True, False])

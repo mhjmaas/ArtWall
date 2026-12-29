@@ -15,6 +15,7 @@ from pages.wall import wait_for_artwork
 from pages.wall_menu import curator_link, menu, open_menu
 from support.fake_source import Museum
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, SMALL_PHONE
+from support.told import refusal
 from support.waiting import next_frames
 
 FOUR_DAYS = 4 * 24 * 60 * 60
@@ -122,7 +123,7 @@ def test_an_action_is_sent_once_and_says_why_it_failed(
         next_frames(page)
         assert len(held) == 1
 
-        held[0].fulfill(status=500, json={"detail": "The disk is full."})
+        held[0].fulfill(status=500, json=refusal("request-left"))
 
         expect(menu(page).get_by_role("alert")).to_contain_text(
             "The Curator could not do that."
@@ -167,9 +168,10 @@ def test_all_of_it_shows_on_small_screens_while_the_curator_works(
     museum: Museum,
     screen: dict[str, int],
 ) -> None:
-    with curator_ready(
-        browser, art_root, tmp_path / "data", museum, screen=screen
-    ) as (page, _):
+    with curator_ready(browser, art_root, tmp_path / "data", museum, screen=screen) as (
+        page,
+        _,
+    ):
         start_run(page)
         open_wall(page)
         expect(menu(page).get_by_role("button", name="Pause")).to_be_visible()

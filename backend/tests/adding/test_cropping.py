@@ -148,7 +148,7 @@ def test_a_picture_of_10_by_10_can_only_be_kept_whole(client: TestClient) -> Non
     id = sent(client, as_file(Image.new("RGB", (10, 10), "red")))["id"]
     answer = save(client, id, crop={**WHOLE, "height": 0.5625})
     assert answer.status_code == 422
-    assert answer.json()["detail"]["kind"] == "crop-refused"
+    assert answer.json()["detail"]["code"] == "crop-refused"
     assert saved(client, id)["artwork"]["width"] == 10
 
 
@@ -265,7 +265,7 @@ def test_when_it_cannot_be_made_nothing_is_added(
         patch.setattr(Image.Image, "save", full)
         answer = save(client, id, crop=WHOLE)
     assert answer.status_code == 507
-    assert answer.json()["detail"]["kind"] == "own-disk-full"
+    assert answer.json()["detail"]["code"] == "own-disk-full"
     with monkeypatch.context() as patch:
         patch.setattr("artwall.adding.waiting.free_bytes", lambda _: 1000)
         assert save(client, id, crop=WHOLE).status_code == 507

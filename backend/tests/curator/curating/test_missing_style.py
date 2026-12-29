@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import Choices, chosen
-from support.curating import curated, details, edit, saving, searching
+from artwall.catalog.saving.choices import Choices, chosen
+from artwall.core.codes import told
+from support.curating import both_notes, curated, details, edit, saving, searching
 from support.fake_source import Museum
 from support.list_requests import change, lists
 from support.scripted_model import Script, Turn
@@ -56,12 +57,11 @@ def test_the_first_save_without_a_style_is_refused_and_one_with_a_reason_accepte
     assert "saved" in second
     work = details(client, signac)
     assert work["style"] is None
-    assert (
-        work["curators_notes"] == "Nothing clear. No style: It is a page of a letter."
-    )
-    assert work["curator_steps"][-2] == (
-        "The details did not pass Artwall’s check, so the Curator corrects them"
-    )
+    assert work["curators_notes"] == "Nothing clear."
+    assert work["artwalls_notes"] == [
+        told("no-style-fits", why="It is a page of a letter.")
+    ]
+    assert work["curator_steps"][-2] == told("details-not-accepted")
 
 
 def test_a_match_without_a_style_is_refused_as_well_and_keeps_the_match(
@@ -101,18 +101,17 @@ def test_it_is_refused_only_once_so_that_the_task_can_end(
     assert work["curators_notes"] == "Nothing clear."
 
 
-def test_the_reason_stays_in_notes_that_are_too_long(
+def test_the_reason_stands_below_notes_of_any_length(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     reason = "Nothing in the lists is close."
-    long = {"notes": "Looked at it. " * 42, "why_no_style": reason}
-    scripts.append(Script([without_style(**long)]))
+    notes = ("Looked at it. " * 42).strip()
+    scripts.append(Script([without_style(notes=notes, why_no_style=reason)]))
 
     curated(client, signac)
 
-    notes = details(client, signac)["curators_notes"]
-    assert len(notes) <= 600
-    assert notes.endswith(f" it. No style: {reason}")
+    below = [told("no-style-fits", why=reason)]
+    assert both_notes(client, signac) == (notes, below)
 
 
 def test_a_refused_save_keeps_the_one_before_it(
@@ -193,7 +192,7 @@ def test_nothing_is_refused_when_the_curator_may_use_no_styles(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     for style in lists(client)["styles"]:
-        change(client, "styles", name=style["name"], curator_may_use=False)
+        change(client, "styles", style["name"], curator_may_use=False)
     script = Script([without_style()])
     scripts.append(script)
 

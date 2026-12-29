@@ -179,3 +179,18 @@ def test_another_tv_at_a_new_address_becomes_a_frame_of_its_own(
         expect(tile(page, "Hallway")).to_contain_text("Connected")
         tile(page, "Hallway").click()
         expect(address(page)).to_have_value(hallway.address)
+
+
+def test_an_address_with_what_no_text_may_have_is_no_address(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The server refuses it for another reason than how it is written."""
+    with wall_with_frames(browser, tmp_path) as page:
+        open_frames(page)
+        address(page).fill("192.168.1.50\x07")
+        address(page).press("Enter")
+        expect(connection(page)).to_contain_text(
+            "This is not an address Remove the characters that cannot be shown."
+        )
+        expect(address(page)).to_have_attribute("aria-invalid", "true")
+        expect(button(page, "Try again")).to_have_count(0)

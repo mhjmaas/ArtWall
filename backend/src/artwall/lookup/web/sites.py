@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import httpx
 
-from artwall.lookup.settings import blank
-from artwall.lookup.source import WEBSITE, Source, web_url
+from artwall.lookup.sources.settings import blank
+from artwall.lookup.sources.source import WEBSITE, Source, web_url
 
 _SHARED = frozenset("ac co com edu gov net or org".split())
 """What stands before the country in names such as gallery.co.uk."""

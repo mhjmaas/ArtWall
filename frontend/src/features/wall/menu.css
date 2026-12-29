@@ -199,6 +199,30 @@
     border-block-start: 1.5px solid var(--surface-ink);
   }
 
+  /* Below each other, for choices with names of any length. */
+  .segments-stacked {
+    flex-direction: column;
+  }
+
+  .segments-stacked label {
+    height: auto;
+    min-height: 54px;
+    padding: 0 18px 1px;
+    justify-items: start;
+    font-size: 1.125rem;
+  }
+
+  .segments-stacked label + label {
+    border-inline-start: 0;
+    border-block-start: 1.5px solid var(--surface-ink);
+  }
+
+  /* Inside its row, because one around it would lie over the next one. */
+  .segments-stacked label:has(:focus-visible) {
+    outline-color: currentColor;
+    outline-offset: -6px;
+  }
+
   .menu-remark {
     margin: 8px 0 0;
     color: var(--surface-soft);

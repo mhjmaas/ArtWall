@@ -1,7 +1,8 @@
 /** The user's keys of WikiArt, which only the Artwall server keeps. */
 
-import { isRecord, requestValidated } from "@/lib/api";
-import { inPlainWords, isTold, type Told } from "@/lib/told";
+import { requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
+import { isTold, type Told } from "@/lib/told";
 import { isSource, type Source } from "./api";
 
 export const WIKIART_ID = "wikiart";
@@ -14,30 +15,30 @@ export interface Codes {
   secret_code: string;
 }
 
-const RESULTS = ["accepted", "refused", "unknown"] as const;
+const RESULTS = ["accepted", "refused"] as const;
 
-export interface CodesCheck {
-  /** Unknown when WikiArt did not tell, and the message says why. */
-  result: (typeof RESULTS)[number];
-  message: string;
+export type CodesCheck = (
+  | { result: (typeof RESULTS)[number] }
+  /** WikiArt did not tell, and the message says why. */
+  | { result: "unknown"; message: Told }
+) & {
   /** WikiArt as it is stored now. */
   source: Source;
-}
+};
 
-function isAnswer(
-  value: unknown,
-): value is { result: CodesCheck["result"]; message: Told; source: Source } {
+function isAnswer(value: unknown): value is CodesCheck {
   return (
     isRecord(value) &&
-    RESULTS.some((result) => result === value.result) &&
-    isTold(value.message) &&
+    (value.result === "unknown"
+      ? isTold(value.message)
+      : RESULTS.some((result) => result === value.result)) &&
     isSource(value.source)
   );
 }
 
 /** Have WikiArt check the keys. Those that work are stored, and switch it on. */
-export async function checkCodes(codes: Codes): Promise<CodesCheck> {
-  const answer = await requestValidated(
+export function checkCodes(codes: Codes): Promise<CodesCheck> {
+  return requestValidated(
     ADDRESS,
     {
       method: "PUT",
@@ -46,7 +47,6 @@ export async function checkCodes(codes: Codes): Promise<CodesCheck> {
     },
     isAnswer,
   );
-  return { ...answer, message: inPlainWords(answer.message) };
 }
 
 /** Remove the stored keys, which switches WikiArt off. */

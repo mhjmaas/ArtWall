@@ -1,12 +1,23 @@
 import { useRef, useState } from "react";
-import { reasonOf, RequestError } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf, RequestError } from "@/lib/requestErrors";
 import type { SavedFields } from "@/features/lookup/useSavedFields";
 import { useWebSearch, type WebSearchState } from "@/features/lookup/web/useWebSearch";
 import { removeSource, type Source } from "@/features/lookup/sources/api";
+import { messages } from "@/features/lookup/sources/messages";
 import { useContact, type Contact } from "./useContact";
 import { useLevelFields } from "./useLevelFields";
 import { useSourceForm, type SourceForm } from "./useSourceForm";
 import { useSourceList, type SourceListState } from "./useSourceList";
+
+/** What came of the last change. */
+type Done =
+  | "added"
+  | "saved"
+  | "contact-saved"
+  | "contact-removed"
+  | { removed: string };
 
 export interface SourcesState extends SourceListState {
   /** How Artwall reads the source that is open. */
@@ -15,11 +26,11 @@ export interface SourcesState extends SourceListState {
   contact: Contact;
   /** What is saved by leaving it on the level that is open. */
   fields: SavedFields;
-  /** What came of the last change, when that does not show by itself. */
+  /** What came of the last change, in words, when that does not show by itself. */
   told: string | null;
   remove: (source: Source) => void;
   removing: boolean;
-  /** Why the source could not be removed. */
+  /** Why the source could not be removed, in words. */
   removeError: string | null;
 }
 
@@ -33,23 +44,28 @@ export function useSources(
   onUp: () => void,
 ): SourcesState {
   const sources = useSourceList();
-  const [told, setTold] = useState<string | null>(null);
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const [done, setDone] = useState<Done | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [notRemoved, setNotRemoved] = useState<{
+    name: string;
+    reason: Error;
+  } | null>(null);
   const [seen, setSeen] = useState({ open, level });
   if (seen.open !== open || seen.level !== level) {
     setSeen({ open, level });
-    setRemoveError(null);
+    setNotRemoved(null);
     // What came of adding or removing a source is told on the way up from it.
     const wentUp = open && seen.open && level === null;
     if (!wentUp) {
-      setTold(null);
+      setDone(null);
     }
   }
 
   const web = useWebSearch();
   const contact = useContact((address) =>
-    setTold(address ? "Contact address saved." : "Contact address removed."),
+    setDone(address ? "contact-saved" : "contact-removed"),
   );
   const fields = useLevelFields(level, sources, web, contact);
 
@@ -57,7 +73,7 @@ export function useSources(
   levelRef.current = level;
 
   const form = useSourceForm(level, sources, (saved) => {
-    setTold(saved === "added" ? "Source added." : "Source saved.");
+    setDone(saved === "added" ? "added" : "saved");
     if (saved === "added") {
       onUp();
     }
@@ -65,13 +81,13 @@ export function useSources(
 
   const remove = async ({ id, name }: Source) => {
     setRemoving(true);
-    setRemoveError(null);
+    setNotRemoved(null);
     try {
       await removeSource(id);
     } catch (reason: unknown) {
       // Somebody else was faster.
       if (!(reason instanceof RequestError && reason.status === 404)) {
-        setRemoveError(`${name} could not be removed. ${reasonOf(reason)}`);
+        setNotRemoved({ name, reason: asError(reason) });
         return;
       }
     } finally {
@@ -84,7 +100,22 @@ export function useSources(
       onUp();
     }
     sources.change((all) => all.filter((one) => one.id !== id));
-    setTold(`${name} removed.`);
+    setDone({ removed: name });
+  };
+
+  const doneWords = (what: Done): string => {
+    switch (what) {
+      case "added":
+        return words.own.added;
+      case "saved":
+        return words.own.saved;
+      case "contact-saved":
+        return words.contact.saved;
+      case "contact-removed":
+        return words.contact.removed;
+      default:
+        return words.own.removed(what.removed);
+    }
   };
 
   return {
@@ -92,7 +123,7 @@ export function useSources(
     form: {
       ...form,
       change: (changed) => {
-        setTold(null);
+        setDone(null);
         form.change(changed);
       },
     },
@@ -101,17 +132,22 @@ export function useSources(
     fields: {
       ...fields,
       change: (name, value) => {
-        setTold(null);
+        setDone(null);
         fields.change(name, value);
       },
       put: (values) => {
-        setTold(null);
+        setDone(null);
         fields.put(values);
       },
     },
-    told,
+    told: done && doneWords(done),
     remove: (source) => void remove(source),
     removing,
-    removeError,
+    removeError:
+      notRemoved &&
+      words.own.notRemoved(
+        notRemoved.name,
+        reasonOf(notRemoved.reason, shared),
+      ),
   };
 }

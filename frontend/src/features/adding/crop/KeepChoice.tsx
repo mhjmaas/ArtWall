@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { Cropping } from "./useCrop";
 
 /** The choice between the whole picture and a crop. */
@@ -7,12 +9,13 @@ export default function KeepChoice({
   isPossible,
   turn,
 }: Pick<Cropping, "isOn" | "isPossible" | "turn">) {
+  const { choice } = useMessages(messages);
   const name = useId();
   return (
     <div
       className="segments crop-choice"
       role="radiogroup"
-      aria-label="What Artwall keeps"
+      aria-label={choice.label}
     >
       <label>
         <input
@@ -21,7 +24,7 @@ export default function KeepChoice({
           checked={!isOn}
           onChange={() => turn(false)}
         />
-        Whole picture
+        {choice.whole}
       </label>
       <label>
         <input
@@ -31,7 +34,7 @@ export default function KeepChoice({
           disabled={!isPossible}
           onChange={() => turn(true)}
         />
-        Crop to 16:9
+        {choice.crop}
       </label>
     </div>
   );

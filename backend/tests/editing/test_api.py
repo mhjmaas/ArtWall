@@ -10,13 +10,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from support.client import ClientFactory
 from support.edit_requests import SUNSET, USER, detail, save
+from support.told_codes import refused_fields
 
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
 FILE = {"type": "file"}
-YEAR = "Use a whole number from 1 to 2100."
-UNSHOWN = "Remove the characters that cannot be shown."
+YEAR = told("year-not-accepted", first=1, last=2100)
+UNSHOWN = told("characters-not-shown")
 DESCRIBED: dict[str, Any] = {
     "title": "Harbor",
     "artist": "Ada Painter",
@@ -58,8 +60,12 @@ def test_each_field_is_saved_with_the_user_as_its_origin(
     """What was not sent stays, and the artwork counts as checked."""
     before = detail(client)
     after = save(client, {field: value})
+    # In which language it was saved is told beside it.
+    texts = {**before["texts"], field: after["texts"].get(field)}
     assert after == {
         **before,
+        "texts": {part: one for part, one in texts.items() if one},
+        "title_language": after["texts"]["title"]["language"],
         field: stored,
         "curation_status": "checked-by-you",
         "origins": {**before["origins"], field: USER},
@@ -106,9 +112,9 @@ def test_an_untouched_kind_stays_unchosen(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
-        ({"title": " "}, {"title": "Enter a title."}),
-        ({"title": None}, {"title": "Enter a title."}),
-        ({"title": "x" * 501}, {"title": "Use at most 500 characters."}),
+        ({"title": " "}, {"title": told("title-missing")}),
+        ({"title": None}, {"title": told("title-missing")}),
+        ({"title": "x" * 501}, {"title": told("text-too-long", most=500)}),
         (
             {"title": "a\u0007b"},
             {"title": UNSHOWN},
@@ -118,8 +124,8 @@ def test_an_untouched_kind_stays_unchosen(client: TestClient) -> None:
             {"title": "a\ud800"},
             {"title": UNSHOWN},
         ),
-        ({"artist": 7}, {"artist": "Enter text."}),
-        ({"artist": "x" * 201}, {"artist": "Use at most 200 characters."}),
+        ({"artist": 7}, {"artist": told("text-expected")}),
+        ({"artist": "x" * 201}, {"artist": told("text-too-long", most=200)}),
         ({"year": 0}, {"year": YEAR}),
         ({"year": 2101}, {"year": YEAR}),
         (
@@ -131,28 +137,31 @@ def test_an_untouched_kind_stays_unchosen(client: TestClient) -> None:
             {"year": YEAR},
         ),
         ({"year": True}, {"year": YEAR}),
-        ({"style": "Doodles"}, {"style": "Choose a style from the list, or none."}),
-        ({"kind": "poster"}, {"kind": "Choose Art, AI image, or Other."}),
+        ({"style": "Doodles"}, {"style": told("style-not-in-list")}),
+        ({"kind": "poster"}, {"kind": told("kind-not-accepted")}),
         (
             {"description": "x" * 10_001},
-            {"description": "Use at most 10,000 characters."},
+            {"description": told("text-too-long", most=10_000)},
         ),
-        ({"tags": "sea"}, {"tags": "Enter a list of names."}),
-        ({"tags": ["x" * 101]}, {"tags": "Use at most 100 characters for a name."}),
-        ({"collections": [None]}, {"collections": "Enter text."}),
-        ({"tags": [str(n) for n in range(101)]}, {"tags": "Use at most 100 names."}),
+        ({"tags": "sea"}, {"tags": told("names-expected")}),
+        ({"tags": ["x" * 101]}, {"tags": told("name-too-long", most=100)}),
+        ({"collections": [None]}, {"collections": told("text-expected")}),
+        (
+            {"tags": [str(n) for n in range(101)]},
+            {"tags": told("too-many-names", most=100)},
+        ),
         (
             {"title": "", "year": -3},
             {
-                "title": "Enter a title.",
+                "title": told("title-missing"),
                 "year": YEAR,
             },
         ),
-        ({"favorite": True}, {"favorite": "Extra inputs are not permitted"}),
+        ({"favorite": True}, {"favorite": told("not-accepted")}),
     ],
 )
 def test_invalid_values_are_explained_for_each_field(
-    client: TestClient, changes: dict[str, Any], expected: dict[str, str]
+    client: TestClient, changes: dict[str, Any], expected: dict[str, ToldCode]
 ) -> None:
     """Nothing is saved as long as one field is not right."""
     artwork = detail(client)
@@ -162,9 +171,7 @@ def test_invalid_values_are_explained_for_each_field(
         content=json.dumps(changes),
         headers={"Content-Type": "application/json"},
     )
-    assert response.status_code == 422, response.text
-    told = {str(one["loc"][1]): one["msg"] for one in response.json()["detail"]}
-    assert told == expected
+    assert refused_fields(response) == expected
     assert detail(client) == artwork
 
 
@@ -184,9 +191,10 @@ def test_unknown_artwork_and_nothing_to_save(client: TestClient) -> None:
     """Both are errors that say so."""
     response = client.patch("/api/art/sha256:gone:gone.jpg", json={"title": "A"})
     assert response.status_code == 404
-    assert response.json()["detail"] == "Artwork not found"
+    assert response.json()["detail"] == told("artwork-not-found")
     response = client.patch(f"/api/art/{detail(client)['id']}", json={})
     assert response.status_code == 422
+    assert response.json()["detail"] == told("nothing-to-save")
 
 
 def test_edit_reaches_everything_without_a_rescan(client: TestClient) -> None:

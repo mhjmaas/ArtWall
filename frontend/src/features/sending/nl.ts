@@ -1,0 +1,71 @@
+import type { en } from "./en";
+
+export const nl: typeof en = {
+  button: {
+    send: "Sturen",
+    toFrame: "Naar Frame sturen",
+    again: "Opnieuw sturen",
+    to: "Sturen naar",
+    againTo: "Opnieuw sturen naar",
+    toNamed: (frame) => `Sturen naar ${frame}`,
+    againToNamed: (frame) => `Opnieuw sturen naar ${frame}`,
+    chooseAnother: "Een andere Frame kiezen",
+  },
+  choice: {
+    label: "Kies een Frame",
+    title: "Sturen naar",
+    notChosen: (why) => `De Frame kon niet worden gekozen. ${why}`,
+    hint: "De Frame die je kiest, wordt je favoriet. Artwall stuurt daar de volgende keer ook heen.",
+  },
+  panel: {
+    title: (frame) => `Naar ${frame} sturen`,
+    titleWithoutFrame: "Naar Frame sturen",
+    hint: "De afbeelding laat zien hoe het wordt.",
+    noFrame: "Er is nog geen Frame verbonden",
+    noFrameHint: "Je kunt al zien hoe een passe-partout staat.",
+    noMats:
+      "Deze Frame heeft geen passe-partouts, dus de rest van het scherm blijft zwart.",
+    matsUnknown:
+      "Deze Frame heeft nog niet verteld welke passe-partouts er zijn. Het werk begint daarom zonder.",
+    loadingMats: "De passe-partouts worden geladen…",
+    matsNotLoaded: (why) =>
+      `De passe-partouts konden niet worden geladen. ${why}`,
+    mat: "Passe-partout",
+    noMat: "Zonder",
+    mayDiffer: "Op de tv kan dit passe-partout er anders uitzien.",
+    color: "Kleur",
+    connect: "Frame verbinden",
+    sendNow: "Nu sturen",
+    sending: "Wordt gestuurd…",
+    checkAddress: "Adres controleren",
+    connectAgain: "Opnieuw verbinden",
+  },
+  notSent: (frame, title, advice) =>
+    `Het is niet naar ${frame} gestuurd. ${title}. ${advice}`,
+  matTypes: {
+    modernthin: "Smal",
+    modern: "Middel",
+    shadowbox: "Shadowbox",
+    modernwide: "Breed",
+    flexible: "Flexibel",
+  },
+  matColors: {
+    polar: "Polar",
+    warm: "Warm",
+    antique: "Antiek",
+    sand: "Zand",
+    apricot: "Abrikoos",
+    sage: "Salie",
+    seafoam: "Zeegroen",
+    turquoise: "Turkoois",
+    skyblue: "Hemelsblauw",
+    navy: "Marineblauw",
+    lavender: "Lavendel",
+    byzantine: "Paars",
+    redorange: "Roodoranje",
+    burgandy: "Bordeaux",
+    burgundy: "Bordeaux",
+    neutral: "Neutraal",
+    black: "Zwart",
+  },
+};

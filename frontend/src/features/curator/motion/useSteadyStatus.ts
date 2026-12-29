@@ -17,10 +17,12 @@ interface Held {
 /** Tell whether the places of works that are done are taken, or stay empty. A work that
  * is done leaves a moment before the next one is told. */
 function isFilled(told: QueueStatus, places: number): boolean {
+  // Those that it is at count in both.
+  const waiting = told.counts.waiting + (told.translating?.to_do ?? 0);
   return (
     told.state !== "working" ||
     told.busy.length >= places ||
-    told.counts.waiting <= told.busy.length
+    waiting <= told.busy.length
   );
 }
 

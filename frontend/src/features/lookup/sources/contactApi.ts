@@ -1,6 +1,7 @@
 /** The contact address that some sources receive, which the Artwall server keeps. */
 
-import { isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 
 const ADDRESS = "/api/lookup/contact";
 

@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef, type CSSProperties, type Ref } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import type { ToldCode } from "@/lib/language/codes/list";
+import { sharedMessages } from "@/lib/language/messages";
 import SendButton from "./SendButton";
 import type { Sender } from "./api";
+import { matName } from "./matName";
+import { messages } from "./messages";
 import { UNKNOWN_WIDTH, type Sending } from "./useSending";
 
 /** With more colors than this, their names would not fit any more. */
@@ -50,16 +55,17 @@ function Swatch({
 }
 
 function MatChoices({ sender, sending }: { sender: Sender; sending: Sending }) {
+  const { panel, matTypes, matColors } = useMessages(messages);
   const { matType, matColor, pending, chooseType, chooseColor } = sending;
   const id = useId();
   const unnamed = sender.mat_colors.length > NAMED_COLORS;
   return (
     <>
       <fieldset className="swatches" disabled={pending}>
-        <legend>Mat</legend>
+        <legend>{panel.mat}</legend>
         <Swatch
           group={`${id}-mat`}
-          label="None"
+          label={panel.noMat}
           checked={!matType}
           onChoose={() => chooseType(null)}
           className="swatch-picture"
@@ -68,7 +74,7 @@ function MatChoices({ sender, sending }: { sender: Sender; sending: Sending }) {
           <Swatch
             key={typeId}
             group={`${id}-mat`}
-            label={name}
+            label={matName({ id: typeId, name }, matTypes)}
             checked={matType?.id === typeId}
             onChoose={() => chooseType(typeId)}
             className="swatch-picture"
@@ -81,7 +87,7 @@ function MatChoices({ sender, sending }: { sender: Sender; sending: Sending }) {
       </fieldset>
       {matType?.width_percent === null && (
         <p className="send-note" role="status">
-          This mat may look different on the TV.
+          {panel.mayDiffer}
         </p>
       )}
       {sender.mat_types.length > 0 && (
@@ -90,16 +96,16 @@ function MatChoices({ sender, sending }: { sender: Sender; sending: Sending }) {
           disabled={pending}
         >
           <legend>
-            Color
+            {panel.color}
             {unnamed && matType && matColor && (
-              <span aria-hidden="true">{matColor.name}</span>
+              <span aria-hidden="true">{matName(matColor, matColors)}</span>
             )}
           </legend>
           {sender.mat_colors.map(({ id: colorId, name, value }) => (
             <Swatch
               key={colorId}
               group={`${id}-color`}
-              label={name}
+              label={matName({ id: colorId, name }, matColors)}
               unnamed={unnamed}
               checked={matType !== undefined && matColor?.id === colorId}
               onChoose={() => chooseColor(colorId)}
@@ -113,9 +119,10 @@ function MatChoices({ sender, sending }: { sender: Sender; sending: Sending }) {
 }
 
 function CancelButton({ sending }: { sending: Sending }) {
+  const { forms } = useMessages(sharedMessages);
   return (
     <button type="button" className="button" onClick={sending.cancel}>
-      Cancel
+      {forms.cancel}
     </button>
   );
 }
@@ -128,17 +135,23 @@ interface SendActionProps {
 
 /** Sends the artwork as it is shown, or leads to connecting a Frame first. */
 function SendNowButton({ sending, onSetUp }: SendActionProps) {
+  const shared = useMessages(sharedMessages);
+  const { panel } = useMessages(messages);
   const { frame, sender, pending, sendProblem, send } = sending;
   if (!frame) {
     return (
       <SendButton dot={false} onPress={onSetUp}>
-        Connect your Frame
+        {panel.connect}
       </SendButton>
     );
   }
   return (
     <SendButton busy={pending} unavailable={!sender} onPress={send}>
-      {pending ? "Sending…" : sendProblem ? "Try again" : "Send now"}
+      {pending
+        ? panel.sending
+        : sendProblem
+          ? shared.tryAgain
+          : panel.sendNow}
     </SendButton>
   );
 }
@@ -154,14 +167,17 @@ export function SendLedge(props: SendActionProps) {
 }
 
 /** What can be done about a problem at the Frames in Settings. */
-const SETUP_WAYS: Partial<Record<string, string>> = {
-  silent: "Check its address",
-  "other-tv": "Check its address",
-  forgotten: "Connect it again",
+const SETUP_WAYS: Partial<
+  Record<ToldCode["code"], "checkAddress" | "connectAgain">
+> = {
+  "frame-silent": "checkAddress",
+  "other-tv-at-address": "checkAddress",
+  "frame-forgot-artwall": "connectAgain",
 };
 
 /** Why the artwork was not sent. The mat is kept. */
 function SendProblem({ sending, onSetUp }: SendActionProps) {
+  const { panel } = useMessages(messages);
   const { sendProblem: problem } = sending;
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -169,7 +185,7 @@ function SendProblem({ sending, onSetUp }: SendActionProps) {
       boxRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [problem]);
-  const way = problem && SETUP_WAYS[problem.kind];
+  const way = problem?.code && SETUP_WAYS[problem.code];
   return (
     problem && (
       <div ref={boxRef} role="alert" className="connection-box" data-trouble>
@@ -180,7 +196,7 @@ function SendProblem({ sending, onSetUp }: SendActionProps) {
           <b>{problem.title}</b> <small>{problem.advice}</small>
           {way && (
             <button type="button" className="text-link" onClick={onSetUp}>
-              {way}
+              {panel[way]}
             </button>
           )}
         </div>
@@ -195,6 +211,8 @@ export default function SendPanel({
   onSetUp,
   ref,
 }: SendActionProps & { ref?: Ref<HTMLElement> }) {
+  const shared = useMessages(sharedMessages);
+  const { panel } = useMessages(messages);
   const headingId = useId();
   const { frame, sender, error, retry, cancel, matsNote } = sending;
   return (
@@ -216,31 +234,31 @@ export default function SendPanel({
           id={headingId}
           className="m-0 text-[1.6875rem] font-bold leading-[1.12] tracking-[-0.015em] text-balance"
         >
-          {frame ? `Send to the ${frame.name}` : "Send to Frame"}
+          {frame ? panel.title(frame.name) : panel.titleWithoutFrame}
         </h1>
         <p className="mb-0 mt-1.5 text-(--surface-soft)">
-          The picture shows how it will look.
+          {panel.hint}
         </p>
         {!frame && sender && (
           <p className="send-unconnected">
-            <b>No Frame is connected yet</b>
-            You can already see how a mat looks.
+            <b>{panel.noFrame}</b>
+            {panel.noFrameHint}
           </p>
         )}
         {frame && matsNote === "none" && (
           <p role="status" className="send-note">
-            This Frame offers no mats, so the rest of its screen stays black.
+            {panel.noMats}
           </p>
         )}
         {frame && matsNote === "unknown" && (
           <p role="status" className="send-note">
-            This Frame has not told its mats yet, so the work starts without one.
+            {panel.matsUnknown}
           </p>
         )}
         {sender && <MatChoices sender={sender} sending={sending} />}
         {!sender && !error && (
           <p role="status" className="appears-delayed mb-0 mt-4.5">
-            Loading the mats…
+            {panel.loadingMats}
           </p>
         )}
         {error && (
@@ -255,7 +273,7 @@ export default function SendPanel({
                 retry();
               }}
             >
-              Try again
+              {shared.tryAgain}
             </button>
           </div>
         )}

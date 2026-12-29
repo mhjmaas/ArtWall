@@ -9,8 +9,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from artwall.curator import workbench
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.asking_again import DOWN, SNOW, STILL_SILENT, then, told_again
 from support.by_artist import (
     ARTIST,
@@ -24,7 +25,7 @@ from support.by_artist import (
     searching_like,
 )
 from support.client import rescan
-from support.curating import curated, details, saving, searching
+from support.curating import both_notes, curated, details, saving, searching
 from support.curator_runs import artwork_id
 from support.fake_source import Answer, InTurns, Museum
 from support.fake_wikidata import Wikidata
@@ -67,11 +68,14 @@ def test_a_recognized_picture_is_not_overruled_without_a_second_thought(
 
 
 @pytest.mark.parametrize(
-    ("why", "told"),
+    ("why", "said"),
     [
-        ("Other trees", "but the Curator disagrees: Other trees."),
-        (None, "but the Curator found no clear match and gave no reason."),
-        (" ", "but the Curator found no clear match and gave no reason."),
+        (
+            "Other trees",
+            told("curator-disagrees", source="Wikidata", why="Other trees"),
+        ),
+        (None, told("curator-disagrees-without-reason", source="Wikidata")),
+        (" ", told("curator-disagrees-without-reason", source="Wikidata")),
     ],
 )
 def test_a_second_no_is_kept_and_the_notes_tell_why(
@@ -79,7 +83,7 @@ def test_a_second_no_is_kept_and_the_notes_tell_why(
     scripts: list[Script],
     winter: str,
     why: str | None,
-    told: str,
+    said: ToldCode,
 ) -> None:
     """A reason with the first save is no second thought."""
     saves = [saving(why_not_the_same=why)] * 2
@@ -91,9 +95,7 @@ def test_a_second_no_is_kept_and_the_notes_tell_why(
     first, second = script.answers[1:]
     assert refused_for_the_picture(first)
     assert "saved" in second
-    assert details(client, winter)["curators_notes"] == (
-        f"Nothing clear. Artwall recognized the work in a picture from Wikidata, {told}"
-    )
+    assert both_notes(client, winter) == ("Nothing clear.", [said])
 
 
 def test_a_model_without_pictures_is_told_to_save_it(
@@ -159,15 +161,16 @@ def test_a_work_that_a_silent_source_has_is_refused_at_once_with_what_it_found(
     assert list(second) == ["saved"]
 
 
-def test_long_reasons_leave_room_for_the_notes(
+def test_long_reasons_are_shortened_and_take_no_room_of_the_notes(
     client: TestClient, scripts: list[Script], winter: str, museum_only: Museum
 ) -> None:
-    long = "Every tree stands in another place than in the picture. " * 3
+    notes = ("Looked at it. " * 42).strip()
+    long = "Every tree stands in another place than in the picture. " * 9
     given = {
         "style": None,
         "why_no_style": long,
         "why_not_the_same": long,
-        "notes": "Looked at it. " * 42,
+        "notes": notes,
     }
     save: Turn = saving(**given)
     museum_only.answers["/search"] = InTurns([Answer({"data": [SNOW]}), DOWN])
@@ -177,11 +180,16 @@ def test_long_reasons_leave_room_for_the_notes(
 
     curated(client, winter)
 
-    notes = details(client, winter)["curators_notes"]
-    assert len(notes) <= 600
-    assert notes.startswith("Looked at it. Looked at it.")
-    for told in ("Curator disagrees: Every", STILL_SILENT, "No style: Every"):
-        assert told in notes
+    why = ("Every tree stands in another place than in the picture. " * 3).strip()
+    assert len(why) <= 200
+    assert both_notes(client, winter) == (
+        notes,
+        [
+            told("curator-disagrees", source="Museum", why=why),
+            STILL_SILENT,
+            told("no-style-fits", why=why),
+        ],
+    )
 
 
 @pytest.mark.parametrize("sees", [True, False], ids=["sees pictures", "sees none"])
@@ -231,4 +239,6 @@ def test_near_the_end_of_the_task_nothing_is_refused(
     curated(client, winter)
 
     assert "saved" in script.answers[1]
-    assert "gave no reason" in details(client, winter)["curators_notes"]
+    assert details(client, winter)["artwalls_notes"] == [
+        told("curator-disagrees-without-reason", source="Wikidata")
+    ]

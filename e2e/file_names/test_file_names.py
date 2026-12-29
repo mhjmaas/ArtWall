@@ -8,9 +8,11 @@ from typing import Any
 from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from pages.first_setup import first_visit
+from pages.language import speak, words_in
 from pages.setup import folder_row, opened_setup
 from support.files import hang_paintings, make_image
 from support.folder_walls import PHONE
+from support.told import refusal
 
 
 def switch(page: Page) -> Locator:
@@ -92,7 +94,7 @@ def test_a_switch_that_could_not_be_saved_goes_back_and_says_so(
 ) -> None:
     def refuse(route: Route) -> None:
         if route.request.method == "PUT":
-            route.fulfill(status=500, json={"detail": "The disk is full."})
+            route.fulfill(status=500, json=refusal("own-disk-full"))
         else:
             route.continue_()
 
@@ -101,7 +103,8 @@ def test_a_switch_that_could_not_be_saved_goes_back_and_says_so(
         switch(page).click()
 
         expect(page.get_by_role("alert")).to_have_text(
-            "This could not be changed. The disk is full."
+            "This could not be changed. Artwall’s own disk is almost full. Make room on"
+            " the disk where Artwall keeps its catalog, and try again."
         )
         expect(switch(page)).not_to_be_checked()
         expect(folder_row(page, "Albums")).to_be_visible()
@@ -113,14 +116,41 @@ def test_when_it_does_not_load_it_can_be_tried_again(
     with opened_setup(browser, art_root, tmp_path / "data") as page:
         page.route(
             "**/api/file-names",
-            lambda route: route.fulfill(status=500, json={"detail": "No luck."}),
+            lambda route: route.fulfill(status=500, json=refusal("own-disk-full")),
         )
         page.reload()
         problem = page.get_by_role("alert").filter(has_text="reads file names")
-        expect(problem).to_contain_text("No luck.")
+        expect(problem).to_contain_text("Artwall’s own disk is almost full.")
 
         page.unroute("**/api/file-names")
         problem.get_by_role("button", name="Try again").click()
 
         expect(switch(page)).to_be_visible()
         expect(problem).to_have_count(0)
+
+
+def test_in_dutch_no_english_is_left(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    hang_paintings(art_root, 1)
+    count = "van je 4 afbeeldingen heeft een naam zoals “Paul Klee - Garden 000 (1901)"
+    detail = f"1 {count}.png”. Wat je zelf invult, gaat altijd voor."
+
+    with opened_setup(browser, art_root, tmp_path / "data") as page:
+        speak(page, "nl")
+        page.reload(wait_until="domcontentloaded")
+        row = page.locator(".pick-row")
+        read = page.get_by_role("checkbox")
+
+        expect(read).to_be_visible()
+        name = "De kunstenaar, de titel en het jaar uit bestandsnamen lezen"
+        assert words_in(row) == {name, detail}
+        read.check()
+        expect(row).to_contain_text(
+            f"{detail} Als je dit uitzet, blijft wat er gelezen is."
+        )
+        page.route("**/api/file-names", lambda route: route.fulfill(status=500))
+        read.click()
+        expect(page.get_by_role("alert")).to_have_text(
+            "Dit kon niet worden veranderd. Het verzoek is mislukt (500)."
+        )

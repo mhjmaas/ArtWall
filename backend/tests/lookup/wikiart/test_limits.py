@@ -43,8 +43,9 @@ def test_a_spent_hour_tells_when_wikiart_can_be_asked_again(
 
     assert spent.status_code == 503
     detail = spent.json()["detail"]
-    assert detail["text"] == "WikiArt can be asked again at {time}."
-    assert 3_500 < detail["time"] - time.time() <= 3_600
+    assert detail["code"] == "source-spent"
+    assert detail["values"]["source"] == "WikiArt"
+    assert 3_500 < detail["values"]["again_at"] - time.time() <= 3_600
     assert 3_500 < int(spent.headers["Retry-After"]) <= 3_601
     assert client.get(cow["picture_url"]).status_code == 200
     assert ask_wikiart(client, "yellow cow")[0]["title"] == cow["title"]
@@ -61,7 +62,7 @@ def test_results_stay_when_the_hour_ends_before_their_details(
 
     details = client.post(f"/api/lookup/results/{port['reference']}/details")
     assert details.status_code == 503
-    assert details.json()["detail"]["text"] == "WikiArt can be asked again at {time}."
+    assert details.json()["detail"]["code"] == "source-spent"
 
 
 def test_after_ten_checks_the_keys_wait(client: TestClient, wikiart: WikiArt) -> None:
@@ -69,8 +70,8 @@ def test_after_ten_checks_the_keys_wait(client: TestClient, wikiart: WikiArt) ->
         assert give_keys(client, "wrong")["result"] == "refused"
     answer = give_keys(client)
     assert answer["result"] == "unknown"
-    assert answer["message"]["text"] == "WikiArt can check keys again at {time}."
-    assert answer["message"]["time"] > time.time()
+    assert answer["message"]["code"] == "keys-checks-spent"
+    assert answer["message"]["values"]["again_at"] > time.time()
     assert len(wikiart.requests) == 10
 
 
@@ -80,4 +81,4 @@ def test_a_test_of_the_source_tells_the_time_too(client: TestClient) -> None:
     given = {"id": "wikiart", "words": "port", "per_hour": 1}
     answer = client.post("/api/sources/test", json=given).json()
     assert answer["problem"] == "busy"
-    assert answer["message"]["text"] == "WikiArt can be asked again at {time}."
+    assert answer["message"]["code"] == "source-spent"

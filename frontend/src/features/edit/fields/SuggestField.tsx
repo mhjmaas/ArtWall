@@ -7,19 +7,44 @@ import {
   type ComponentProps,
   type KeyboardEvent,
 } from "react";
-import { nameKey, searchable, tidyName, wordFinder } from "@/lib/searchText";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "@/features/edit/messages";
+import OtherName from "@/components/OtherName";
+import {
+  listedName,
+  spellingOf,
+  type KnownList,
+} from "@/features/edit/editRules";
+import { nameFinder, onScreenFirst, type NameMatch } from "@/lib/nameMatches";
+import { searchable, tidyName } from "@/lib/searchText";
 
 // More than fit, and few enough to draw for every letter that is typed.
 const MAX_FOUND = 50;
 const NONE: string[] = [];
 
-/** Find names by the rule of the search, those that start with the words first. */
-function findNames(names: string[], query: string): string[] {
+interface Suggestion extends NameMatch {
+  name: string;
+  label: string;
+}
+
+/** Find names by the rule of the search: those that start with the words first, and those
+ * that only have them in another language last. */
+function findNames(
+  { names, alsoCalled }: KnownList,
+  query: string,
+): Suggestion[] {
   const start = searchable(tidyName(query));
-  const found = names.filter(wordFinder(query));
-  const starting = found.filter((name) => searchable(name).startsWith(start));
-  const first = new Set(starting);
-  return [...starting, ...found.filter((name) => !first.has(name))];
+  const find = nameFinder(query);
+  const starting: Suggestion[] = [];
+  const others: Suggestion[] = [];
+  for (const name of names) {
+    const match = find(name, alsoCalled.get(name));
+    if (match) {
+      const starts = searchable(name).startsWith(start);
+      (starts ? starting : others).push({ ...match, name, label: name });
+    }
+  }
+  return [...starting, ...onScreenFirst(others)];
 }
 
 interface SuggestFieldProps extends Pick<
@@ -37,7 +62,7 @@ interface SuggestFieldProps extends Pick<
   value: string;
   onChange: (value: string) => void;
   /** The names to suggest, in order. */
-  names: string[];
+  known: KnownList;
   /** Names that are only like what was typed, to suggest after those that have it. */
   alike?: string[];
   /** A name was chosen from the list. Otherwise it is the new value. */
@@ -55,7 +80,7 @@ interface SuggestFieldProps extends Pick<
 export default function SuggestField({
   value,
   onChange,
-  names,
+  known,
   alike = NONE,
   onChoose = onChange,
   closed = false,
@@ -65,6 +90,7 @@ export default function SuggestField({
   readOnly,
   ...input
 }: SuggestFieldProps) {
+  const { suggestions } = useMessages(messages);
   const listId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   // "all" was asked for without typing, whatever is in the field.
@@ -72,27 +98,33 @@ export default function SuggestField({
   // By its name, because more names can arrive while one is active.
   const [activeName, setActiveName] = useState<string | null>(null);
 
-  const options = useMemo(() => {
+  const options = useMemo((): Suggestion[] => {
     if (shown === "none") {
       return [];
     }
     const typed = shown === "all" ? "" : tidyName(value);
-    const found = findNames(names, typed);
+    const found = findNames(known, typed);
     const first = closed ? found : found.slice(0, MAX_FOUND);
     // Those for the letters before stay until the next ones arrive.
     const others = shown === "all" ? NONE : alike;
-    const listed = [...new Set([...first, ...others])];
-    const exact = names.some((name) => nameKey(name) === nameKey(typed));
-    if (listed.length === 1 && listed[0] === typed && !addLabel) {
+    const there = new Set(first.map(({ name }) => name));
+    const listed: Suggestion[] = [
+      ...first,
+      ...others
+        .filter((name) => !there.has(name))
+        .map((name) => ({ name, label: name })),
+    ];
+    const exact = listedName(typed, known) !== undefined;
+    if (listed.length === 1 && listed[0].name === typed && !addLabel) {
       return [];
     }
     return [
-      ...listed.map((name) => ({ name, label: name })),
+      ...listed,
       ...(addLabel && typed && !exact
         ? [{ name: typed, label: addLabel(typed) }]
         : []),
     ];
-  }, [shown, names, alike, value, closed, addLabel]);
+  }, [shown, known, alike, value, closed, addLabel]);
   const open = options.length > 0;
   const active = options.findIndex(({ name }) => name === activeName);
 
@@ -110,9 +142,7 @@ export default function SuggestField({
   const showAll = () => {
     if (!readOnly) {
       setShown("all");
-      setActiveName(
-        names.find((name) => nameKey(name) === nameKey(value)) ?? null,
-      );
+      setActiveName(spellingOf(value, known.names) ?? null);
     }
   };
   const choose = (name: string) => {
@@ -191,12 +221,12 @@ export default function SuggestField({
           ref={listRef}
           id={listId}
           role="listbox"
-          aria-label="Suggestions"
+          aria-label={suggestions}
           className="suggest-list"
           // The field keeps the focus, and an on-screen keyboard stays.
           onMouseDown={(event) => event.preventDefault()}
         >
-          {options.map(({ name, label }, index) => (
+          {options.map(({ name, label, otherName }, index) => (
             <li
               key={label}
               id={`${listId}-${index}`}
@@ -205,6 +235,7 @@ export default function SuggestField({
               onClick={() => choose(name)}
             >
               {label}
+              {otherName && <OtherName {...otherName} />}
             </li>
           ))}
         </ul>

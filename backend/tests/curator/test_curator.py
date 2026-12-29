@@ -14,17 +14,17 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from artwall.curator.connection import Connection, Limits
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curator import (
     NOT_TESTED,
     PICTURES_MISSED,
-    TESTING,
     Curator,
     TryOut,
 )
-from artwall.curator.store import ModelStore
+from artwall.curator.model.connection import Connection, Limits
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import Line, TrialResult
 from artwall.curator.task import Task, TaskOutcome
-from artwall.curator.trial import Line, TrialResult
 from support.client import rescan
 from support.curator_runs import artwork_id, connected_to, stored
 from support.scripted_model import Script
@@ -65,8 +65,8 @@ def test_the_steps_of_the_latest_task_are_kept_with_its_artwork(
     asyncio.run(working.run(curating(signac)))
     replaced = client.get(f"/api/art/{signac}").json()["curator_steps"]
 
-    assert kept == ["Read the details of “Paul Signac La Rochelle”"]
-    assert replaced == ["Found 1 work for “rochelle”"]
+    assert kept == [told("details-read", title="Paul Signac La Rochelle")]
+    assert replaced == [told("works-found-for", works=1, words="rochelle")]
 
 
 def test_the_kept_steps_survive_a_scan_of_a_renamed_file(
@@ -82,7 +82,7 @@ def test_the_kept_steps_survive_a_scan_of_a_renamed_file(
 
     renamed = artwork_id(client, "La Rochelle.jpg")
     assert client.get(f"/api/art/{renamed}").json()["curator_steps"] == [
-        "Read the details of “Paul Signac La Rochelle”"
+        told("details-read", title="Paul Signac La Rochelle")
     ]
 
 
@@ -160,12 +160,14 @@ def test_a_model_that_was_never_tested_is_tested_once_before_it_works(
         try_out=trying("answers", "tools", "pictures", tried=tried),
     )
     task = Task(name="Looking", goal="Look.", request="Go.", tools=("look_at_picture",))
-    told: list[str | None] = []
+    now: list[ToldCode | None] = []
 
     async def run_two() -> list[TaskOutcome]:
         return await asyncio.gather(
             *(
-                working.run(task, on_doing=lambda now: told.append(now and now.text))
+                working.run(
+                    task, on_doing=lambda doing: now.append(doing and doing.told)
+                )
                 for _ in range(2)
             )
         )
@@ -173,7 +175,7 @@ def test_a_model_that_was_never_tested_is_tested_once_before_it_works(
     outcomes = asyncio.run(run_two())
 
     assert len(tried) == 1
-    assert told == [TESTING, None]
+    assert now == [told("testing-model"), None]
     assert [script.offered[0] for script in scripts] == [["look_at_picture"]] * 2
     assert all(outcome.steps == () for outcome in outcomes)
     test = store.get().test

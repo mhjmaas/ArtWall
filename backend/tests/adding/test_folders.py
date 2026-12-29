@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import USER
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.files import file_snapshot, make_image
 from support.pictures_to_add import (
@@ -85,10 +86,7 @@ def test_a_kind_is_needed_where_nobody_marked_the_folder(
     id = sent(client, picture())["id"]
     answer = save(client, id, "Albums", None)
     assert answer.status_code == 422
-    assert answer.json()["detail"] == {
-        "kind": "kind-missing",
-        "message": "Choose what this picture is. Nobody marked its folder yet.",
-    }
+    assert answer.json()["detail"] == told("kind-missing")
     assert file_snapshot(settings.art_root) == before
     assert saved(client, id, "Albums", "art")["artwork"]["kind"] == "art"
     assert marks(client)["Albums"] is None
@@ -106,7 +104,7 @@ def test_a_folder_that_scans_would_not_find_art_in_is_refused(
     before = file_snapshot(settings.art_root.parent / "art")
     answer = save(client, sent(client, picture())["id"], folder)
     assert answer.status_code == 422
-    assert answer.json()["detail"]["kind"] == "folder-refused"
+    assert answer.json()["detail"]["code"] == "folder-refused"
     assert file_snapshot(settings.art_root.parent / "art") == before
 
 
@@ -116,11 +114,9 @@ def test_a_folder_that_is_gone_is_not_made_again(
     id = sent(client, picture())["id"]
     answer = save(client, id, "By Museum/Mauritshuis")
     assert answer.status_code == 409
-    assert answer.json()["detail"] == {
-        "kind": "folder-gone",
-        "message": "“Mauritshuis” is not there now. Its drive may not be connected."
-        " Choose another folder, or try again.",
-    }
+    assert answer.json()["detail"] == told(
+        "folder-gone", folder="By Museum/Mauritshuis"
+    )
     assert not (settings.art_root / "By Museum").exists()
 
 

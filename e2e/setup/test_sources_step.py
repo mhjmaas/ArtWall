@@ -36,7 +36,7 @@ def test_adding_wikiart_with_its_keys(
     with first_visit(browser, art_root, data, screen, wikiart.base) as page:
         go_to(page, "sources")
         expect(heading(page)).to_have_text(ASKED)
-        expect(step_count(page)).to_have_text("Step 4 of 6")
+        expect(step_count(page)).to_have_text("Step 5 of 7")
         expect(
             page.get_by_text("When you edit a work, Artwall can look")
         ).to_be_visible()

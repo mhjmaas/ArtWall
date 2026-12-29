@@ -19,9 +19,13 @@ export function searchable(text: string): string {
     .replace(/[øłđæœß]/g, (letter) => PLAIN_LETTERS[letter]);
 }
 
+/** The words of a search, which all have to be found. */
+export const searchWords = (query: string): string[] =>
+  searchable(query).split(/\s+/).filter(Boolean);
+
 /** Make a test for names that have all words of a search, as the wall has it. */
 export function wordFinder(query: string): (name: string) => boolean {
-  const words = searchable(query).split(/\s+/).filter(Boolean);
+  const words = searchWords(query);
   if (words.length === 0) {
     return () => true;
   }

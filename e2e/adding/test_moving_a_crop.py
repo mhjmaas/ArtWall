@@ -282,6 +282,10 @@ def test_the_motion(browser: Browser, art_root: Path, tmp_path: Path) -> None:
     with wall_to_add_to(browser, art_root, tmp_path, **options) as page:
         add(page, four_colors(TALL))
         hung(page).wait_for()
+        # The Frame comes closer first.
+        page.wait_for_function(
+            "document.getAnimations().every((one) => one.playState !== 'running')"
+        )
 
         frame = the_frame(page).bounding_box()
         crop = choice(page, "Crop to 16:9")

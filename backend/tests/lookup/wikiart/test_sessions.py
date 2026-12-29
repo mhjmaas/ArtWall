@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from artwall.lookup.source import Codes
+from artwall.lookup.sources.source import Codes
 from artwall.lookup.wikiart.sessions import KeysRefusedError, Sessions
 
 KEYS = Codes("access", "secret")

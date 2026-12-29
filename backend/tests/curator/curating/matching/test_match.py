@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import MUSEUM_LINK, curated, details, saving, searching
 from support.scripted_model import Script
 
@@ -43,7 +44,10 @@ def test_with_a_match_the_title_artist_and_year_come_from_the_result(
     )
     for field in ("title", "artist", "year"):
         assert work["origins"][field] == museum_origin(1)
-    assert "Searched Museum 1 for “Signac La Rochelle”" in work["curator_steps"]
+    assert (
+        told("source-searched", source="Museum 1", words="Signac La Rochelle")
+        in work["curator_steps"]
+    )
 
 
 def test_without_a_match_the_details_stay_and_the_candidates_are_kept(
@@ -69,7 +73,7 @@ def test_without_a_match_the_details_stay_and_the_candidates_are_kept(
 
     assert ended == {
         "result": "unable-to-match",
-        "message": "Unable to match. The notes say why.",
+        "message": told("no-match-found"),
     }
     work = details(client, signac)
     assert (work["title"], work["artist"], work["year"]) == (

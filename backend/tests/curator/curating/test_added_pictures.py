@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import EVERYTHING, Choices, chosen
+from artwall.catalog.saving.choices import EVERYTHING, Choices, chosen
 from support.curating import LA_ROCHELLE, curated, details, saving, searching
 from support.fake_source import Museum
 from support.lookup_requests import look_up

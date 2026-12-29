@@ -1,7 +1,7 @@
 /** The tabs of the filter drawer, with the options in each. */
 
 import type { ReactNode } from "react";
-import { TAB_NAMES, type TabSummary } from "./DrawerTabs";
+import type { TabSummary } from "./DrawerTabs";
 import { folderOptions, type Option } from "@/features/filters/lib/drawerOptions";
 import type { DrawerView } from "@/features/filters/lib/drawerView";
 import {
@@ -12,10 +12,11 @@ import {
   toggleKind,
   toggleName,
   toggleStatus,
-  type FilterKind,
+  type ListedKind,
   type NamedKind,
 } from "@/features/filters/lib/filterChoices";
-import type { CollectionChoice, FilterOptions } from "@/lib/filterOptions";
+import type { CollectionOption } from "@/lib/api";
+import type { FilterOptions } from "@/lib/filterOptions";
 import FolderBrowser from "./FolderBrowser";
 import { matchColumns } from "./matchColumns";
 import MatchList, { type MatchColumn } from "./MatchList";
@@ -23,7 +24,10 @@ import OptionList from "./OptionList";
 import OptionRow from "./OptionRow";
 import type { OptionLists } from "@/features/filters/hooks/useOptionLists";
 import type { TitleMatches } from "@/features/filters/hooks/useTitleMatches";
-import { parentOf } from "@/lib/wallSections";
+import type { FilterWords } from "@/features/filters/messages";
+import type { SharedMessages } from "@/lib/language/messages";
+import { parentOf } from "@/lib/folderPaths";
+import type { FilterCalls } from "@/lib/nameFilters";
 import type { FilterState } from "@/lib/wallState";
 
 /** One kind of filter. Another kind needs one more of these. */
@@ -37,6 +41,11 @@ interface TabsProps {
   lists: OptionLists;
   titles: TitleMatches;
   filters: FilterState;
+  /** What those are called that can end in an ID. */
+  called: FilterCalls;
+  langOf: (language: string) => string | undefined;
+  words: FilterWords;
+  sharedWords: SharedMessages;
   view: DrawerView;
   sheet: boolean;
   narrow: boolean;
@@ -54,6 +63,10 @@ export function drawerTabs({
   lists,
   titles,
   filters,
+  called,
+  langOf,
+  words,
+  sharedWords,
   view,
   sheet,
   narrow,
@@ -63,13 +76,14 @@ export function drawerTabs({
   onWordsUsed,
   onOpenDetail,
 }: TabsProps): DrawerTab[] {
+  const { labels } = sharedWords;
   const query = filters.query.trim();
-  const active = activeFilterList(filters);
+  const active = activeFilterList(filters, labels, called);
   const rowHeight = sheet ? 48 : 44;
 
   /** Change a filter. Words that found an option have done their work then. */
   const choose = (next: FilterState, change?: Partial<DrawerView>) => {
-    const chosen = activeFilterList(next).find((filter) =>
+    const chosen = activeFilterList(next, labels, called).find((filter) =>
       active.every((other) => other.id !== filter.id),
     );
     if (!query || !chosen) {
@@ -87,7 +101,7 @@ export function drawerTabs({
   };
   const toggles = {
     favorites: () => choose(toggleFavorites(filters)),
-    collection: (collection: CollectionChoice) =>
+    collection: (collection: CollectionOption) =>
       choose(toggleCollection(filters, collection)),
     folder: (folder: string) =>
       choose(toggleFolder(filters, folder), { openFolder: parentOf(folder) }),
@@ -96,14 +110,14 @@ export function drawerTabs({
   };
 
   const optionList = <T,>(
-    kind: FilterKind,
+    kind: ListedKind,
     found: Option<T>[],
     onToggle: (value: T) => void,
   ) =>
     found.length > 0 ? (
       <OptionList
         key={`${kind} ${view.order} ${query}`}
-        label={TAB_NAMES[kind]}
+        label={words.tabs.names[kind]}
         options={found}
         rowHeight={rowHeight}
         startId={view.startId}
@@ -112,8 +126,8 @@ export function drawerTabs({
     ) : (
       <p className="drawer-message">
         {query
-          ? `No ${TAB_NAMES[kind].toLowerCase()} match “${query}”. The wall still searches titles, artists, and folders.`
-          : `No ${TAB_NAMES[kind].toLowerCase()} yet.`}
+          ? words.options.noneMatch(kind, query)
+          : words.options.none(kind)}
       </p>
     );
 
@@ -179,10 +193,10 @@ export function drawerTabs({
       content: (
         <MatchList
           columns={[
-            fixedColumn("Kind", lists.kinds, (kind) =>
+            fixedColumn(words.matches.kind, lists.kinds, (kind) =>
               choose(toggleKind(filters, kind)),
             ),
-            fixedColumn("Curation", lists.statuses, (status) =>
+            fixedColumn(words.matches.curation, lists.statuses, (status) =>
               choose(toggleStatus(filters, status)),
             ),
           ]}
@@ -197,6 +211,9 @@ export function drawerTabs({
     lists,
     titles,
     filters,
+    langOf,
+    words,
+    sharedWords,
     toggles,
     onShowAll: (wordsTab) => onViewChange({ wordsTab }),
     onOpenDetail,
@@ -212,8 +229,8 @@ export function drawerTabs({
         ) : (
           <p className="drawer-message appears" role="status">
             {titles.loading
-              ? "Looking for titles…"
-              : `Nothing is called “${query}”. The wall also looks in the names of files and folders.`}
+              ? words.matches.lookingForTitles
+              : words.matches.none(query)}
           </p>
         ),
     },

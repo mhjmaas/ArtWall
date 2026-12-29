@@ -29,7 +29,7 @@ A last group with fewer artworks than places is as high as what hangs in it, in 
 
 ## Sections
 
-A heading stands before the first artwork of its section, in the middle of the wall's height: the name in wall lettering (8.8% of the wall's height, from 44 to 78px, and 44px on phones), and under it the parent folders and the number of works (600, 1.125rem). Artwork directly in the art root has no heading. When the wall is grouped by something else, the name is that style, artist, year, tag, or collection, without a path. A search and filters that do not make the groups follow in the same line as the path, such as "in Seascapes, matching “boats”", worded in `wallSections.ts`. They are the heading of artwork directly in the art root then.
+A heading stands before the first artwork of its section, in the middle of the wall's height: the name in wall lettering (8.8% of the wall's height, from 44 to 78px, and 44px on phones), and under it the parent folders and the number of works (600, 1.125rem). Of two groups with one name, such as two tags "haven", the name in another language stands 2px below the name in the same small letters, before the rest: "harbour". Artwork directly in the art root has no heading. When the wall is grouped by something else, the name is that style, artist, year, tag, or collection, without a path. A search and filters that do not make the groups follow in the same line as the path, such as "in Seascapes, matching “boats”", worded in `wallSections.ts`. They are the heading of artwork directly in the art root then.
 
 - **Width:** as wide as its words, at most 520px or 70% of the screen. `headingFit.ts` measures them once the fonts have loaded. A longer name wraps, and shrinks to no less than 24px when it takes more than three lines.
 - **Small sections**, under 8 works: 55% of that size and at most 300px wide, with the path wrapped at 150px, so that many small folders still read as a wall of art.
@@ -50,7 +50,7 @@ Only groups within a screen's width of the window are in the page. A place whose
 
 ## Labels and notices on the wall
 
-On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for changes in the art folder, a running scan, or an error while artwork hangs. For changes it keeps the same words from the first one until they are on the wall, because the scan itself is often too short to read. It also tells why an open artwork closed by itself, for 12 seconds, and as long "Artwall adds one picture at a time. Drop just one."
+On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for changes in the art folder, a running scan, or an error while artwork hangs, whose button goes below the words where it leaves less than 12rem beside it. For changes it keeps the same words from the first one until they are on the wall, because the scan itself is often too short to read. It also tells why an open artwork closed by itself, for 12 seconds, and as long "Artwall adds one picture at a time. Drop just one."
 
 ## Words on an empty wall
 
@@ -60,7 +60,7 @@ In an empty library it says "This wall is still empty", and "Add your first pict
 
 ## Passing frames
 
-`PassingFrames` keeps a long wait company: the shadows of frames that are carried past the wall, behind the words on it. It shows while Artwall looks through the art for the first time, on step 1 of the first-time setup and on the empty wall, and nowhere else.
+`PassingFrames` keeps a long wait company: the shadows of frames that are carried past the wall, behind the words on it. It shows while Artwall looks through the art for the first time, with the folders of the first-time setup and on the empty wall, and nowhere else.
 
 - **One frame:** every shadow is the same 16:9 frame with the same edge, and some are turned upright. Its longest side is 38% of the wall's height, or 23% on phones. Only frames cast a shadow, without a cord or anything that carries them.
 - **Two rows** drift to the left: one near the wall, a stretch in 130 seconds, and a fainter, softer, and larger one further from it, in 210 seconds. Each frame tilts a little, and takes turns being sharp near the wall and soft away from it.

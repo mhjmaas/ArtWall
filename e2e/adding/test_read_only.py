@@ -16,6 +16,7 @@ from pages.adding import (
     answer,
     choose,
     fill_in,
+    folder_button,
     go_on_question,
     hung,
     label,
@@ -169,6 +170,8 @@ def test_a_picture_from_before_is_offered_once_it_is_allowed(
         try_again(page)
         expect(go_on_question(page)).to_be_visible()
         answer(page, "Go on")
+        # It is there once the folders are, and without it nothing is added.
+        expect(folder_button(page)).to_contain_text("Albums")
         add_button(page).click()
         expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 

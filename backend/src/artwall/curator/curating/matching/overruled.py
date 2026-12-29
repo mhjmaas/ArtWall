@@ -20,7 +20,7 @@ from artwall.curator.curating.matching.confirmed import (
 from artwall.curator.curating.matching.match import Match
 from artwall.curator.curating.matching.titles import has_same_title
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 MOST_TOLD = 3
 RECOGNIZED = (
@@ -74,15 +74,13 @@ def overruled(workbench: Workbench, record: ArtworkRecord) -> list[FoundResult]:
     by_artist = [
         one
         for one in recognized_results(workbench, record.id)
-        if is_by(record, one.result.artist)
+        if is_by(record, one.result)
     ]
     return sorted(by_artist, key=lambda one: not _has_same_title(record, one))
 
 
 def _has_same_title(record: ArtworkRecord, found: FoundResult) -> bool:
-    result = found.result
-    titles = [title for title in (result.title, *result.names) if title]
-    return has_same_title(record, titles, result.artist)
+    return has_same_title(record, found.result.every_title, found.result.artist)
 
 
 def about_overruled(

@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.by_artist import comparing as by_artist_comparing
 from artwall.lookup.by_artist.comparing import Compared, compare
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.search import SourceResult
-from artwall.lookup.source import STARTING_SOURCES, Limits, Source
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import STARTING_SOURCES, Limits, Source
 from support.fake_source import Answer, Museum, open_museum
 from support.lookup_requests import NO_WIKIDATA
 from support.paintings import as_file, brushwork

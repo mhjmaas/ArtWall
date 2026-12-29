@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from artwall.catalog.sections import FolderSection
+from artwall.catalog.wall.sections import FolderSection
 
 # How much of the art the folders that were looked into must hold: most of it.
 MOST = 0.5

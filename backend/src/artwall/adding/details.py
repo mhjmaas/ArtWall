@@ -5,19 +5,34 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from artwall.adding.waiting import StoredPicture
 from artwall.art_root.metadata import ImageMetadata
 from artwall.art_root.new_picture import ToldDetails
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.files.returning import KnownWork
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.editing.details import checked_details
-from artwall.lookup.recent_results import RecentResults
+from artwall.languages.offered import OFFERED
+from artwall.lookup.results.recent import RecentResults
+
+
+def language_of(details: dict[str, Any]) -> str | None:
+    """Return the language of the form that sends the details. One that Artwall does not
+    have is refused with the fields that are not right."""
+    language = details.get("language")
+    return language if isinstance(language, str) and language in OFFERED else None
 
 
 def before_the_form(told: ToldDetails) -> ArtworkRecord:
     """Return the work as the form started, before it has a file."""
     return told.record(ImageFile("", 0, 0), "", ImageMetadata())
+
+
+def start_of(stored: StoredPicture, returning: KnownWork | None) -> ArtworkRecord:
+    """Return the work with the details that the form starts with."""
+    return before_the_form(stored.told) if returning is None else returning.work
 
 
 def checked_changes(

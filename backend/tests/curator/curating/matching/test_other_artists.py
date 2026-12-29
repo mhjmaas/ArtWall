@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.client import rescan
 from support.curating import (
     LA_ROCHELLE,
@@ -25,6 +25,7 @@ from support.curator_runs import artwork_id, seeing
 from support.fake_source import Answer, Museum
 from support.file_name_requests import switch
 from support.files import make_image
+from support.names_in_languages import ATTRIBUTED, BY_ANOTHER, NOBODY
 from support.paintings import as_file, brushwork
 from support.scripted_model import Calls, Script
 
@@ -101,6 +102,10 @@ def is_refused(client: TestClient, scripts: list[Script], artwork: str) -> bool:
         ("Joaquín Sorolla", "Sorolla y Bastida, Joaquín"),
         ("NC Wyeth", "Wyeth, Newell Convers"),
         ("Hiroshige", "Hiroshige I"),
+        ("Pieter Bruegel de Oude", "Pieter Bruegel l'Ancien"),
+        ("Pieter Bruegel de Oude", "Pieter Bruegel the Elder"),
+        *((name, "Rembrandt van Rijn") for name in ATTRIBUTED.values()),
+        *((names[0], "Paul Signac") for names in NOBODY.values()),
     ],
 )
 def test_other_spellings_of_the_same_artist_need_no_look(
@@ -132,6 +137,10 @@ def test_other_spellings_of_the_same_artist_need_no_look(
         ("NC Wyeth", "Andrew Wyeth"),
         ("L. Pissarro", "Camille Pissarro"),
         ("Hiroshige", "Hiroshige II"),
+        ("Pieter Bruegel de Jonge", "Pieter Bruegel the Elder"),
+        ("Jan de Jonge", "Jan Steen"),
+        *(("Rembrandt", name) for names in BY_ANOTHER.values() for name in names),
+        *(("Paul Signac", names[0]) for names in NOBODY.values()),
     ],
 )
 def test_the_same_title_by_another_artist_is_refused_without_a_look(

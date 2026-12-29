@@ -1,5 +1,5 @@
-"""What every tool gives back: an answer for the model, and the steps that it took
-in plain words, which users see as progress and in the record of a task."""
+"""What every tool gives back: an answer for the model, and the steps that it took,
+which users see as progress and in the record of a task."""
 
 from __future__ import annotations
 
@@ -17,15 +17,15 @@ from pydantic_ai import BinaryContent, RunContext, ToolReturn
 from artwall.curator.exceptions import RefusedError, ToolProblemError
 from artwall.curator.record import answered
 from artwall.curator.situations import Situation
-from artwall.curator.workbench import Step, Workbench
-from artwall.lookup.spent import SourceSpentError
+from artwall.curator.steps import WIKIART_SPENT, Step, source_not_searched
+from artwall.curator.workbench import Workbench
+from artwall.lookup.exceptions import SourceSpentError
 
 P = ParamSpec("P")
 
 # About 8,000 words: what one answer may hold, so that a few fit in a conversation.
 MAX_ANSWER_CHARACTERS = 40_000
 TOO_LONG = "The answer was too long. Ask for less at a time."
-SPENT = "WikiArt was asked as often as it allows in an hour."
 GO_ON = "Go on without it."
 
 
@@ -34,11 +34,9 @@ class Answer:
     """What the model gets, and what was done for it."""
 
     value: object
-    steps: tuple[str, ...]
+    steps: tuple[Step, ...]
     # A small JPEG copy, which reaches the model beside the answer.
     picture: bytes | None = None
-    # The steps among them that did not work.
-    failed: frozenset[str] = frozenset()
     # It could not be done at all, and the value explains why.
     refused: bool = False
     # What a task can have advice about, which the model gets with the answer.
@@ -54,7 +52,8 @@ def going_on_without_wikiart(workbench: Workbench) -> RefusedError:
     """Let a task go on as if WikiArt were off from now on, because its hour is spent,
     and return what to raise for that."""
     workbench.without_wikiart = True
-    return RefusedError(f"Could not search WikiArt: {SPENT}", f"{SPENT} {GO_ON}")
+    step = source_not_searched("WikiArt", WIKIART_SPENT)
+    return RefusedError(step, f"{WIKIART_SPENT.text} {GO_ON}")
 
 
 def refusal(refused: ToolProblemError) -> Answer:
@@ -62,7 +61,6 @@ def refusal(refused: ToolProblemError) -> Answer:
     return Answer(
         problem(str(refused)),
         (refused.step,),
-        failed=frozenset({refused.step}),
         refused=True,
         situations=(refused.situation,) if refused.situation else (),
     )
@@ -89,14 +87,12 @@ async def carried_out(
         told = {**answer.value, **workbench.next_in(answer.situations)}
         answer = replace(answer, value=told)
     if len(json.dumps(answer.value, default=str)) > most_characters:
-        answer = Answer(problem(TOO_LONG), answer.steps, failed=answer.failed)
+        answer = Answer(problem(TOO_LONG), answer.steps)
     seconds = round(time.monotonic() - started, 1)
     text = answered(answer.value, answer.picture is not None)
     # The answer goes with the first step, once.
     for number, step in enumerate(answer.steps):
-        workbench.report(
-            Step(step, failed=step in answer.failed), seconds, "" if number else text
-        )
+        workbench.report(step, seconds, "" if number else text)
     return answer
 
 

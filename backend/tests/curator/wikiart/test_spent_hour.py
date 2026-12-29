@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
+from artwall.core.codes import told
 from support.curating import (
     LA_ROCHELLE,
     LA_ROCHELLE_PICTURE,
@@ -27,7 +28,7 @@ from support.scripted_model import Script, Turn
 from support.wikiart_requests import allow
 
 SPENT = "WikiArt was asked as often as it allows in an hour."
-WAITS = "This work waits until WikiArt can be asked again."
+WAITS = told("waits-for-wikiart")
 WORDS = "Signac La Rochelle"
 IN_WIKIART: Turn = [("search_sources", {"where": "wikiart", "words": WORDS})]
 BY_ARTIST: Turn = [("list_artist_works", {"where": "wikiart", "artist": "Paul Signac"})]
@@ -104,7 +105,7 @@ def test_a_match_that_artwall_confirmed_is_saved_at_once(
 
     work = details(client, signac)
     assert (work["year"], work["match_not_confirmed"]) == (1912, False)
-    assert f"Goes on without WikiArt: {SPENT}" in work["curator_steps"]
+    assert told("goes-on-without-wikiart") in work["curator_steps"]
 
 
 def test_a_match_that_is_not_confirmed_waits(
@@ -139,8 +140,8 @@ def test_when_it_turns_out_later_the_model_hears_once_to_go_on(
 
     assert curated(client, signac)["result"] == "waits"
 
-    told = {"problem": f"{SPENT} Go on without it."}
-    assert script.answers[1:3] == [told, told]
+    problem = {"problem": f"{SPENT} Go on without it."}
+    assert script.answers[1:3] == [problem, problem]
     # It is not offered any more, and WikiArt was asked only once.
     properties = script.parameters["search_sources"]["properties"]
     assert "where" not in properties
@@ -231,7 +232,7 @@ def test_what_needs_no_source_does_not_wait(
     only_style = chosen(["style"], again=False)
     assert curated(client, signac, only_style)["result"] != "waits"
     steps = details(client, signac)["curator_steps"]
-    assert "WikiArt" not in str(steps)
+    assert "wikiart" not in str(steps).lower()
 
 
 def test_a_silent_wikiart_whose_hour_is_spent_when_it_is_asked_again(

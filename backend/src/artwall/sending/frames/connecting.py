@@ -8,6 +8,7 @@ from collections.abc import Coroutine
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from artwall.core.codes import told
 from artwall.core.text import tidy_name
 from artwall.sending.frames.contacts import Contacts, SeenTV
 from artwall.sending.frames.exceptions import FrameProblem
@@ -133,7 +134,9 @@ class Connecting:
             return await asyncio.shield(question)
         except asyncio.CancelledError:
             if question.cancelled():
-                raise FrameProblem("stopped", "Stopped", "") from None
+                raise FrameProblem(
+                    told("connecting-stopped"), "Nobody waits for the answer any more"
+                ) from None
             raise
 
     async def _add(self, address: str) -> StoredFrame:

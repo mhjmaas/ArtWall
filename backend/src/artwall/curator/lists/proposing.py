@@ -8,27 +8,25 @@ import logging
 from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import asdict
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.catalog.sections import FolderSection
+from artwall.catalog.wall.sections import FolderSection
+from artwall.core.codes import ToldCode, told
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.lists.coverage import coverage_of
 from artwall.curator.lists.task import LIMITS, proposing_task
 from artwall.curator.lists.tool import Accepted
+from artwall.curator.steps import Step, as_shown
 from artwall.curator.task import TaskLimits, TaskOutcome
-from artwall.curator.workbench import Step
 
 logger = logging.getLogger(__name__)
 
 # The latest steps that users see.
 STEPS_SHOWN = 4
-STAY = "Your lists stay as they are."
-
 
 # How a proposal ended: with lists for the user to look through, with suggestions
 # of what the lists lack, stopped by the user, or with nothing to show.
@@ -39,8 +37,33 @@ class AlreadyProposingError(Exception):
     """The Curator is proposing the lists already."""
 
 
-def _ended(result: Result, message: str) -> dict[str, str]:
-    return {"result": result, "message": message}
+class Ended(TypedDict):
+    """How a proposal ended, for the user."""
+
+    result: Result
+    message: ToldCode
+
+
+def _without_lists(outcome: TaskOutcome) -> ToldCode:
+    """Tell why a task has no lists to show. It is told in one code with that the lists
+    of the user stay."""
+    match outcome.stopped, outcome.problem:
+        case "requests", _:
+            return told("lists-stopped-by-requests", requests=outcome.limits.requests)
+        case "time", _:
+            return told("lists-stopped-by-time", seconds=outcome.limits.seconds)
+        case _, "misused tools":
+            return told("lists-tools-misused")
+        case _, "unusable answers":
+            return told("lists-answers-unusable")
+        case _, "unreachable":
+            return told("lists-model-unreachable")
+        case _, "hidden too often":
+            return told("lists-art-kept-changing")
+        case None, None:
+            return told("lists-none")
+        case stopped:
+            raise ValueError(f"Nothing is told about lists after {stopped}")
 
 
 class ListProposing:
@@ -56,7 +79,7 @@ class ListProposing:
         self._art: list[FolderSection] = []
         self._seen: dict[str, tuple[str, ...]] = {}
         self._steps: deque[Step] = deque(maxlen=STEPS_SHOWN)
-        self._ended: dict[str, str] | None = None
+        self._ended: Ended | None = None
 
     def status(self) -> dict[str, Any]:
         """Return how far it is: the folders and works of art that it looked at,
@@ -68,7 +91,7 @@ class ListProposing:
             "folders": coverage.folders,
             "works_seen": coverage.works_seen,
             "percent": coverage.percent,
-            "steps": [asdict(step) for step in self._steps],
+            "steps": [as_shown(step) for step in self._steps],
             "ended": self._ended,
         }
 
@@ -112,36 +135,38 @@ class ListProposing:
             self._art = await run_in_threadpool(
                 self._curator.library.catalog.curators_art.folders
             )
+            language = await run_in_threadpool(self._lists.language)
+            before = await run_in_threadpool(self._lists.suggested_before, language)
             outcome = await self._curator.run(
-                proposing_task(accepted, self.limits),
+                proposing_task(accepted, self.limits, language, before),
                 on_step=self._stepped,
                 seen=self._seen,
             )
             self._ended = await run_in_threadpool(self._hand_on, accepted, outcome)
         except asyncio.CancelledError:
-            self._ended = _ended("stopped", f"Stopped. {STAY}")
+            self._ended = Ended(result="stopped", message=told("lists-stopped"))
             raise
         except NoModelError:
-            self._ended = _ended("nothing", f"The Curator has no model. {STAY}")
+            self._ended = Ended(result="nothing", message=told("lists-without-model"))
         except Exception:  # It runs for long, and fails in many ways.
             logger.exception("Proposing the lists failed")
-            self._ended = _ended("nothing", f"Something went wrong. {STAY}")
+            self._ended = Ended(result="nothing", message=told("lists-went-wrong"))
         finally:
             self._running = None
             self._send()
 
-    def _hand_on(self, accepted: Accepted, outcome: TaskOutcome) -> dict[str, str]:
+    def _hand_on(self, accepted: Accepted, outcome: TaskOutcome) -> Ended:
         """Keep what the Curator proposed for the user, and say how it ended."""
         if accepted.proposal is None:
-            why = "It ended" if outcome.result == "Done" else outcome.result
-            return _ended("nothing", f"{why} without a suggestion. {STAY}")
+            return Ended(result="nothing", message=_without_lists(outcome))
         suggested = self._lists.keep_proposal(accepted.proposal)
         if suggested is None:
-            return _ended("proposal", "The Curator has a suggestion.")
+            return Ended(result="proposal", message=told("lists-ready"))
         if not suggested:
-            return _ended("suggestions", "The Curator has no new suggestions.")
-        plural = "s" if suggested != 1 else ""
-        return _ended("suggestions", f"The Curator has {suggested} suggestion{plural}.")
+            return Ended(result="suggestions", message=told("lists-nothing-new"))
+        return Ended(
+            result="suggestions", message=told("lists-additions", entries=suggested)
+        )
 
     def _stepped(self, step: Step) -> None:
         self._steps.append(step)

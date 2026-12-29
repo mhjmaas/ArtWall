@@ -12,14 +12,13 @@ from pydantic_ai import RunContext
 
 from artwall.curator.situations import Situation
 from artwall.curator.source_order import SwitchedOn, Where
+from artwall.curator.steps import sources_not_searched
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import Like, users_work
 from artwall.curator.tools.searching import answer_of, ask_each
 from artwall.curator.tools.where import GivenWhere, looking
 from artwall.curator.tools.words import Words
 from artwall.curator.workbench import Workbench
-
-SEARCHING = "search the sources"
 
 
 async def search_sources(
@@ -36,7 +35,7 @@ async def search_sources(
     other can be another work, however high its closeness.
     """
     workbench = ctx.deps
-    look = await looking(workbench, words, where, SEARCHING)
+    look = await looking(workbench, words, where, sources_not_searched)
     users = await users_work(workbench, like)
     asked = await ask_each(workbench, look.sources, look.words, users)
     found = answer_of(workbench, asked, look.words)

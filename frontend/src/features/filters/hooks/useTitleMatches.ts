@@ -1,29 +1,30 @@
 import { useEffect, useState } from "react";
-import { errorMessage, requestArtworkPage, type Artwork } from "@/lib/api";
+import { requestTitles, type TitleMatch } from "@/features/filters/api";
+import { asError } from "@/lib/requestErrors";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import type { FilterState } from "@/lib/wallState";
 
 export interface TitleMatches {
-  items: Artwork[];
+  items: TitleMatch[];
   total: number;
-  error: string | null;
+  error: Error | null;
   /** The titles that the words ask for are not here yet. */
   loading: boolean;
   reload: () => void;
 }
 
 interface Answer extends Omit<TitleMatches, "loading" | "reload"> {
-  url: string | null;
+  parameters: string | null;
 }
 
-const NONE: Answer = { url: null, items: [], total: 0, error: null };
+const NONE: Answer = { parameters: null, items: [], total: 0, error: null };
 
-/** The address of the first artworks with the words in their title. */
-function titlesUrl(filters: FilterState, limit: number): string {
+/** What asks for the first artworks with the words in a title. */
+function titleParameters(filters: FilterState, limit: number): string {
   const parameters = filterParameters({ ...filters, query: "" });
   parameters.set("title", filters.query);
   parameters.set("limit", String(limit));
-  return `/api/art?${parameters.toString()}`;
+  return parameters.toString();
 }
 
 /**
@@ -35,38 +36,40 @@ export function useTitleMatches(
   limit: number,
   snapshot: number | null,
 ): TitleMatches {
-  const url = filters.query.trim() ? titlesUrl(filters, limit) : null;
+  const parameters = filters.query.trim()
+    ? titleParameters(filters, limit)
+    : null;
   const [answer, setAnswer] = useState(NONE);
   const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
-    if (url === null) {
+    if (parameters === null) {
       // So that the next words do not start with the titles for these.
       setAnswer(NONE);
       return;
     }
     const request = new AbortController();
-    requestArtworkPage(url, { signal: request.signal }).then(
+    requestTitles(parameters, request.signal).then(
       ({ items, total }) => {
         if (!request.signal.aborted) {
-          setAnswer({ url, items, total, error: null });
+          setAnswer({ parameters, items, total, error: null });
         }
       },
       (reason: unknown) => {
         if (!request.signal.aborted) {
-          setAnswer({ ...NONE, url, error: errorMessage(reason) });
+          setAnswer({ ...NONE, parameters, error: asError(reason) });
         }
       },
     );
     return () => request.abort();
-  }, [url, snapshot, reloads]);
+  }, [parameters, snapshot, reloads]);
 
-  const { items, total, error } = url === null ? NONE : answer;
+  const { items, total, error } = parameters === null ? NONE : answer;
   return {
     items,
     total,
     error,
-    loading: url !== null && answer.url !== url,
+    loading: parameters !== null && answer.parameters !== parameters,
     reload: () => setReloads((count) => count + 1),
   };
 }

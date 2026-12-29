@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import App from "@/app/App";
+import LanguageProvider from "@/app/LanguageProvider";
 import "@/app/index.css";
 import { fitHomeAssistantToScreen } from "@/lib/homeAssistantHeight";
 import { ignoreDroppedFiles } from "@/lib/droppedFiles";
@@ -17,4 +18,10 @@ ignoreDroppedFiles();
 fitHomeAssistantToScreen();
 // Before the first render, which waits for the same message.
 followHomeAssistantInsets();
-whenAddressIsKnown(() => root.render(<App />));
+whenAddressIsKnown(() =>
+  root.render(
+    <LanguageProvider>
+      <App />
+    </LanguageProvider>,
+  ),
+);

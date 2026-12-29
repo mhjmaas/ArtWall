@@ -12,7 +12,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from artwall.artworks.search_text import name_key
+from artwall.artworks.artists.names import is_nobody
+from artwall.languages.offered import NOT_KNOWN, main_part
+from artwall.lookup.results.result import NamedArtist
 
 PICTURE_EDGE = 843
 """As large as the pictures of other sources. The whole ones can be many megabytes."""
@@ -24,7 +26,6 @@ MOST_WORDS_IN_TAG = 4
 _LANGUAGES = ("en", "", "nl")
 """In this order, with "" for a text that does not tell its language."""
 _SKOS = "http://www.w3.org/2004/02/skos/core#"
-_NOBODY = frozenset(("anonymous", "anoniem", "unknown", "onbekend"))
 _SOMEBODY = "historical persons"
 """Said of most portraits, next to the name."""
 _WHOLE_PICTURE = "/full/max/"
@@ -41,14 +42,21 @@ def read_work(answer: dict[str, Any]) -> dict[str, Any]:
     work = answer.get("aggregatedCHO")
     work = work if isinstance(work, dict) else {}
     titles, others = _texts(work.get("title")), _texts(work.get("alternative"))
-    artists = [names for one in _list(work.get("creator")) if (names := _names_of(one))]
+    descriptions = _texts(work.get("description"))
+    creators = [one for one in _list(work.get("creator")) if _names_of(one)]
+    artists = [_names_of(one) for one in creators]
     return {
         "title": _best(titles),
+        "titles": _by_language(titles),
         "names": [text for texts in (titles, others) for _, text in texts],
         "artist": [names[0] for names in artists],
-        "artist_names": [name for names in artists for name in names],
+        "artists": [
+            NamedArtist(id=None, names=_by_language(_called(one))) for one in creators
+        ],
+        "every_artist_name": [name for names in artists for name in names],
         "year": _year(_best(_texts(work.get("created")))),
-        "description": _best(_texts(work.get("description"))),
+        "description": _best(descriptions),
+        "descriptions": _by_language(descriptions),
         "tags": [
             tag for one in _list(work.get("subject")) if (tag := _tag_of(one)) != ""
         ],
@@ -63,11 +71,19 @@ def _names_of(creator: object) -> list[str]:
     """Return the name of an artist, with other spellings of it after that. None for
     an artist whom nobody knows."""
     names = _texts(_labels(creator, "prefLabel"))
-    name = _FIRST_OF_NAME.sub("", _best(names))
-    if not name or name_key(name) in _NOBODY:
+    name = _best(_called(creator))
+    if is_nobody(name):
         return []
     others = [text for _, text in (*names, *_texts(_labels(creator, "altLabel")))]
     return [name, *others]
+
+
+def _called(creator: object) -> list[tuple[str, str]]:
+    """Return the name of an artist in each language."""
+    return [
+        (language, _FIRST_OF_NAME.sub("", name))
+        for language, name in _texts(_labels(creator, "prefLabel"))
+    ]
 
 
 def _tag_of(subject: object) -> str:
@@ -112,6 +128,16 @@ def _best(texts: list[tuple[str, str]]) -> str:
             if language == wanted:
                 return text
     return ""
+
+
+def _by_language(texts: list[tuple[str, str]]) -> dict[str, str]:
+    """Return the first text in each language, the one that is best first."""
+    found: dict[str, str] = {}
+    for wanted in (*_LANGUAGES, *(language for language, _ in texts)):
+        for language, text in texts:
+            if language == wanted:
+                found.setdefault(main_part(language) or NOT_KNOWN, text)
+    return found
 
 
 def _texts(value: object) -> list[tuple[str, str]]:

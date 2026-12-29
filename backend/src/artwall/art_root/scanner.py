@@ -5,23 +5,16 @@ import logging
 import os
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import replace
-from pathlib import Path, PurePosixPath
-from typing import NamedTuple, Protocol, TypeVar
+from pathlib import Path
+from typing import NamedTuple, Protocol
 
-from artwall.art_root.file_names import (
-    SUPPORTED_EXTENSIONS,
-    read_file_names,
-    title_fallback,
-)
-from artwall.art_root.metadata import (
-    ImageMetadata,
-    read_image_metadata,
-    read_sidecar_metadata,
-)
-from artwall.artworks.origins import OriginField
+from artwall.art_root.describing import with_details
+from artwall.art_root.file_names import SUPPORTED_EXTENSIONS, title_fallback
+from artwall.art_root.metadata import ImageMetadata, read_image_metadata
+from artwall.art_root.sidecars import SidecarReader
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.wall_order import wall_key
+from artwall.core.codes import ToldError, told
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +78,18 @@ def _is_image(path: Path) -> bool:
     return has_image_name(path) and not path.is_symlink() and path.is_file()
 
 
+def _sidecar_names(filenames: Iterable[str]) -> set[str]:
+    """Return the names of the sidecars in a folder, so that nothing is asked of the disk
+    for the images without one."""
+    return {_alike(name) for name in filenames if name.casefold().endswith(".json")}
+
+
+def _alike(name: str) -> str:
+    """Return what is the same for the names that a disk may not tell apart: those with
+    other capitals, or another form of the accents. Reading the file tells."""
+    return unicodedata.normalize("NFC", name).casefold()
+
+
 def _report_unreadable(error: OSError) -> None:
     # A network share that fails for a moment has not lost the art in the folder, so
     # the scan fails instead of dropping it from the catalog with what the user saved.
@@ -108,7 +113,11 @@ def _walk(directory: Path) -> Iterator[tuple[Path, list[str]]]:
 
 def _iter_image_paths(directory: Path) -> Iterator[Path]:
     for folder, filenames in _walk(directory):
-        yield from filter(_is_image, (folder / name for name in sorted(filenames)))
+        yield from _images_among(folder, filenames)
+
+
+def _images_among(folder: Path, filenames: Iterable[str]) -> Iterator[Path]:
+    return filter(_is_image, (folder / name for name in sorted(filenames)))
 
 
 def find_folders(art_root: Path) -> Iterator[str]:
@@ -131,16 +140,6 @@ def find_images(path: Path, art_root: Path) -> Iterator[ImageFile]:
             continue
         relative_path = normalized_relative_path(image, art_root)
         yield ImageFile(relative_path, stat.st_size, stat.st_mtime)
-
-
-def _source_path(root: Path, relative_path: str) -> Path:
-    """Resolve a cataloged relative path without escaping the art root."""
-    candidate = root.joinpath(*PurePosixPath(relative_path).parts).resolve()
-    try:
-        candidate.relative_to(root)
-    except ValueError as error:
-        raise ValueError("Artwork path escapes the art root") from error
-    return candidate
 
 
 def _read_record(
@@ -190,51 +189,6 @@ def record_from(
     )
 
 
-T = TypeVar("T")
-
-
-def _first(values: Iterable[T | None]) -> T | None:
-    return next((value for value in values if value is not None), None)
-
-
-def described(
-    copies: Sequence[ArtworkRecord], root: Path, reads_names: bool
-) -> ArtworkRecord:
-    """Return new artwork with what its files tell, which are in the order of the wall.
-
-    The first sidecar that has a detail wins, then the picture. The year in a file name
-    goes before the date in the picture, which is often when it was scanned or edited.
-    That is done here, because the catalog can no longer tell that date from the year
-    in a sidecar.
-    """
-    record = copies[0]
-    paths = [copy.relative_path for copy in copies]
-    sidecars = [
-        read_sidecar_metadata(_source_path(root, path).with_suffix(".json"))
-        for path in paths
-    ]
-    named = read_file_names(paths) if reads_names else None
-    title = _first(sidecar.title for sidecar in sidecars) or record.title
-    year = _first(sidecar.year for sidecar in sidecars)
-    names_read: dict[OriginField, str] = {}
-    title_path = next((path for path in paths if title_fallback(path) == title), None)
-    if title_path is not None:
-        names_read["title"] = title_path
-    if year is None and named is not None and named.year is not None:
-        year, names_read["year"] = named.year, named.read_from["year"]
-    return replace(
-        record,
-        title=title,
-        title_from_name=title_path is not None,
-        names_read=names_read,
-        artist=_first((*(sidecar.artist for sidecar in sidecars), record.artist)),
-        year=record.year if year is None else year,
-        tags=_first(sidecar.tags or None for sidecar in sidecars) or record.tags,
-        collections=_first(sidecar.collections or None for sidecar in sidecars) or (),
-        description=_first(sidecar.description for sidecar in sidecars),
-    )
-
-
 def scan_art_root(
     art_root: Path,
     match: Callable[[Sequence[ArtworkRecord]], Sequence[str | None]] | None = None,
@@ -242,8 +196,10 @@ def scan_art_root(
     reuse: Callable[[ImageFile], ArtworkRecord | None] = lambda file: None,
     reads_names: Callable[[Sequence[ArtworkRecord]], bool] = lambda records: False,
     admission: Admission | None = None,
+    sidecars: SidecarReader | None = None,
 ) -> list[ArtworkRecord]:
-    """Hash images and import sidecars only for newly discovered artwork.
+    """Hash images and import sidecars only for newly discovered artwork. Of the others,
+    a sidecar that tells its language comes along, for what the catalog has from it.
 
     It returns a record for every file, in the order of the wall. Those of identical
     files have the same Artwork ID and details. The match callback returns the ID of
@@ -255,47 +211,38 @@ def scan_art_root(
     read it. Without it, every file is read. The reads_names callback tells whether
     details are read from the names of these files. The admission decides which files
     are left out, and what is used in their place. Without it, every file is taken.
+    The sidecar reader keeps what it read for the next scan. Without it, every sidecar is
+    read.
     """
     root = art_root.resolve()
     if not root.exists():
-        raise FileNotFoundError(
-            f"Your art folder {root} is not there. Check that its drive or network"
-            " share is connected, and that Artwall is set to the right folder."
+        raise ToldError(
+            told("art-folder-missing", folder=str(root)),
+            f"The art root {root} is not there",
         )
     if not root.is_dir():
-        raise NotADirectoryError(
-            f"Your art folder {root} is a file. Set Artwall to the folder it is in."
+        raise ToldError(
+            told("art-folder-is-file", folder=str(root)),
+            f"The art root {root} is a file",
         )
 
     records: list[ArtworkRecord] = []
-    for path in _iter_image_paths(root):
-        relative_path = normalized_relative_path(path, root)
-        record = _read_record(path, relative_path, reuse, admission)
-        if record is not None:
-            records.append(record)
-        on_progress(len(records))
+    sidecar_paths: dict[str, Path] = {}
+    for folder, filenames in _walk(root):
+        sidecar_names = _sidecar_names(filenames)
+        for path in _images_among(folder, filenames):
+            relative_path = normalized_relative_path(path, root)
+            if sidecar_names and _alike(f"{path.stem}.json") in sidecar_names:
+                sidecar_paths[relative_path] = path.with_suffix(".json")
+            record = _read_record(path, relative_path, reuse, admission)
+            if record is not None:
+                records.append(record)
+            on_progress(len(records))
     if admission is not None:
         records.extend(admission.in_place(records))
 
+    reader = sidecars or SidecarReader()
+    reader.begin(sidecar_paths)
     records.sort(key=lambda record: wall_key(record.relative_path))
     previous_ids = match(records) if match is not None else [None] * len(records)
-    names_too = reads_names(records)
-    new: dict[str, list[ArtworkRecord]] = {}
-    for record, previous_id in zip(records, previous_ids, strict=True):
-        if previous_id is None:
-            new.setdefault(record.id, []).append(record)
-    new_art = {
-        artwork_id: described(copies, root, names_too)
-        for artwork_id, copies in new.items()
-    }
-    return [
-        replace(
-            new_art[record.id],
-            relative_path=record.relative_path,
-            file_size=record.file_size,
-            modified_at=record.modified_at,
-        )
-        if record.id in new_art
-        else record
-        for record in records
-    ]
+    return with_details(records, previous_ids, reader, reads_names(records))

@@ -10,6 +10,8 @@ interface IconButtonProps
   unavailable?: boolean;
   /** Says why it is unavailable, as its tooltip and its description. */
   reason?: string | null;
+  /** What was asked with it is on its way, so a ring turns in the place of the icon. */
+  busy?: boolean;
   /** Puts a badge on the button, and is its meaning. */
   badge?: string | null;
   onPress: () => void;
@@ -23,6 +25,7 @@ export default function IconButton({
   name,
   unavailable = false,
   reason,
+  busy = false,
   badge,
   onPress,
   size,
@@ -40,6 +43,7 @@ export default function IconButton({
       aria-label={name}
       aria-describedby={badge ? badgeId : undefined}
       aria-disabled={unavailable}
+      aria-busy={busy || undefined}
       title={reason ?? (badge ? `${name}. ${badge}` : name)}
       onClick={() => {
         if (!unavailable) {
@@ -47,17 +51,21 @@ export default function IconButton({
         }
       }}
     >
-      <svg
-        viewBox={`0 0 ${size} ${size}`}
-        width={size}
-        height={size}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
+      {busy ? (
+        <span className="connection-ring" aria-hidden="true" />
+      ) : (
+        <svg
+          viewBox={`0 0 ${size} ${size}`}
+          width={size}
+          height={size}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          {children}
+        </svg>
+      )}
       {badge && (
         <>
           <span className="button-badge" aria-hidden="true">

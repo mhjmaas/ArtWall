@@ -44,7 +44,7 @@ export interface SetupLevel {
 export interface SetupPart {
   id: string;
   name: string;
-  note: string;
+  note: ReactNode;
   /** The heading of the part, and what to know before using it. */
   title: string;
   hint: string;

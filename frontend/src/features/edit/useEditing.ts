@@ -1,20 +1,25 @@
 import { useState } from "react";
 import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { errorMessage, RequestError, type Artwork } from "@/lib/api";
+import { useLanguage } from "@/hooks/useLanguage";
+import { useMessages } from "@/hooks/useMessages";
+import { type Artwork } from "@/lib/api";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
+import { reasonOf, RequestError } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
-import { saveDetails } from "./api";
+import { saveDetails, type SavedDetails } from "./api";
 import { startOf } from "./formStart";
+import { messages, type EditWords } from "./messages";
 import { useDetailsForm, type DetailsForm } from "./useDetailsForm";
-import { useDraft, type DraftOffer } from "./useDraft";
+import { useDraft, type DraftOffer } from "@/features/edit/drafts/useDraft";
 
 const TIMEOUT_MS = 45_000;
-const GONE =
-  "This artwork is no longer in your art folder, so its details cannot be saved.";
 
 /** The form with the details of an artwork. */
 export interface EditForm extends DetailsForm {
   /** The artwork as it was when the form opened. */
   original: CompleteArtwork;
+  /** Why it cannot be saved, in words. */
+  error: string | null;
   /** Edits from before, until the user decides about them. */
   offer: DraftOffer | null;
   guard: UnsavedGuard;
@@ -45,13 +50,28 @@ interface EditingOptions {
   onFollow: (artworkId: string) => void;
 }
 
-function saveProblem(error: unknown): string {
-  if (error instanceof RequestError && error.status === 404) {
-    return GONE;
+function problemWith(
+  failure: Error | null,
+  missing: boolean,
+  words: EditWords,
+  shared: SharedMessages,
+): string | null {
+  if (failure instanceof RequestError && failure.status === 404) {
+    return words.gone;
   }
-  const reason =
-    error instanceof RequestError ? error.reason : errorMessage(error);
-  return `The details could not be saved. Try again. ${reason ?? errorMessage(error)}`;
+  if (failure) {
+    return words.notSaved(reasonOf(failure, shared));
+  }
+  return missing ? words.gone : null;
+}
+
+function savedMessage(
+  { oneArtistNow }: SavedDetails,
+  words: EditWords,
+): string {
+  return oneArtistNow.length > 0
+    ? words.savedAsOneArtist(oneArtistNow)
+    : words.saved;
 }
 
 /**
@@ -69,27 +89,29 @@ export function useEditing({
   onSaved,
   onFollow,
 }: EditingOptions): Editing {
+  const { served } = useLanguage();
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [opened, setOpened] = useState<CompleteArtwork | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedDetails | null>(null);
   const close = () => onOpenChange(false);
   const { form, session, stops, begin, resume } = useDetailsForm({
     open,
     snapshot,
     savesUnchanged: false,
-    save: ({ changes, found }) =>
-      saveDetails(artworkId, changes, found, AbortSignal.timeout(TIMEOUT_MS)),
-    onSaved: (saved: CompleteArtwork, stillOpen) => {
+    save: (details) =>
+      saveDetails(artworkId, details, AbortSignal.timeout(TIMEOUT_MS)),
+    onSaved: (now: SavedDetails, stillOpen) => {
       forgetDraft();
-      onSaved(saved);
+      onSaved(now.artwork);
       if (stillOpen) {
-        setSavedId(saved.id);
-        if (saved.id !== artworkId) {
-          onFollow(saved.id);
+        setSaved(now);
+        if (now.artwork.id !== artworkId) {
+          onFollow(now.artwork.id);
         }
         close();
       }
     },
-    problemOf: saveProblem,
   });
   const original = session && opened;
   const changes = form?.review.changed.size ?? 0;
@@ -97,7 +119,7 @@ export function useEditing({
     // The question is about the form, so that comes back into view.
     onAsk: () => onOpenChange(true),
   });
-  const drafts = useDraft(original, session, changes, resume);
+  const drafts = useDraft(original, session, changes, form, resume);
   const forgetDraft = () => {
     if (original) {
       drafts.forget(original);
@@ -110,7 +132,7 @@ export function useEditing({
       original && {
         ...form,
         original,
-        error: form.error ?? (missing ? GONE : null),
+        error: problemWith(form.failure, missing, words, shared),
         offer: drafts.offer,
         guard: {
           ...guard,
@@ -129,12 +151,15 @@ export function useEditing({
       complete &&
       (() => {
         setOpened(complete);
-        begin(startOf(complete));
-        drafts.lookFor(complete);
-        setSavedId(null);
+        begin(startOf(complete), served);
+        drafts.lookFor(complete, served);
+        setSaved(null);
         onOpenChange(true);
       }),
-    savedMessage: !open && savedId === artworkId ? "Details saved." : null,
-    forgetSaved: () => setSavedId(null),
+    savedMessage:
+      !open && saved?.artwork.id === artworkId
+        ? savedMessage(saved, words)
+        : null,
+    forgetSaved: () => setSaved(null),
   };
 }

@@ -15,7 +15,9 @@ from pydantic_ai import Tool
 
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice
+from artwall.curator.steps import Step
 from artwall.curator.workbench import Workbench
+from artwall.languages.offered import ENGLISH
 
 ToolName = Literal[
     "look_through_art_folders",
@@ -54,8 +56,8 @@ class Ways:
     code: bool
     # Pictures go to the model.
     pictures: bool
-    # Why they do not, as a step in plain words, for the user to see.
-    without_pictures: str = ""
+    # Why they do not, as a step for the user to see.
+    without_pictures: Step | None = None
 
 
 PLAIN = Ways(code=False, pictures=False)
@@ -106,6 +108,9 @@ class Task:
     # tools.answers.reported, so that it reports its steps as the others do.
     extra: tuple[Tool[Workbench], ...] = ()
     limits: TaskLimits = TaskLimits()
+    # The language in which the Curator writes, as the goal says. A task keeps it to its
+    # end, also when somebody switches Artwall meanwhile.
+    language: str = ENGLISH
     # What gathers its evidence before the model is asked, within its time.
     gather: Gather | None = None
     # What it tells the model to do in the situations that tools name. Without it, the
@@ -125,7 +130,9 @@ class Task:
 
 # The limit that stopped a task, and what else did.
 Limit = Literal["requests", "time"]
-Problem = Literal["misused tools", "unusable answers", "unreachable", "gone"]
+Problem = Literal[
+    "misused tools", "unusable answers", "unreachable", "gone", "hidden too often"
+]
 
 
 @dataclass(frozen=True)
@@ -134,8 +141,8 @@ class TaskOutcome:
 
     output: str | None
     limits: TaskLimits
-    # What was done, in plain words.
-    steps: tuple[str, ...] = ()
+    # What was done.
+    steps: tuple[Step, ...] = ()
     # The limit that stopped it, if one did.
     stopped: Limit | None = None
     # What else stopped it.
@@ -144,6 +151,11 @@ class TaskOutcome:
     waits: bool = False
     # The full record, for the Curator's log.
     entries: tuple[Entry, ...] = ()
+
+    @property
+    def done(self) -> bool:
+        """Whether the task came to its end, and nothing stopped it."""
+        return not self.waits and self.stopped is None and self.problem is None
 
     @property
     def result(self) -> str:
@@ -162,6 +174,8 @@ class TaskOutcome:
             return "Stopped: the model could not be reached"
         if self.problem == "gone":
             return "Stopped: the work is no longer among your art"
+        if self.problem == "hidden too often":
+            return "Stopped: your art or its folders changed again and again"
         return "Done"
 
 

@@ -9,19 +9,25 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
+from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from pages.curator_notes import (
     MATCH,
     NO_MATCH,
     UNCONFIRMED,
     WITHOUT_A_PICTURE,
+    artwalls_notes,
     curate_again,
     curator_at_work,
+    curators_words,
+    has_line_above,
     open_notes,
     status,
 )
 from pages.detail import label_of, position_of
 from pages.edit_move import MOVING, watched_move
 from pages.filter_drawer import open_filters, open_tab, show
+from pages.language import speak
 from pages.lookup_panel import fill_box, result, result_rows, searches
 from pages.lookup_panel import status as lookup_status
 from pages.wall import wait_for_artwork, wait_for_titles
@@ -119,27 +125,6 @@ def test_a_curated_work_that_leaves_the_filters_stays_open_with_its_neighbors(
         expect(page.get_by_role("button", name="Next artwork")).to_be_enabled()
 
 
-def test_a_task_that_fails_three_times_is_unable_to_match_and_says_why(
-    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
-) -> None:
-    wrong = [[("save_details", {"verdict": "maybe"})]] * 5
-    with curator_at_work(browser, art_root, tmp_path / "data", museum, wrong) as (
-        page,
-        _,
-    ):
-        opened = open_notes(page)
-        curate_again(page)
-
-        expect(opened.get_by_role("status")).to_have_text(
-            "Unable to match. The notes say why."
-        )
-        expect(status(page)).to_have_text("Unable to match")
-        expect(opened).to_contain_text(
-            "The Curator’s answers about this work could not be used, three times."
-        )
-        expect(page.get_by_role("heading", level=1)).to_have_text("Sunset One")
-
-
 def test_curate_again_waits_in_the_queue_while_the_curator_is_paused(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
@@ -194,16 +179,23 @@ def test_a_match_without_a_picture_is_marked_and_found_until_the_user_checked_it
         has=[WITHOUT_A_PICTURE],
     ) as (page, _):
         mark = label_of(page).get_by_text("Match not confirmed", exact=True)
-        opened = open_notes(page)
+        open_notes(page)
         expect(mark).to_be_hidden()
         curate_again(page)
 
         expect(status(page)).to_have_text("Curated")
         expect(mark).to_be_visible()
-        expect(opened).to_contain_text(
-            "The museum lists this work. Match not confirmed: Museum gave no picture"
-            " to compare."
+        expect(curators_words(page)).to_have_text("The museum lists this work.")
+        told_below = artwalls_notes(page)
+        expect(told_below).to_have_text(
+            "Match not confirmed: Museum gave no picture to compare."
         )
+        words = curators_words(page).bounding_box()
+        below = told_below.bounding_box()
+        assert words is not None
+        assert below is not None
+        assert below["y"] > words["y"] + words["height"]
+        assert has_line_above(page)
         assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
         work = page.url
 
@@ -223,3 +215,49 @@ def test_a_match_without_a_picture_is_marked_and_found_until_the_user_checked_it
         page.goto(work)
         expect(status(page)).to_have_text("Checked by you")
         expect(mark).to_be_hidden()
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_what_it_did_is_told_in_the_language_of_the_page_but_for_words_of_old(
+    browser: Browser,
+    art_root: Path,
+    tmp_path: Path,
+    museum: Museum,
+    screen: dict[str, int],
+) -> None:
+    data_dir = tmp_path / "data"
+    with curator_at_work(
+        browser, art_root, data_dir, museum, NO_MATCH, screen=screen
+    ) as (page, _):
+        open_notes(page)
+        curate_again(page)
+        expect(status(page)).to_have_text("Unable to match")
+        found = page.request.get("/api/art", params={"title": "Sunset One"})
+        [work] = found.json()["items"]
+        steps = [
+            told("details-read", title="Sunset One"),
+            told(
+                "source-not-searched",
+                source="Rijksmuseum",
+                why=told("source-slow", source="Rijksmuseum"),
+            ),
+            "Told as no release did",
+        ]
+        assert Catalog(data_dir).keep_curator_steps(work["id"], steps)
+        speak(page, "nl")
+        page.reload()
+
+        page.get_by_role("button", name="Notities").click()
+        opened = page.get_by_role("region", name="Notities van de Curator")
+        opened.locator("summary").last.click()
+        expect(opened.locator("ol").get_by_role("listitem")).to_have_text(
+            [
+                "De gegevens van “Sunset One” gelezen",
+                (
+                    "Kon niet zoeken in het Rijksmuseum:"
+                    " Het Rijksmuseum deed te lang over een antwoord."
+                ),
+                "Told as no release did",
+            ]
+        )
+        assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]

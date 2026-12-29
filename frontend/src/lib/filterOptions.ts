@@ -1,12 +1,13 @@
 /** Everything that can filter the wall, with how much of the catalog it holds. */
 
 import {
-  isFiniteNumber,
-  isRecord,
-  isStringArray,
+  isTextByName,
   requestValidated,
   type CollectionOption,
+  type NameLanguages,
 } from "./api";
+import { isFiniteNumber, isRecord } from "./guards";
+import { isOtherName, type AlsoCalled, type OtherName } from "./nameMatches";
 import { isKind, type Kind } from "./completeArtwork";
 import { isStatusFilter, type StatusFilter } from "./curation";
 
@@ -28,33 +29,63 @@ export interface FolderChoice {
   count: number;
 }
 
-/** An artist, a period, a tag, or a style. */
+/** A fixed value by its code, such as a period. */
 export interface NameChoice {
   name: string;
   count: number;
 }
 
-export interface CollectionChoice extends CollectionOption, OptionSummary {}
+/** What an entry tells beside its name. */
+interface AboutEntry {
+  /** What filters by it, as addresses have it. */
+  value: string;
+  also_called: AlsoCalled;
+  /** What tells it apart from another option that has the same name. */
+  other_name: OtherName | null;
+}
+
+/** A tag, which can be found by its names in other languages too. */
+export interface EntryOption extends NameChoice, AboutEntry {}
+
+/** An artist or a style, or the works without one, which have no name. */
+export interface OptionalEntryOption extends AboutEntry {
+  name: string | null;
+  count: number;
+}
+
+/** An entry of the lists to choose, also one without works. */
+export type EntryChoice = Pick<EntryOption, "name" | "also_called">;
+
+export interface CollectionChoice
+  extends CollectionOption, OptionSummary, AboutEntry {}
 
 export interface FilterOptions {
   favorites: OptionSummary;
   /** In the order of the wall, so a folder comes before those inside it. */
   folders: FolderChoice[];
+  /** These, and all below, are in the order of their names. */
   collections: CollectionChoice[];
-  artists: NameChoice[];
+  artists: OptionalEntryOption[];
   /** From the earliest period to the latest. */
   years: NameChoice[];
-  tags: NameChoice[];
-  /** Those that artworks have, and "No style yet". */
-  styles: NameChoice[];
+  tags: EntryOption[];
+  /** Those that artworks have. */
+  styles: OptionalEntryOption[];
   /** Every style of the lists, also those that no artwork has yet, by name. */
-  style_choices: string[];
+  style_choices: EntryChoice[];
   /** Every tag and collection of the lists, the most used first. */
-  tag_choices: string[];
-  collection_choices: string[];
+  tag_choices: EntryChoice[];
+  collection_choices: EntryChoice[];
   /** Every one of them in order, also without works. */
   kinds: ValueChoice<Kind>[];
   statuses: ValueChoice<StatusFilter>[];
+  /** The names that mean an entry of a list without showing, such as those in other
+   * languages, each with the one that shows. */
+  other_names: Record<
+    "styles" | "tags" | "collections",
+    Record<string, string>
+  >;
+  names_in_other_languages: NameLanguages;
 }
 
 /** One of a fixed set of values, such as a kind. */
@@ -87,11 +118,20 @@ function isFolderChoice(value: unknown): value is FolderChoice {
   );
 }
 
+function isAboutEntry(value: Record<string, unknown>): boolean {
+  return (
+    typeof value.value === "string" &&
+    isTextByName(value.also_called) &&
+    (value.other_name === null || isOtherName(value.other_name))
+  );
+}
+
 function isCollectionChoice(value: unknown): value is CollectionChoice {
   return (
     isRecord(value) &&
     typeof value.source === "string" &&
     typeof value.name === "string" &&
+    isAboutEntry(value) &&
     isOptionSummary(value)
   );
 }
@@ -101,6 +141,40 @@ function isNameChoice(value: unknown): value is NameChoice {
     isRecord(value) &&
     typeof value.name === "string" &&
     isFiniteNumber(value.count)
+  );
+}
+
+function isEntryChoice(value: unknown): value is EntryChoice {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    isTextByName(value.also_called)
+  );
+}
+
+function isEntryChoices(value: unknown): value is EntryChoice[] {
+  return Array.isArray(value) && value.every(isEntryChoice);
+}
+
+function isEntryOptions(value: unknown): value is EntryOption[] {
+  return (
+    Array.isArray(value) &&
+    value.every((option) => isNameChoice(option) && isAboutEntry({ ...option }))
+  );
+}
+
+function isOptionalEntryOptions(
+  value: unknown,
+): value is OptionalEntryOption[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (option) =>
+        isRecord(option) &&
+        (option.name === null || typeof option.name === "string") &&
+        isAboutEntry(option) &&
+        isFiniteNumber(option.count),
+    )
   );
 }
 
@@ -132,15 +206,20 @@ function isToldOptions(value: unknown): value is ToldOptions {
     value.folders.every(isFolderChoice) &&
     Array.isArray(value.collections) &&
     value.collections.every(isCollectionChoice) &&
-    isNameChoices(value.artists) &&
+    isOptionalEntryOptions(value.artists) &&
     isNameChoices(value.years) &&
-    isNameChoices(value.tags) &&
-    isNameChoices(value.styles) &&
-    isStringArray(value.style_choices) &&
-    isStringArray(value.tag_choices) &&
-    isStringArray(value.collection_choices) &&
+    isEntryOptions(value.tags) &&
+    isOptionalEntryOptions(value.styles) &&
+    isEntryChoices(value.style_choices) &&
+    isEntryChoices(value.tag_choices) &&
+    isEntryChoices(value.collection_choices) &&
     isNameChoices(value.kinds) &&
-    isNameChoices(value.statuses)
+    isNameChoices(value.statuses) &&
+    isRecord(value.other_names) &&
+    isTextByName(value.other_names.styles) &&
+    isTextByName(value.other_names.tags) &&
+    isTextByName(value.other_names.collections) &&
+    isTextByName(value.names_in_other_languages)
   );
 }
 

@@ -1,4 +1,4 @@
-import { isRecord } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { isGroup, type SectionId } from "@/lib/wallGroups";
 import { tellAddress } from "./homeAssistantFrame";
 import type { ArtworkAnchor } from "./wallAnchor";
@@ -29,10 +29,15 @@ function currentEntry(): Record<string, unknown> {
   return isRecord(entry) ? entry : {};
 }
 
+/** The keys that sections where works hang in several have: the ID of an entry, a saved
+ * search, or a code. An earlier Artwall had names, which find no section any more. */
+const SECTION_KEY = /^(\d*|favorites|saved-search:.*)$/s;
+
 function readSection(value: unknown): SectionId | undefined {
   return isRecord(value) &&
     isGroup(value.group) &&
-    typeof value.key === "string"
+    typeof value.key === "string" &&
+    SECTION_KEY.test(value.key)
     ? { group: value.group, key: value.key }
     : undefined;
 }

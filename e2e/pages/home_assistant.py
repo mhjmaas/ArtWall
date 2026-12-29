@@ -9,16 +9,28 @@ from pathlib import Path
 from playwright.sync_api import Browser, Frame, Page, expect
 
 from support.folder_walls import DESKTOP
-from support.home_assistant import HomeAssistant, home_assistant
+from support.home_assistant import ENGLISH, HomeAssistant, Languages, home_assistant
 
 
 @contextmanager
 def opened_panel(
-    browser: Browser, art_root: Path, data_dir: Path, screen: dict[str, int] = DESKTOP
+    browser: Browser,
+    art_root: Path,
+    data_dir: Path,
+    screen: dict[str, int] = DESKTOP,
+    *,
+    languages: Languages = ENGLISH,
+    locale: str = "en-GB",
+    setup_finished: bool = True,
+    before: str = "",
 ) -> Iterator[tuple[Page, HomeAssistant]]:
-    """Open Artwall from the sidebar of a fresh Home Assistant."""
-    with home_assistant(art_root, data_dir) as house:
-        page = browser.new_page(viewport=screen, reduced_motion="reduce")
+    """Open Artwall from the sidebar of a fresh Home Assistant, in a browser that is in
+    the language of the locale. A script can run before those of each page."""
+    with home_assistant(
+        art_root, data_dir, languages=languages, setup_finished=setup_finished
+    ) as house:
+        page = browser.new_page(viewport=screen, locale=locale)
+        page.add_init_script(before)
         page.goto(f"{house.url}/lovelace", wait_until="domcontentloaded")
         page.goto(house.panel, wait_until="domcontentloaded")
         yield page, house

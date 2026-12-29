@@ -10,15 +10,18 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.artworks.origins import CURATOR, FILE, Origin
+from artwall.artworks.texts import Text
 from artwall.curator.curator import Curator
 from artwall.curator.task import Ways
 from support.client import rescan
 from support.copies import copy_to, missing
 from support.curator_runs import artwork_id, mark_folders
-from support.edit_requests import detail
+from support.edit_requests import detail, save
 from support.file_name_requests import switch
 from support.files import make_image
 from support.tool_answers import answers
+from support.work_texts import give_texts, titled
 
 BEACH = "Downloads/Anna Secret - Private Beach (2020).png"
 SCAN = "Seascapes/IMG_1.png"
@@ -84,6 +87,39 @@ def test_it_gets_no_details_from_a_name_outside_the_art_folders(
     [found] = [one for one in told[1]["works"] if one["id"] == work]
     assert details_in(found) == details_in(told[2]) == ("IMG 1", None, None)
     assert told[2]["origins"]["artist"] is None
+
+
+def test_no_other_title_of_the_work_has_the_hidden_name_below_it(
+    client: TestClient, art_root: Path
+) -> None:
+    work = hang_beach(client, art_root, SCAN)
+    save(client, {"title": "Bathers", "artist": None}, BEACH)
+    assert titled(client, BEACH) == {"en": "Bathers", "und": "Private Beach"}
+
+    known = client.app.state.catalog.curators_art.find(work)  # type: ignore[attr-defined]
+
+    titles = {language: one.text for language, one in known.texts["title"].items()}
+    assert titles == {"en": "Bathers", "und": "IMG 1"}
+
+
+@pytest.mark.parametrize("is_apart", [False, True])
+def test_neither_does_a_language_or_a_translation_of_the_hidden_name(
+    client: TestClient, art_root: Path, is_apart: bool
+) -> None:
+    """The Curator told and made them while it still knew the name."""
+    work = hang_beach(client, art_root, SCAN)
+    made = {"en": Text("Private Beach at Sea", CURATOR, made_from="de")}
+    title = {"de": Text("Private Beach", FILE), **made}
+    if is_apart:
+        source = Origin("source", "Museum", "https://museum.example/1")
+        title = {"de": Text("Bathers", source), **made}
+        give_texts(client, "file-title", BEACH, de=Text("Private Beach", FILE))
+    give_texts(client, "title", BEACH, **title)
+
+    known = client.app.state.catalog.curators_art.find(work)  # type: ignore[attr-defined]
+
+    assert "Private Beach" not in str(known)
+    assert known.title == ("Bathers" if is_apart else "IMG 1")
 
 
 def test_it_gets_what_the_names_in_art_folders_tell_instead(

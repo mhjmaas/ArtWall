@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import os
-import sqlite3
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from support.client import ClientFactory, wait_for_scan_status
+from support.edit_requests import save
 from support.files import make_image
+from support.sidecars import describe
 
 # isort: split
 from fastapi.testclient import TestClient
@@ -24,11 +24,6 @@ from artwall.core.config import Settings
 SUNSET = "Albums/Sunset_One.jpg"
 DAWN = "Albums/Dawn.jpg"
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
-
-
-def _write_sidecar(art_root: Path, relative_path: str, **fields: object) -> None:
-    sidecar = (art_root / relative_path).with_suffix(".json")
-    sidecar.write_text(json.dumps(fields), encoding="utf-8")
 
 
 def _detail(client: TestClient, relative_path: str) -> dict[str, Any]:
@@ -44,9 +39,7 @@ def test_first_discovery_imports_a_trimmed_description_into_detail_only(
     art_root: Path, client_factory: ClientFactory
 ) -> None:
     """Detail returns the description with its line breaks; wall batches omit it."""
-    _write_sidecar(
-        art_root, SUNSET, description="  \n First line.\n\nSecond paragraph. \n"
-    )
+    describe(art_root, SUNSET, description="  \n First line.\n\nSecond paragraph. \n")
 
     with client_factory() as client:
         detail = _detail(client, SUNSET)
@@ -66,7 +59,7 @@ def test_missing_or_empty_description_means_none(
     art_root: Path, client_factory: ClientFactory, fields: dict[str, object]
 ) -> None:
     """Absent and blank values both leave the artwork without a description."""
-    _write_sidecar(art_root, SUNSET, title="Curated", **fields)
+    describe(art_root, SUNSET, title="Curated", **fields)
 
     with client_factory() as client:
         detail = _detail(client, SUNSET)
@@ -83,7 +76,7 @@ def test_malformed_description_ignores_the_sidecar_and_reports_it(
     value: object,
 ) -> None:
     """A description that is not valid text is handled like other bad fields."""
-    _write_sidecar(art_root, SUNSET, title="Ignored", description=value)
+    describe(art_root, SUNSET, title="Ignored", description=value)
 
     with caplog.at_level(logging.WARNING), client_factory() as client:
         detail = _detail(client, SUNSET)
@@ -98,10 +91,10 @@ def test_description_survives_rescans_changed_bytes_and_renames(
     art_root: Path, client_factory: ClientFactory
 ) -> None:
     """Later sidecar edits never replace, add, or remove a description."""
-    _write_sidecar(art_root, SUNSET, description="First import")
+    describe(art_root, SUNSET, description="First import")
     with client_factory() as client:
-        _write_sidecar(art_root, SUNSET, description="Changed")
-        _write_sidecar(art_root, BLUE_RAY, description="Too late")
+        describe(art_root, SUNSET, description="Changed")
+        describe(art_root, BLUE_RAY, description="Too late")
         make_image(art_root / SUNSET, (1, 2, 3))
         client.post("/api/rescan")
         assert _detail(client, SUNSET)["description"] == "First import"
@@ -136,16 +129,13 @@ def test_catalog_stays_writable_while_a_scan_reads_sidecars(
 
 
 def test_rescans_do_not_refill_a_cleared_description(
-    settings: Settings, art_root: Path, client_factory: ClientFactory
+    art_root: Path, client_factory: ClientFactory
 ) -> None:
     """Clearing a description lasts, even when the sidecar still has one."""
-    _write_sidecar(art_root, SUNSET, description="Imported")
+    describe(art_root, SUNSET, description="Imported")
     with client_factory() as client:
         assert _detail(client, SUNSET)["description"] == "Imported"
-    with sqlite3.connect(settings.data_dir / "catalog.sqlite3") as connection:
-        connection.execute(
-            "UPDATE artworks SET description = NULL WHERE relative_path = ?", (SUNSET,)
-        )
+        save(client, {"description": None}, SUNSET)
 
     make_image(art_root / SUNSET, (9, 8, 7))
     with client_factory() as client:

@@ -6,13 +6,14 @@ import {
   type ReceivedPicture,
 } from "./api";
 import type { ToldDetails } from "@/lib/completeArtwork";
+import type { Language } from "@/lib/language/language";
 import { loadPicture } from "@/features/adding/arriving/loadPicture";
 import { tiffSize } from "@/features/adding/arriving/tiffSize";
 import type { Size } from "@/features/adding/crop/geometry";
 import { earlyFormat } from "./fileFormat";
 import type { KnownPicture } from "@/features/adding/known/known";
 import { patiently } from "@/features/adding/sending/patience";
-import { refusedKind } from "@/features/adding/sending/refusals";
+import { refusedCode } from "@/features/adding/sending/refusals";
 import {
   problemOf,
   tooLarge,
@@ -33,6 +34,8 @@ export interface PictureToAdd {
   /** Only its name is known once the page went away since it was chosen. */
   file: Pick<File, "name">;
   chosenAt: number;
+  /** That in which its form was opened, which it keeps. */
+  language: Language;
   /** What the server calls it. Null until all of it arrived. */
   id: string | null;
   /** What it tells about the work. Null until all of it arrived. */
@@ -94,11 +97,13 @@ export function arrivedFacts(received: ReceivedPicture) {
  */
 export function startPicture(
   file: File,
+  language: Language,
   tell: (picture: PictureToAdd) => void,
 ): PictureTask {
   let latest: PictureToAdd = {
     file,
     chosenAt: Date.now(),
+    language,
     id: null,
     details: null,
     known: null,
@@ -150,7 +155,7 @@ export function startPicture(
   const pausing = () => change({ retrying: true });
 
   const sendOnce = () => {
-    const attempt = sendPicture(file, (sent) =>
+    const attempt = sendPicture(file, language, (sent) =>
       // Something is sent again, so Artwall can be reached.
       change({ sent, ...(sent > 0 && { retrying: false }) }),
     );
@@ -191,7 +196,7 @@ export function startPicture(
       change({ shown: { ...shown, width, height }, retrying: false });
     } catch (error: unknown) {
       // Gone, but it can be seen: it was saved meanwhile, or saving sends it again.
-      const isNoMatter = refusedKind(error) === "picture-gone" && latest.shown;
+      const isNoMatter = refusedCode(error) === "picture-gone" && latest.shown;
       if (!signal.aborted && !isNoMatter) {
         fail(error);
       }
@@ -261,7 +266,7 @@ export function startPicture(
       if (latest.id === null) {
         return;
       }
-      const received = await requestPicture(latest.id);
+      const received = await requestPicture(latest.id, language);
       if (!signal.aborted) {
         arrival = Promise.resolve(received);
         change(arrivedFacts(received));

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from artwall.core.codes import told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.exceptions import NoModelError
 from support.queue_runs import FakeCurating, art_catalog, new_queue, settled
@@ -102,38 +103,11 @@ def test_a_pause_holds_after_a_restart_and_no_work_is_done_twice(
     assert catalog.queue.progress().counts["curated"] == 5
 
 
-def test_without_an_answer_from_the_model_it_keeps_the_queue_and_tries_again(
-    tmp_path: Path,
-) -> None:
-    catalog = art_catalog(tmp_path, ["A/1.png", "A/2.png"])
-    lost = WorkResult("lost", "The model does not answer.")
-    curating = FakeCurating(catalog, answers={"A/1.png": [lost, lost]})
-
-    async def run() -> None:
-        queue = new_queue(catalog, curating, at_once=lambda: 1, retry_seconds=0.2)
-        await queue.start()
-        await queue.start_run()
-        await settled(lambda: queue.status()["state"] == "lost")
-        assert queue.status()["retry_in"] in (0, 1)
-        assert queue.status()["counts"]["waiting"] == 2
-
-        # It tries again by itself, and the model still does not answer.
-        await settled(lambda: len(curating.started) == 2)
-        await settled(lambda: queue.status()["state"] == "lost")
-        assert (await queue.try_again())["state"] == "lost"
-        await settled(lambda: queue.status()["state"] == "done", timeout=1)
-        await queue.close()
-
-    asyncio.run(run())
-
-    assert curating.started == ["A/1.png", "A/1.png", "A/1.png", "A/2.png"]
-
-
 def test_a_work_that_fails_three_times_is_unable_to_match_and_the_queue_goes_on(
     tmp_path: Path,
 ) -> None:
     catalog = art_catalog(tmp_path, ["A/1.png", "A/2.png"])
-    slow = WorkResult("failed", "Stopped after 10 minutes.", "time")
+    slow = WorkResult("failed", told("stopped-by-time", seconds=600), "time")
     curating = FakeCurating(catalog, answers={"A/1.png": [slow] * 3})
 
     async def run() -> None:
@@ -143,13 +117,40 @@ def test_a_work_that_fails_three_times_is_unable_to_match_and_the_queue_goes_on(
         await settled(lambda: queue.status()["state"] == "done")
         [second, first] = queue.status()["finished"]
         assert (first["title"], first["status"]) == ("1", "unable-to-match")
-        assert first["notes"] == "The Curator took too long on this work three times."
+        assert first["notes"] is None
+        assert first["artwalls_notes"] == [told("gave-up-after-time")]
         assert (second["title"], second["status"]) == ("2", "curated")
         await queue.close()
 
     asyncio.run(run())
 
     assert curating.started == ["A/1.png"] * 3 + ["A/2.png"]
+
+
+def test_a_failed_try_is_told_with_why_and_that_it_tries_again(tmp_path: Path) -> None:
+    catalog = art_catalog(tmp_path, ["A/1.png"])
+    slow = WorkResult("failed", told("stopped-by-time", seconds=600), "time")
+    curating = FakeCurating(catalog, answers={"A/1.png": [slow]})
+
+    async def run() -> None:
+        curating.gate = asyncio.Event()
+        queue = new_queue(catalog, curating)
+        await queue.start()
+        await queue.start_run()
+        await settled(lambda: curating.running == 1)
+        # So that the next try does not start yet.
+        await queue.pause()
+        curating.gate.set()
+        await settled(lambda: queue.status()["state"] == "paused")
+        [label] = queue.telling.works()["works"].values()
+        assert (label["running"], label["waiting"]) == (False, True)
+        assert label["ended"] == {
+            "result": "failed",
+            "message": told("tries-again", why=told("stopped-by-time", seconds=600)),
+        }
+        await queue.close()
+
+    asyncio.run(run())
 
 
 def test_the_wall_follows_the_saves_at_a_limited_rate(tmp_path: Path) -> None:
@@ -191,9 +192,13 @@ def test_it_tells_what_it_does_now_and_how_long_it_takes(tmp_path: Path) -> None
         [busy] = status["busy"]
         assert (busy["title"], busy["steps"]) == (
             "3",
-            [{"text": "Read “3”", "failed": False}],
+            [{"told": told("details-read", title="3"), "failed": False}],
         )
-        assert busy["doing"] == {"text": "Comparing pictures", "done": 3, "of": 20}
+        assert busy["doing"] == {
+            "told": told("comparing-with-artist", artist="Klee"),
+            "done": 3,
+            "of": 20,
+        }
         assert busy["minutes"] == 0
         assert status["state"] == "working"
         assert (status["done"], status["of"]) == (2, 5)
@@ -237,7 +242,7 @@ def test_a_work_that_ends_well_after_the_model_stopped_answering_keeps_the_wait(
     tmp_path: Path,
 ) -> None:
     catalog = art_catalog(tmp_path, ["A/1.png", "A/2.png", "A/3.png"])
-    lost = WorkResult("lost", "The model does not answer.")
+    lost = WorkResult("lost", told("model-lost"))
     curating = FakeCurating(catalog, answers={"A/1.png": [lost]}, held={"A/2.png"})
 
     async def run() -> None:

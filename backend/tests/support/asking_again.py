@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from artwall.core.codes import told
 from support.by_artist import ARTIST, RIGHT_TITLE
 from support.curating import CHOSEN
 from support.fake_source import Answer
@@ -18,7 +19,7 @@ SNOW = {
     "date_start": 1878,
     "image_id": "right",
 }
-STILL_SILENT = "Museum did not answer, so this work is worth curating again."
+STILL_SILENT = told("sources-silent", sources=["Museum"])
 """What the notes tell the user."""
 SILENT_AGAIN = (
     "Artwall asked Museum again, still without an answer. Artwall adds that to your"

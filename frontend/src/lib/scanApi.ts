@@ -1,11 +1,11 @@
+import { requestResponse, requestValidated } from "./api";
 import {
   isFiniteNumber,
   isNullableNumber,
   isNullableString,
   isRecord,
-  requestResponse,
-  requestValidated,
-} from "./api";
+} from "./guards";
+import { isTold, type Told } from "./told";
 
 /** What was in the art root before, and is kept for when it returns. */
 export interface Missing {
@@ -26,7 +26,8 @@ export interface ScanStatus {
   scan_id: number;
   status: "idle" | "queued" | "scanning" | "completed" | "failed";
   last_trigger: string | null;
-  error: string | null;
+  /** Why it failed. */
+  error: Told | null;
   /** When a scan last published a snapshot, and the number of artworks in it. */
   committed_at: number | null;
   count: number;
@@ -43,11 +44,15 @@ export interface ScanStatus {
   stale: boolean;
   /** The art root changes, and a scan follows once that pauses, or goes on. */
   changing: boolean;
+  /** The language that names and texts are in. */
+  language: string;
 }
 
 const SCAN_STATUSES = ["idle", "queued", "scanning", "completed", "failed"] as const;
 
-function isScanStatus(value: unknown): value is ScanStatus {
+type ToldStatus = Omit<ScanStatus, "error"> & { error?: unknown };
+
+function isToldStatus(value: unknown): value is ToldStatus {
   if (!isRecord(value)) {
     return false;
   }
@@ -55,7 +60,6 @@ function isScanStatus(value: unknown): value is ScanStatus {
     isFiniteNumber(value.scan_id) &&
     SCAN_STATUSES.some((status) => status === value.status) &&
     isNullableString(value.last_trigger) &&
-    isNullableString(value.error) &&
     isNullableNumber(value.committed_at) &&
     isFiniteNumber(value.count) &&
     isFiniteNumber(value.missing) &&
@@ -64,7 +68,8 @@ function isScanStatus(value: unknown): value is ScanStatus {
     isFiniteNumber(value.scanned) &&
     isNullableString(value.watch_error) &&
     typeof value.stale === "boolean" &&
-    typeof value.changing === "boolean"
+    typeof value.changing === "boolean" &&
+    typeof value.language === "string"
   );
 }
 
@@ -89,9 +94,14 @@ export async function removeMissing({ works, copies }: Missing): Promise<void> {
   });
 }
 
+/** An open page can meet a code of a newer server. */
+const toldReason = (error: unknown): Told =>
+  isTold(error) ? error : { code: "scan-failed", values: {} };
+
 export function parseScanStatus(value: unknown): ScanStatus {
-  if (!isScanStatus(value)) {
+  if (!isToldStatus(value)) {
     throw new Error("Invalid scan status");
   }
-  return value;
+  const { error = null } = value;
+  return { ...value, error: error === null ? null : toldReason(error) };
 }

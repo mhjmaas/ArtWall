@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.by_artist.listing import ArtistWorks, works_by
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.source import WIKIART, Codes, Limits, Source, WikidataSites
+from artwall.lookup.sources.source import WIKIART, Codes, Limits, Source, WikidataSites
 from support.artist_requests import Ask
 from support.fake_museums import Museums, open_museums
 from support.fake_wikiart import ACCESS, SECRET, WikiArt

@@ -1,8 +1,10 @@
 /** Where works hang on the wall, also when they hang in several sections. */
 
-import type { SectionList } from "./api";
+import type { SectionList, SectionSummary } from "./api";
+import { sectionName } from "./labels";
+import type { SharedMessages } from "./language/messages";
 import { repeatsWorks, type SectionId } from "./wallGroups";
-import { BATCH_SIZE, worksLabel, type WallState } from "./wallState";
+import { BATCH_SIZE, type WallState } from "./wallState";
 
 /** An artwork, and the section it is meant in where it can hang in several. */
 export interface HungWork {
@@ -14,9 +16,7 @@ export interface HungWork {
 export type HungWall = Pick<WallState, "batches" | "sections" | "group">;
 
 /** A section with the positions it has, up to but not including the end. */
-interface SectionRange {
-  key: string;
-  name: string;
+interface SectionRange extends Pick<SectionSummary, "key" | "name"> {
   start: number;
   end: number;
 }
@@ -97,11 +97,6 @@ export function positionOf(
     : expected;
 }
 
-/** Where an artwork is among the others, as in "12 of 745". */
-export function positionLabel(position: number, total: number): string {
-  return `${(position + 1).toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")}`;
-}
-
 /**
  * Where an open artwork is among the others, also when its saved details took it
  * out of them at a gap, or null when it was never among them. Where works can hang
@@ -112,22 +107,31 @@ export function placeLabel(
   position: number | null,
   gap: number | null,
   section: SectionId | undefined,
+  { labels, places }: SharedMessages,
 ): string | null {
   const range = repeatingRangeAt(wall, position);
   if (position !== null) {
     return range
-      ? `${range.name}, ${positionLabel(position - range.start, range.end - range.start)}`
-      : positionLabel(position, wall.total);
+      ? places.inSection(
+          sectionName(range, wall.group, labels),
+          places.position(
+            position - range.start + 1,
+            range.end - range.start,
+          ),
+        )
+      : places.position(position + 1, wall.total);
   }
   if (gap === null) {
     return null;
   }
   if (wall.total === 0) {
-    return "No other works are left";
+    return places.noOthers;
   }
   if (section?.group !== wall.group) {
-    return `No longer among ${worksLabel(wall.works)}`;
+    return places.noLongerAmong(wall.works);
   }
   const left = findRange(wall.sections, ({ key }) => key === section.key);
-  return `No longer in ${left?.name ?? "this group"}`;
+  return left
+    ? places.noLongerIn(sectionName(left, wall.group, labels))
+    : places.noLongerInGroup;
 }

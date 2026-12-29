@@ -14,6 +14,7 @@ from pydantic_ai import RunContext, Tool
 
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
+from artwall.curator.steps import Step
 from artwall.curator.task import PLAIN, Task, TaskOutcome, ToolName
 from artwall.curator.tools.answers import Answer, reported
 from artwall.curator.workbench import Workbench
@@ -104,7 +105,7 @@ def test_a_folder_that_is_hidden_meanwhile_is_forgotten(
 
     outcome = run(curator, script, artwork_id=work)
 
-    assert outcome.result == "Done"
+    assert outcome.done
     before, later = script.requests[:2], script.requests[2:]
     assert "Private" in str(before)
     assert "Private" not in str(later)
@@ -125,7 +126,7 @@ def test_a_work_that_is_no_art_any_more_is_forgotten(
 
     outcome = run(curator, script)
 
-    assert outcome.result == "Done"
+    assert outcome.done
     assert "Die Welle" in str(script.requests[1])
     assert "Die Welle" not in str(script.requests[2:])
     assert "La Rochelle" in str(script.requests[-1])
@@ -139,7 +140,7 @@ def test_what_a_task_kept_is_forgotten_with_it(
     async def keep(ctx: RunContext[Workbench], words: str) -> Answer:
         """Keep some words."""
         kept.append(words)
-        return Answer("Kept.", ("Kept some words",))
+        return Answer("Kept.", (Step({"code": "saving-details", "values": {}}, "."),))
 
     work = artwork_id(client, "Die Welle.jpg")
     turns: list[Turn] = [

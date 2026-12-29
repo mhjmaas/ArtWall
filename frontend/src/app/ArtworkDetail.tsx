@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
 import AddedCard from "@/features/adding/AddedCard";
-import type { AddedWords } from "@/features/adding/savingApi";
+import type { AddedPicture } from "@/features/adding/savingApi";
 import type { StartAdding } from "@/features/adding/useFilePicker";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
@@ -11,8 +11,9 @@ import CardFoot from "@/components/CardFoot";
 import DetailPage from "./DetailPage";
 import EditActions from "@/features/edit/EditActions";
 import EditPanels from "./EditPanels";
-import { forgetDraft } from "@/features/edit/drafts";
+import { forgetDraft } from "@/features/edit/drafts/drafts";
 import FavoriteButton from "@/features/detail/FavoriteButton";
+import FavoriteProblem from "@/features/detail/FavoriteProblem";
 import OriginalProblem from "@/features/detail/OriginalProblem";
 import { wallPath } from "@/lib/navigation/routing";
 import StartSending from "@/features/sending/StartSending";
@@ -26,6 +27,10 @@ import { useEditing } from "@/features/edit/useEditing";
 import { useFavorite } from "@/features/detail/useFavorite";
 import { useLookup } from "@/features/lookup/useLookup";
 import { useOriginal } from "@/features/detail/useOriginal";
+import { useMessages } from "@/hooks/useMessages";
+import { reasonOf } from "@/lib/requestErrors";
+import { messages } from "./language/messages";
+import { sharedMessages } from "@/lib/language/messages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
 import { forDetail, usePreload } from "@/features/random-work/usePreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
@@ -34,18 +39,14 @@ import type { Frames } from "@/hooks/useFrames";
 import { framesShowing } from "@/lib/frameWords";
 import { useSwipe } from "@/features/detail/useSwipe";
 import { ErrorNotice, WallWords } from "@/components/WallMessage";
+import { titleWords } from "@/features/edit/found/searchWords";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
+import { useTranslating } from "@/features/curating/useTranslating";
 import type { SectionId } from "@/lib/wallGroups";
+import { loadProblemText } from "@/lib/wallProblems";
 import { placeLabel } from "@/lib/wallPlaces";
 import type { FilterState, WallState } from "@/lib/wallState";
-
-/** A work that a picture just became. */
-export interface AddedWork {
-  artwork: CompleteArtwork;
-  /** Where it was added, for the page to say. */
-  words: AddedWords;
-}
 
 interface ArtworkDetailProps {
   artworkId: string;
@@ -56,7 +57,7 @@ interface ArtworkDetailProps {
   /** What is known about it when it was chosen at random. */
   chosen: RandomChoice | null;
   /** The user just added it, and did not go on from here yet. */
-  added: AddedWork | null;
+  added: AddedPicture | null;
   addPicture: StartAdding;
   random: RandomWork;
   state: WallState;
@@ -116,6 +117,8 @@ export default function ArtworkDetail({
   sourcesHref,
   onOpenSources,
 }: ArtworkDetailProps) {
+  const words = useMessages(messages).artwork;
+  const sharedWords = useMessages(sharedMessages);
   const mainRef = useRef<HTMLElement>(null);
   // A text that comes with the page, as after a trip along the wall, is not announced.
   const [settled, setSettled] = useState(false);
@@ -133,8 +136,17 @@ export default function ArtworkDetail({
       }
     },
   });
-  const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
-    useDetailMoves({
+  const {
+    position,
+    gap,
+    hungBeside,
+    neighbors,
+    isFirst,
+    isLast,
+    waitingFor,
+    move,
+    swipe,
+  } = useDetailMoves({
       artworkId,
       section,
       moved,
@@ -142,6 +154,7 @@ export default function ArtworkDetail({
       state,
       sending: sending.open,
       editing: editingOpen,
+      covered,
       mainRef,
       onMove,
       onShow,
@@ -184,6 +197,7 @@ export default function ArtworkDetail({
     replace(curated);
     onEdited(curated);
   });
+  const translating = useTranslating(artworkId, replace);
   const curateAgain = () => {
     onCurating();
     curating.start();
@@ -255,14 +269,14 @@ export default function ArtworkDetail({
           <WallWords
             heading="h1"
             role="alert"
-            title="The artwork details could not be loaded"
-            text={error}
+            title={words.notLoaded}
+            text={reasonOf(error, sharedWords)}
           />
         ) : (
           <WallWords
             heading="h1"
             role="status"
-            title="Loading artwork…"
+            title={words.loading}
             delayed
           />
         )}
@@ -270,16 +284,17 @@ export default function ArtworkDetail({
     );
   }
 
-  const positionText = placeLabel(state, position, gap, section);
-  const announcement = [
+  const positionText = placeLabel(
+    state,
+    position,
+    gap,
+    section,
+    sharedWords,
+  );
+  const announcement = words.announced(
     shown.title,
-    shown.artist ?? "artist unknown",
-    ...(positionText ? [positionText] : []),
-  ].join(", ");
-  const favoriteError = favorite.error && (
-    <p role="alert" className="detail-notice label-card">
-      {favorite.error}
-    </p>
+    shown.artist,
+    positionText,
   );
   return (
     <DetailPage
@@ -290,6 +305,7 @@ export default function ArtworkDetail({
             positionText={positionText}
             isFirst={isFirst}
             isLast={isLast}
+            waitingFor={waitingFor}
             onMove={form ? null : move}
           />
         )
@@ -297,7 +313,7 @@ export default function ArtworkDetail({
       ledgeActions={
         <>
           <FavoriteButton favorite={favorite} compact />
-          {favoriteError}
+          <FavoriteProblem favorite={favorite} />
           <StartSending
             ref={sendFocus.ledgeButtonRef}
             artworkId={artworkId}
@@ -313,11 +329,11 @@ export default function ArtworkDetail({
       }
       formLedge={!lookup.beside && editActions}
       notice={
-        state.loadError && (
+        state.loadProblem && (
           <ErrorNotice
             className="detail-notice"
-            error={state.loadError}
-            retry={{ label: "Try again", run: onReload }}
+            error={loadProblemText(state.loadProblem, sharedWords)}
+            retry={{ label: sharedWords.tryAgain, run: onReload }}
           />
         )
       }
@@ -330,12 +346,12 @@ export default function ArtworkDetail({
         original={original}
         moved={moved}
         screen={sending.screen}
-        onFrame={framesShowing(frames.frames, shown.id)}
+        onFrame={framesShowing(frames.frames, shown.id, sharedWords)}
         neighbors={form ? {} : neighbors}
         filters={filters}
         onMove={move}
       />
-      <div className="detail-side">
+      <div className={form ? "detail-side steady-fields" : "detail-side"}>
         <OriginalProblem original={original} mainRef={mainRef} />
         {form ? (
           <EditPanels
@@ -376,12 +392,13 @@ export default function ArtworkDetail({
               <CuratorNotes
                 artwork={shown}
                 curating={{ ...curating, start: curateAgain }}
+                translating={translating}
                 onLookItUp={
                   sending.pending || !editing.start
                     ? null
                     : () => {
                         editing.start?.();
-                        lookup.showConsidered(shown.id, shown.title);
+                        lookup.showConsidered(shown.id, titleWords(shown));
                       }
                 }
               />
@@ -406,11 +423,11 @@ export default function ArtworkDetail({
               className="label-card"
               compact={several}
             />
-            {favoriteError}
+            <FavoriteProblem favorite={favorite} />
           </div>
         )}
         {added && !sending.open && !form && (
-          <AddedCard words={added.words} start={addPicture} />
+          <AddedCard added={added} start={addPicture} />
         )}
       </div>
     </DetailPage>

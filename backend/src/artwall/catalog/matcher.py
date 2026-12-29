@@ -10,14 +10,17 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import chain
+from typing import TypeVar
 
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.catalog.codec import ArtworkTable
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.moves import Move, find_moves, pair_files
 from artwall.catalog.files.table import StoredFile, read_files
+
+T = TypeVar("T", bound=str)
 
 
 @dataclass(frozen=True)
@@ -49,15 +52,13 @@ class Matches:
         """Return the artwork that has the details, or None for a new one."""
         return self.details_of.get(artwork_id)
 
-    def follow_names(self, record: ArtworkRecord) -> ArtworkRecord:
+    def follow_names(self, names_read: Mapping[T, str]) -> dict[T, str]:
         """Let what an artwork keeps of the names that told its details follow the
         files, but not from outside the art folders into one: that name stays one that
         the Curator may not know."""
-        names = {
-            field: self.art_moved.get(path, path)
-            for field, path in record.names_read.items()
+        return {
+            field: self.art_moved.get(path, path) for field, path in names_read.items()
         }
-        return replace(record, names_read=names)
 
     @property
     def moved(self) -> list[Move]:

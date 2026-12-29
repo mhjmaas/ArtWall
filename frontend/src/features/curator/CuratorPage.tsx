@@ -1,12 +1,17 @@
 import { useRef } from "react";
 import Logo from "@/components/Logo";
 import { WallWords } from "@/components/WallMessage";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
+import { reasonOf } from "@/lib/requestErrors";
+import { messages, type QueueWords } from "./language/queue/messages";
 import { useItemsGlide } from "./motion/useItemsGlide";
 import { useSteadyStatus } from "./motion/useSteadyStatus";
 import NowCurating from "./NowCurating";
-import QueueProgress, { type QueueLinks } from "./QueueProgress";
+import QueueProgress from "./QueueProgress";
+import type { QueueLinks } from "./queueLinks";
 import type { QueueAction, QueueState } from "./queueApi";
 import { useQueue } from "./useQueue";
 import { useStoredModel } from "./useStoredModel";
@@ -24,22 +29,25 @@ interface CuratorPageProps {
 
 /** The button at the end of the ledge, for each state. */
 const ACTIONS: Partial<
-  Record<QueueState, { label: string; action: QueueAction }>
+  Record<
+    QueueState,
+    { label: keyof QueueWords["actions"]; action: QueueAction }
+  >
 > = {
-  "not-started": { label: "Start curating", action: "start" },
-  working: { label: "Pause", action: "pause" },
-  pausing: { label: "Continue", action: "continue" },
-  paused: { label: "Continue", action: "continue" },
-  lost: { label: "Try again now", action: "try-again" },
+  "not-started": { label: "start", action: "start" },
+  working: { label: "pause", action: "pause" },
+  pausing: { label: "continue", action: "continue" },
+  paused: { label: "continue", action: "continue" },
+  lost: { label: "tryAgainNow", action: "try-again" },
 };
 
-function footText(state: QueueState): string {
+function footText(state: QueueState, { page }: QueueWords): string {
   if (state === "done") {
-    return "New art is curated when it is added.";
+    return page.newArt;
   }
   return state === "not-started" || state === "no-model"
     ? ""
-    : "You can use the wall meanwhile.";
+    : page.meanwhile;
 }
 
 /**
@@ -53,6 +61,9 @@ export default function CuratorPage({
   onCurateAgain,
   links,
 }: CuratorPageProps) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages);
+  const { page } = words;
   const { model, error } = useStoredModel();
   const queue = useQueue();
   const status = useSteadyStatus(queue.status);
@@ -60,9 +71,11 @@ export default function CuratorPage({
   // Where the works stand below how far it is, they make room for it.
   useItemsGlide(pageRef, { duration: "--duration-part" });
   usePageKeys({ Escape: onClose });
-  const noModel = model !== null && !model.connected;
-  const shown =
-    !noModel && status && status.state !== "no-model" ? status : null;
+  // The model is read once, and the queue tells when it is gone since.
+  const noModel =
+    model !== null && (!model.connected || status?.state === "no-model");
+  const order = status?.translating?.is_order ? status.translating : null;
+  const shown = noModel || status?.state === "no-model" ? null : status;
   const action = shown && ACTIONS[shown.state];
 
   // As on the wall, the ledge comes first in the page and only looks last.
@@ -80,7 +93,7 @@ export default function CuratorPage({
             {back.label}
           </a>
           <p className="queue-foot max-sm:sr-only" role="status">
-            {queue.problem ?? (shown ? footText(shown.state) : "")}
+            {queue.problem ?? (shown ? footText(shown.state, words) : "")}
           </p>
           {shown && (
             <button
@@ -88,7 +101,7 @@ export default function CuratorPage({
               className="button max-sm:hidden"
               onClick={onOpenModel}
             >
-              Curator’s model
+              {page.model}
             </button>
           )}
           {shown?.state === "done" && (
@@ -97,7 +110,7 @@ export default function CuratorPage({
               className="button button-filled ml-auto max-sm:px-3"
               onClick={onCurateAgain}
             >
-              Curate again
+              {page.curateAgain}
             </button>
           )}
           {action && (
@@ -107,7 +120,7 @@ export default function CuratorPage({
               aria-busy={queue.asking}
               onClick={() => queue.ask(action.action)}
             >
-              {action.label}
+              {words.actions[action.label]}
             </button>
           )}
         </div>
@@ -117,16 +130,28 @@ export default function CuratorPage({
           <WallWords
             heading="h1"
             role="alert"
-            title="The Curator could not be loaded"
-            text={error}
+            title={page.notLoaded}
+            text={reasonOf(error, shared)}
           />
         )}
         {noModel && (
           <WallWords
             heading="h1"
-            title="The Curator has no model yet"
-            text="Everything else in Artwall works without it. Connect a model, and the Curator names your art, finds its style and sorts it into your collections."
-            action={{ label: "Connect a model", run: onOpenModel }}
+            title={
+              order
+                ? words.translating.noModel.title
+                : page.noModel.title
+            }
+            text={
+              order
+                ? words.translating.noModel.text(
+                    order.language,
+                    status?.counts.waiting ?? 0,
+                    status?.leads === "translating",
+                  )
+                : page.noModel.text
+            }
+            action={{ label: page.noModel.connect, run: onOpenModel }}
           />
         )}
         {shown && (
@@ -136,6 +161,7 @@ export default function CuratorPage({
               status={shown}
               links={links}
               onCurateAgain={onCurateAgain}
+              onStart={() => queue.ask("start")}
             />
           </div>
         )}

@@ -19,6 +19,10 @@ from dataclasses import dataclass, field
 
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.lookup.asking.cache import Kind
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.by_artist.details import (
     SAME_WORK,
     Details,
@@ -27,13 +31,10 @@ from artwall.lookup.by_artist.details import (
     shared_details,
 )
 from artwall.lookup.by_artist.likeness import closeness, is_print, print_of
-from artwall.lookup.cache import Kind
-from artwall.lookup.client import SourceClient, SourceError
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
-from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.search import SourceResult
-from artwall.lookup.source import Source
+from artwall.lookup.exceptions import SourceError
+from artwall.lookup.results.picture import UnusablePictureError
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import Source
 
 FAILURES_AT_FIRST = 3
 """After so many without any picture, a source is taken to refuse them to Artwall."""

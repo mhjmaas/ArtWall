@@ -6,9 +6,12 @@ import FramedPicture, {
 import BlankMat from "@/features/adding/arriving/BlankMat";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { BLACK_FINISH } from "@/features/adding/steps";
+import { messages as addingMessages } from "@/features/adding/language/messages";
 import { useLingering } from "@/hooks/useLingering";
+import { useMessages } from "@/hooks/useMessages";
 import { fitsFrame } from "@/lib/artworkShape";
 import { KEY_ZOOM, lookedAside, WIDEST, zoomedTo } from "./geometry";
+import { messages } from "./messages";
 import { croppedStyle, wholeStyle } from "./pictureStyle";
 import type { Cropping } from "./useCrop";
 import { useCropGestures } from "./useCropGestures";
@@ -40,6 +43,8 @@ export default function CropFrame({
   screen,
   cropping,
 }: CropFrameProps) {
+  const { picture: name } = useMessages(addingMessages);
+  const { keys } = useMessages(messages);
   const { shown, problem } = picture;
   const pictureRef = useRef<HTMLImageElement>(null);
   // The mat stays behind the picture until that has faded in. The page may also open
@@ -93,8 +98,7 @@ export default function CropFrame({
         // The keys have to reach the page, and not a screen reader.
         role: "application",
         tabIndex: 0,
-        "aria-label":
-          "The crop. Arrow keys move it, plus and minus zoom, 0 starts over.",
+        "aria-label": keys,
         onKeyDown: press,
       })}
     >
@@ -109,7 +113,7 @@ export default function CropFrame({
           shown
             ? {
                 src: shown.src,
-                alt: "Your picture",
+                alt: name,
                 draggable: false,
                 style,
                 ref: pictureRef,

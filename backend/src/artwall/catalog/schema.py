@@ -1,12 +1,15 @@
-"""The structure of the catalog database, and its version."""
+"""The structure of the catalog database: its version, and creating or upgrading it."""
 
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from artwall.catalog.lists.entries import add_starter_entries
-from artwall.catalog.upgrades import (
+from artwall.catalog.lists.starters import add_starter_entries
+from artwall.catalog.tables import TABLES
+from artwall.catalog.upgrades.steps import (
     OLDEST_STRUCTURE,
     refuse_newer,
     refuse_unsupported,
@@ -14,216 +17,9 @@ from artwall.catalog.upgrades import (
 )
 from artwall.core.database import connect_database
 
-# Goes up with every change to the tables, or to what their values mean. From the
-# first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 14
-
-# Of the artworks, and of those that are missing, in the same order.
-_ARTWORK_COLUMNS = """\
-    id TEXT PRIMARY KEY,
-    sha256 TEXT NOT NULL,
-    relative_path TEXT NOT NULL,
-    title TEXT NOT NULL,
-    artist TEXT,
-    year INTEGER,
-    tags TEXT NOT NULL,
-    collections TEXT NOT NULL,
-    favorite INTEGER NOT NULL,
-    width INTEGER,
-    height INTEGER,
-    orientation INTEGER,
-    format TEXT,
-    file_size INTEGER NOT NULL,
-    modified_at REAL NOT NULL,
-    catalog_order INTEGER NOT NULL DEFAULT 0,
-    artist_key TEXT NOT NULL,
-    period TEXT NOT NULL,
-    tag_keys TEXT NOT NULL,
-    search_text TEXT NOT NULL,
-    -- The names and folders of all its files, to search in too.
-    search_paths TEXT NOT NULL DEFAULT '',
-    style_key TEXT NOT NULL,
-    -- What it is: what its folder gives it, or what a user chose.
-    kind TEXT NOT NULL,
-    curation_status TEXT NOT NULL,
-    -- Its details come from a match that no picture confirmed.
-    match_not_confirmed INTEGER NOT NULL DEFAULT 0,
-    -- Last, because filters and the wall do not read what is below.
-    style TEXT,
-    folder_kind TEXT NOT NULL,
-    removed_tags TEXT NOT NULL,
-    removed_collections TEXT NOT NULL,
-    origins TEXT NOT NULL,
-    curators_notes TEXT,
-    -- What the Curator's latest task on it did, in plain words, as a JSON list.
-    curator_steps TEXT NOT NULL DEFAULT '[]',
-    -- The results that the Curator considered without a match, as a JSON list.
-    curator_candidates TEXT NOT NULL DEFAULT '[]',
-    -- The title is only the name of a file, for want of a better one.
-    title_from_name INTEGER NOT NULL DEFAULT 0,
-    -- The files whose names told the title, the artist, or the year, as a JSON object.
-    names_read TEXT NOT NULL DEFAULT '{}',
-    description TEXT"""
-
-_SCHEMA = f"""
-CREATE TABLE IF NOT EXISTS artworks (
-{_ARTWORK_COLUMNS},
-    UNIQUE (relative_path)
-);
-CREATE INDEX IF NOT EXISTS artworks_sha256
-    ON artworks (sha256);
-CREATE INDEX IF NOT EXISTS artworks_favorite
-    ON artworks (favorite);
-CREATE INDEX IF NOT EXISTS artworks_catalog_order
-    ON artworks (catalog_order, id);
--- The artworks whose files are all gone, with all that is stored about them, until it
--- returns or a user removes them. Several can have had the same path, one after the
--- other. An Artwork ID is either here or among the artworks.
-CREATE TABLE IF NOT EXISTS missing_artworks (
-{_ARTWORK_COLUMNS}
-);
--- Every file of the artworks, which has the same content as the others of its
--- artwork, and where one is missing from: a missing copy, or a file of missing artwork.
-CREATE TABLE IF NOT EXISTS artwork_files (
-    artwork_id TEXT NOT NULL,
-    relative_path TEXT NOT NULL,
-    -- The hash of its content. A missing one can have the content that its artwork had
-    -- before the other files changed.
-    sha256 TEXT NOT NULL,
-    file_size INTEGER NOT NULL,
-    modified_at REAL NOT NULL,
-    missing INTEGER NOT NULL,
-    -- What its folder is marked as, or the nearest one around it that has a mark.
-    mark TEXT,
-    -- Its rank among all present files, which ranks its artwork too when it is the
-    -- first one.
-    file_order INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (artwork_id, relative_path)
-);
-CREATE INDEX IF NOT EXISTS artwork_files_path
-    ON artwork_files (missing, relative_path);
--- The Artwork IDs from before files were changed, and from before copies were one
--- artwork.
-CREATE TABLE IF NOT EXISTS former_ids (
-    former_id TEXT PRIMARY KEY,
-    artwork_id TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS former_ids_artwork_id
-    ON former_ids (artwork_id);
--- One row, about the latest scan.
-CREATE TABLE IF NOT EXISTS catalog_commit (
-    committed_at REAL NOT NULL,
-    count INTEGER NOT NULL
-);
--- A durable marker of a completed filesystem/catalog deletion. The row is inserted
--- in the same transaction as the catalog deletion, so recovery never has to infer
--- commitment from whether the artwork hash is visible now.
-CREATE TABLE IF NOT EXISTS deletion_commits (
-    id TEXT PRIMARY KEY,
-    artwork_id TEXT NOT NULL,
-    sha256 TEXT NOT NULL
-);
--- What a user said a folder holds, by its path, "" for the art root. Kept while
--- the folder is missing, for when it returns.
-CREATE TABLE IF NOT EXISTS folder_marks (
-    folder TEXT PRIMARY KEY,
-    kind TEXT NOT NULL
-);
--- The styles, tags, and collections to choose from, also those without artworks.
--- Names that only differ in letter case or spaces are one entry, by their key.
-CREATE TABLE IF NOT EXISTS list_entries (
-    list_name TEXT NOT NULL,
-    name_key TEXT NOT NULL,
-    name TEXT NOT NULL,
-    description TEXT NOT NULL,
-    curator_may_use INTEGER NOT NULL,
-    from_files INTEGER NOT NULL,
-    -- A user made it, or changed it, which a proposal of the Curator never undoes.
-    by_user INTEGER NOT NULL,
-    PRIMARY KEY (list_name, name_key)
-);
--- What a user renamed, combined, or removed, by the key of the old name, so that
--- newly scanned files follow: the new name, or NULL for a removed one.
-CREATE TABLE IF NOT EXISTS list_changes (
-    list_name TEXT NOT NULL,
-    name_key TEXT NOT NULL,
-    name TEXT,
-    PRIMARY KEY (list_name, name_key)
-);
--- The lists that the Curator proposed, as JSON, until the user decides; NULL when
--- none waits. Once a user confirmed a proposal, the Curator only suggests entries.
-CREATE TABLE IF NOT EXISTS list_proposal (
-    one INTEGER PRIMARY KEY CHECK (one = 1),
-    proposal TEXT,
-    confirmed INTEGER NOT NULL
-);
--- What later proposals suggest that the lists lack, until the user adds or
--- dismisses it. Dismissed ones stay, so that they are not suggested again.
-CREATE TABLE IF NOT EXISTS list_suggestions (
-    list_name TEXT NOT NULL,
-    name_key TEXT NOT NULL,
-    name TEXT NOT NULL,
-    description TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    starter INTEGER NOT NULL,
-    dismissed INTEGER NOT NULL,
-    PRIMARY KEY (list_name, name_key)
-);
--- The works for which the Curator suggested an entry while curating, which get it
--- once the user adds it.
-CREATE TABLE IF NOT EXISTS list_suggestion_works (
-    list_name TEXT NOT NULL,
-    name_key TEXT NOT NULL,
-    artwork_id TEXT NOT NULL,
-    PRIMARY KEY (list_name, name_key, artwork_id)
-);
--- The works of art that wait for the Curator, until it saved what it found or
--- gave up on them. Their status is Waiting meanwhile.
-CREATE TABLE IF NOT EXISTS curator_queue (
-    artwork_id TEXT PRIMARY KEY,
-    -- 0 for works that a user asked to curate again, 1 for works that a user
-    -- chose, and 2 for the rest, which go in the order of the wall.
-    place INTEGER NOT NULL,
-    -- When they were added within their place; works added together share it.
-    added INTEGER NOT NULL,
-    tries INTEGER NOT NULL DEFAULT 0,
-    -- The Curator is curating it now. Nothing is busy after a restart.
-    busy INTEGER NOT NULL DEFAULT 0,
-    -- What the Curator is to look at, as a JSON list, or NULL for everything.
-    choices TEXT,
-    -- The curation status that the work had before it waited, which it keeps
-    -- when a new run finds no match.
-    earlier TEXT NOT NULL DEFAULT 'not-curated'
-);
-CREATE INDEX IF NOT EXISTS curator_queue_order
-    ON curator_queue (busy, place, added);
--- One row: whether the first run of the Curator was started, and whether its
--- queue is paused.
-CREATE TABLE IF NOT EXISTS curator_run (
-    one INTEGER PRIMARY KEY CHECK (one = 1),
-    started INTEGER NOT NULL,
-    paused INTEGER NOT NULL
-);
-INSERT OR IGNORE INTO curator_run (one, started, paused) VALUES (1, 0, 0);
--- One row, once it is decided whether the artist, title, and year are read from the
--- names of files: by the first scan that finds art, or by a user after it.
-CREATE TABLE IF NOT EXISTS file_names (
-    one INTEGER PRIMARY KEY CHECK (one = 1),
-    reading INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS saved_searches (
-    name TEXT PRIMARY KEY,
-    text_query TEXT NOT NULL DEFAULT '',
-    folders TEXT NOT NULL DEFAULT '[]',
-    collections TEXT NOT NULL DEFAULT '[]',
-    artists TEXT NOT NULL DEFAULT '[]',
-    years TEXT NOT NULL DEFAULT '[]',
-    tags TEXT NOT NULL DEFAULT '[]',
-    styles TEXT NOT NULL DEFAULT '[]',
-    kinds TEXT NOT NULL DEFAULT '[]',
-    statuses TEXT NOT NULL DEFAULT '[]'
-);
-"""
+# Goes up with every change to the tables, or to what their values mean. From the first
+# release on, each change needs a step in upgrades/steps.py and a recorded catalog.
+STRUCTURE_VERSION = 29
 
 
 def create_tables(connection: sqlite3.Connection, first: str = "") -> None:
@@ -231,10 +27,22 @@ def create_tables(connection: sqlite3.Connection, first: str = "") -> None:
 
     All of it is one transaction, which the caller commits."""
     connection.executescript(
-        f"BEGIN IMMEDIATE; {first} {_SCHEMA}"
+        f"BEGIN IMMEDIATE; {first} {TABLES}"
         f" PRAGMA application_id = {STRUCTURE_VERSION};"
     )
     add_starter_entries(connection)
+
+
+@contextmanager
+def open_catalog(
+    data_dir: Path, db_path: Path, begin: str = "BEGIN IMMEDIATE"
+) -> Iterator[sqlite3.Connection]:
+    """Open the catalog for one transaction, made or upgraded first when that is needed.
+    One that only reads begins with a plain BEGIN."""
+    initialize_database(data_dir, db_path)
+    with connect_database(data_dir, db_path) as connection:
+        connection.execute(begin)
+        yield connection
 
 
 def initialize_database(data_dir: Path, db_path: Path) -> None:

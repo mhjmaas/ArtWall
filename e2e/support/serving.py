@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from multiprocessing.process import BaseProcess
 from pathlib import Path
 
+from support.only_local import refuse_others
+
 PRINTS_AT_ONCE = "TEST_PRINTS_AT_ONCE"
 """In the environment of a server that makes prints of the art right away."""
 
@@ -31,6 +33,7 @@ def _serve(environment: Mapping[str, str], log_path: Path) -> None:
     # with a hidden file in the art root.
     making.WAIT_SECONDS = 0 if PRINTS_AT_ONCE in environment else 3600
 
+    refuse_others()
     main()
 
 

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import threading
 import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -12,8 +15,10 @@ from fastapi.testclient import TestClient
 from watchdog.observers.api import BaseObserver
 
 from artwall.app import create_app
+from artwall.artworks.record import ArtworkRecord
 from artwall.core.config import Settings
 from artwall.scanning import lifecycle as scan_lifecycle
+from artwall.scanning.changes import ArtChanges
 from support.client import (
     ClientFactory,
     wait_for_art,
@@ -21,6 +26,7 @@ from support.client import (
     wait_for_scan_status,
 )
 from support.files import make_image
+from support.frame_requests import wait_until
 
 
 def break_watching(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
@@ -35,6 +41,56 @@ def break_watching(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
 
     monkeypatch.setattr(BaseObserver, "start", fail_to_start)
     return repaired
+
+
+def reported_changes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Collect the names of the changes that the watcher reports, which the system can
+    tell long after the change."""
+    reported: list[str] = []
+    note = ArtChanges.note
+
+    def note_and_collect(
+        self: ArtChanges, path: Path, *, unannounced: bool = False
+    ) -> None:
+        note(self, path, unannounced=unannounced)
+        reported.append(path.name)
+
+    monkeypatch.setattr(ArtChanges, "note", note_and_collect)
+    return reported
+
+
+def begun_scans(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Collect when each scan begins to read the art."""
+    begun: list[float] = []
+    manager = client.app.state.scan_manager  # type: ignore[attr-defined]
+    scan = manager.scanner
+
+    def note_and_scan() -> Sequence[ArtworkRecord]:
+        begun.append(time.monotonic())
+        return scan()
+
+    monkeypatch.setattr(manager, "scanner", note_and_scan)
+    return begun
+
+
+@contextmanager
+def written_once_read(sidecar: Path) -> Iterator[None]:
+    """Go on once a scan reads a sidecar, and write it at the end, so that the scan is
+    held up in between."""
+    writer: list[int] = []
+
+    def is_read() -> bool:
+        try:
+            writer.append(os.open(sidecar, os.O_WRONLY | os.O_NONBLOCK))
+        except OSError as error:
+            if error.errno != errno.ENXIO:  # Nobody has opened it to read.
+                raise
+        return bool(writer)
+
+    wait_until(is_read, "a scan to read the sidecar")
+    with open(writer[0], "w", encoding="utf-8") as file:
+        yield
+        file.write("{}")
 
 
 def test_changes_while_nothing_watched_are_found(
@@ -127,6 +183,8 @@ def test_changes_make_the_catalog_stale_until_a_scan_has_them(
 ) -> None:
     """Only what stays uncataloged is worth a warning, which a new scan keeps."""
     monkeypatch.setattr(scan_lifecycle, "STALE_AFTER_SECONDS", 0.5)
+    reported = reported_changes(monkeypatch)
+    scans = begun_scans(client, monkeypatch)
     # A scan waits for someone to write to the sidecar of new artwork.
     sidecar = art_root / "Slow.json"
     os.mkfifo(sidecar)
@@ -137,10 +195,11 @@ def test_changes_make_the_catalog_stale_until_a_scan_has_them(
     assert status["count"] == 3
 
     # This scan has missed the next change, so another one follows.
-    make_image(art_root / "Second.png", (4, 5, 6))
-    time.sleep(0.5)
-    sidecar.write_text("{}", encoding="utf-8")
-    time.sleep(0.5)
+    with written_once_read(sidecar):
+        make_image(art_root / "Second.png", (4, 5, 6))
+        wait_until(lambda: "Second.png" in reported, "the change to be reported")
+        scans_before = len(scans)
+    wait_until(lambda: len(scans) > scans_before, "another scan")
     status = client.get("/api/scan/status").json()
     assert status["stale"] is True
     assert status["count"] == 3

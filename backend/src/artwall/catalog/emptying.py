@@ -17,7 +17,10 @@ COPY_NAME = "catalog-before-start-over.sqlite3"
 _HOLDS_WORK = """
 SELECT EXISTS (SELECT 1 FROM saved_searches)
     OR EXISTS (SELECT 1 FROM folder_marks)
-    OR EXISTS (SELECT 1 FROM list_changes)
+    OR EXISTS (SELECT 1 FROM earlier_names)
+    OR EXISTS (SELECT 1 FROM kept_apart)
+    OR EXISTS (SELECT 1 FROM artwork_entries WHERE taken_off OR origin LIKE '%"user"%')
+    OR EXISTS (SELECT 1 FROM artwork_texts WHERE origin LIKE '%"user"%')
     OR EXISTS (SELECT 1 FROM list_proposal)
     OR EXISTS (SELECT 1 FROM list_suggestions)
     OR EXISTS (SELECT 1 FROM list_entries WHERE by_user)
@@ -28,8 +31,6 @@ SELECT EXISTS (SELECT 1 FROM saved_searches)
         WHERE favorite
             OR curation_status NOT IN ('not-curated', 'waiting')
             OR origins LIKE '%"user"%'
-            OR removed_tags != '[]'
-            OR removed_collections != '[]'
     )
 """
     for table in ARTWORK_TABLES
@@ -59,11 +60,13 @@ def empty_database(data_dir: Path, db_path: Path) -> None:
             tables = connection.execute(
                 "SELECT name FROM sqlite_master"
                 " WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-                " AND name != 'deletion_commits'"
+                " AND name NOT IN ('deletion_commits', 'shown_language')"
             ).fetchall()
             create_tables(
                 connection,
-                first=" ".join(f'DROP TABLE "{table["name"]}";' for table in tables),
+                # No work is left from before a switch of the language.
+                first="UPDATE shown_language SET switched = 0; "
+                + " ".join(f'DROP TABLE "{table["name"]}";' for table in tables),
             )
             advance_snapshot(connection)
     except (OSError, sqlite3.Error) as error:

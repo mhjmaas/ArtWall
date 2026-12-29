@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 from artwall.deleting.schemas import DeleteInput
 from artwall.deleting.service import (
     ArtworkChangedError,
@@ -31,17 +32,11 @@ def create_deleting_router(
                 DeleteExpectation(payload.sha256, tuple(payload.places)),
             )
         except ArtworkNotFoundError as error:
-            raise HTTPException(404, "Artwork not found") from error
+            raise refused(404, "artwork-not-found") from error
         except (ArtworkChangedError, DeletionRecoveryError) as error:
-            raise HTTPException(
-                409,
-                "The artwork or its files changed, so nothing was deleted. Try again.",
-            ) from error
+            raise refused(409, "artwork-changed") from error
         except OSError as error:
-            raise HTTPException(
-                409,
-                "Artwall could not delete the artwork because its files could not be changed.",
-            ) from error
+            raise refused(409, "files-not-deleted") from error
         finally:
             on_deleted()
 

@@ -2,8 +2,112 @@
 
 ## Unreleased
 
+Added:
+
+- Artwall speaks Dutch too. Choose it under "Language" in Settings, for everybody who uses this
+  Artwall. Every open page follows at once, and so do the styles and tags that Artwall brings.
+  Titles and descriptions without a Dutch text show in English. Nothing changes until somebody
+  chooses it.
+- The Curator writes in the language that you chose: the descriptions and notes of new art, and
+  its suggestions for the lists. It reads Wikipedia in that language first. A description in
+  another language from a sidecar file, or one that you typed, stays, and gets a translation.
+- A work that the Curator curates gets its title and the name of its artist in your language:
+  from a source, from the title of your file, or translated by the Curator, and the edit form
+  tells which.
+- After you switch to another language, the Curator can translate the works that you had before,
+  with one press under "Language" in Settings: titles, descriptions, and notes, the names of
+  artists, and your styles, tags, and collections. It goes on in the background, and never changes
+  what you typed. Without a model, Artwall offers to fetch the titles and artists that your sources
+  know. **Curate these** in the menu can do the same for only the works on the wall.
+- The Curator's page, the menu, and the ledge of the wall tell how far translating is, and what did
+  not work afterwards. You can look at those works on the wall, and have them tried again.
+- Translations stay right by themselves: when a work gets another match, the Curator translates
+  its texts in your other language again.
+- **Translate again** under "Language" has the Curator make its translations again, such as after
+  you connected a better model. What you typed and what your sources gave stays, and each text
+  stays until the new one is there.
+- **Translate to Dutch** in the Curator's notes on a work has the Curator translate its title,
+  description, and notes, with the names that it lacks. What you typed stays.
+- When Artwall is not in English, **Test the model** also has the Curator's model translate a
+  made-up text, and shows both, so that you can tell whether it writes well. It only advises.
+- The first-time setup of a new Artwall asks for the language first. The language of Home
+  Assistant is chosen already, or that of the browser when Home Assistant is in English. An
+  Artwall that you had before stays in English.
+- A sidecar file can tell which language it is in, with a line such as `"language": "nl"`. Its
+  title, artist, description, tags, and collections then count as Dutch.
+- A search finds a work by its title and the names of its artist in every language that Artwall
+  has for them. When the name on the screen does not have the words, the filters and the
+  suggestions in the edit form show the one that does below it.
+- When a tag of yours gets the same name as another one because Artwall is in another language,
+  the filters and the wall tell them apart by their name in the other language. The lists in
+  Settings offer to combine them, or to keep both. Styles and collections have the same.
+- The edit form tells when a title or a description is in another language than Artwall, as in
+  "Wikidata, in English". What you type is saved in your language, and the other text stays.
+  When you empty a title that is wrong, the one in the other language comes back.
+- What you use of a result in "Look it up", or of the details of another work, comes in every
+  language that it has, and never replaces what you typed in the other one. A title or a
+  description that a source only has in English says "In English". Museums that only know
+  English titles are searched with the English title of your work, and a line says so.
+- The lists in Settings say "In English" below a name that has none in the language you chose.
+- When you type another name for an artist, the edit form asks whether it is the same artist.
+  With one press, all of their works get the name, or two artists of your art become one.
+  Leave the question alone to change only this work, as before.
+
+Changed:
+
+- Pages make room for each other instead of taking each other's place at once. When you open
+  Settings, the Curator's page, or a picture to add, the art steps aside, and it comes back when
+  you return. After the first-time setup, your art comes in for the first time.
+- A click on the map below the wall glides along to that place. When you drag along the map, the
+  wall follows smoothly, and shows some of the art that you pass.
+- Names are in one order everywhere: names that start with a number come first on the wall too,
+  "Naïve Art" comes before "Natural History" in the lists, and "Artist unknown" and "No style
+  yet" are last in the filters when those are sorted from A to Z.
+- The titles in the filters are also found by a title and an artist together, such as "Rembrandt
+  night watch".
+- When something on the wall, in the filters, or on an artwork's page could not be loaded or
+  saved, Artwall says why when it knows, and not only the number of the error. When looking
+  through your art folder fails for a reason that only the system knows, it points to its log.
+- A style, tag, or collection that cannot be saved as you typed it stays in its field, with
+  what is wrong right under it.
+- The Curator's notes on a label have two parts now: what the Curator wrote, and below a line
+  what Artwall tells itself, such as why a match is not confirmed. Notes from before come
+  apart too.
+- When the Curator gives up on a work after three tries, its notes stay, with the reason below
+  them until it succeeds. Before, the reason took their place.
+- The options of the app in Home Assistant are in Dutch for whoever uses Home Assistant in
+  Dutch.
+- Collections whose names only differ in capitals are one collection now, as styles and tags
+  were already. Each name is spelled the same on every artwork: as you did, or else as most
+  artworks had it.
+- An artist is spelled the same on every artwork too. Correcting the capitals of a name on one
+  artwork corrects it on all of the artist's works. Another name still changes only that work.
+- Two artists in your art become one when a source knows that they are the same person, such as
+  Rembrandt and Rembrandt van Rijn. The names that you typed stay. When that happens while you
+  save an artwork or add a picture, Artwall says so.
+- Artwall understands names and titles in English, Dutch, German, French, Spanish, and
+  Italian. A follower, a copy, or the workshop of Rembrandt is not Rembrandt in any of them,
+  "Pieter Bruegel de Oude" and "Pieter Bruegel the Elder" are the same artist, and
+  "anoniem" and "unbekannt" are nobody.
+- Without a match, the Curator now translates a title from your file that is in another
+  language, also when Artwall is in English: `Claude Monet - Seerosen.jpg` shows as "Water
+  Lilies". The name of an artist comes from Wikidata when only one artist there has it. A title
+  that is only the name of a file stays, and so does everything that you typed.
+- Artwall finds more works whose file has a title in another language than the source, and it
+  compares artists by all of their names. A title that the Curator translated never counts as
+  the title of your work.
+- Renaming a style, tag, or collection is instant, also with a large collection of art.
+
 Fixed:
 
+- The Curator's model no longer hears notes from before you marked a folder as AI images or
+  other pictures, when they name that folder or an artist who is only there.
+- A tag or collection that you took off an artwork no longer comes back after you rename it or
+  combine it with another one.
+- "Favorites" no longer breaks in the middle of the word in the narrow column of the matches.
+- Going to the next or previous artwork quickly after you saved one, or took it out of your
+  favorites, no longer opens that one again when it does not match the filters any more. The
+  arrow shows a turning ring while it waits for the wall.
 - A picture that you mark as an AI image or Other while the Curator works no longer goes to its
   model from then on, and neither does the name of a folder that you mark so.
 

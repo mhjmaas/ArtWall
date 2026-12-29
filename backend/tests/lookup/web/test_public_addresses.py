@@ -8,7 +8,7 @@ from collections.abc import Sequence
 import httpx
 import pytest
 
-from artwall.lookup.answer_body import RefusedAnswerError
+from artwall.lookup.asking.answer_body import RefusedAnswerError
 from artwall.lookup.web.public_addresses import (
     NOT_PUBLIC,
     NOT_USUAL,

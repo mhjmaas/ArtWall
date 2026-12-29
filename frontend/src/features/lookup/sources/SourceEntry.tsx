@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { ChevronIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 
 interface SourceEntryProps {
   /** The level that it opens. */
@@ -25,6 +27,7 @@ export default function SourceEntry({
   icon = <ChevronIcon />,
   onOpen,
 }: SourceEntryProps) {
+  const words = useMessages(messages);
   const id = useId();
   return (
     <li className="source-entry">
@@ -41,7 +44,7 @@ export default function SourceEntry({
       </button>
       {toSetUp ? (
         <span id={`${id}-todo`} className="source-todo">
-          Set up
+          {words.setUp}
         </span>
       ) : (
         children

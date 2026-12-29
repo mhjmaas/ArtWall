@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import AddingPages from "./AddingPages";
-import ArtworkDetail, { type AddedWork } from "./ArtworkDetail";
+import AddingPages from "@/app/adding/AddingPages";
+import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
@@ -19,14 +19,18 @@ import { SOURCES_PART } from "@/lib/navigation/setupPlace";
 import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
 import { forgetKept } from "@/features/adding/leaving/keptPicture";
-import { addedWords } from "@/features/adding/savingApi";
+import type { AddedPicture } from "@/features/adding/savingApi";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
-import { forgetEveryDraft } from "@/features/edit/drafts";
-import { useAdding } from "./useAdding";
+import { forgetEveryDraft } from "@/features/edit/drafts/drafts";
+import { useAdding } from "@/app/adding/useAdding";
+import { curatorLinks } from "./curatorLinks";
+import { messages } from "./language/messages";
+import { useFirstVisit } from "./useFirstVisit";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
+import { useMessages } from "@/hooks/useMessages";
 import { useFrames } from "@/hooks/useFrames";
 import { useChosenRows } from "@/features/wall/hooks/useChosenRows";
 import { useLights } from "@/features/wall/hooks/useLights";
@@ -35,6 +39,7 @@ import { useRandomWork } from "@/features/random-work/useRandomWork";
 import { initialFilters, type FilterState } from "@/lib/wallState";
 
 export default function App() {
+  const { back, menu, names, notFound } = useMessages(messages);
   const navigation = useNavigation();
   const { wall, changeFilters } = navigation;
   const { state, filters } = wall;
@@ -53,14 +58,13 @@ export default function App() {
   } = navigation.view;
   const firstTime = useFirstSetup();
   const { progress } = firstTime;
-  const neverOpened = progress !== null && !progress.finished && !progress.step;
   const [chosenRows, chooseRows] = useChosenRows();
   // What the panel on the wall asks to curate again, while it is open.
   const [curatingAgain, setCuratingAgain] = useState<CurateScope | null>(null);
   const lights = useLights();
   const frames = useFrames();
   // The work that the last picture became, until the user goes on from its page.
-  const [added, setAdded] = useState<AddedWork | null>(null);
+  const [added, setAdded] = useState<AddedPicture | null>(null);
   const shownId = detail?.artworkId;
   useEffect(() => {
     setAdded((latest) => (latest?.artwork.id === shownId ? latest : null));
@@ -79,7 +83,6 @@ export default function App() {
     },
   });
 
-  // The setup opens by itself once, on the first visit to the wall.
   const atWall =
     !detail &&
     !setup &&
@@ -88,12 +91,7 @@ export default function App() {
     !adding &&
     !trip &&
     !rearranging;
-  useEffect(() => {
-    if (neverOpened && atWall) {
-      navigation.startFirstSetup();
-      firstTime.goTo("folders");
-    }
-  }, [neverOpened, atWall]);
+  useFirstVisit(firstTime, atWall, firstSetup, navigation.startFirstSetup);
   const {
     toAdd,
     addPicture,
@@ -117,19 +115,23 @@ export default function App() {
         artworkId === null
           ? adding
             ? {
-                label: "Back to your picture",
+                label: back.toPicture,
                 href: addingInSetup
                   ? firstAddingPath(filters)
                   : addingPath(filters),
               }
-            : { label: "Back to the wall", href: wallPath(filters) }
+            : { label: back.toWall, href: wallPath(filters) }
           : {
               // After a reload, the form is not there any more.
               label: navigation.view.editing
-                ? "Back to editing"
-                : "Back to the artwork",
+                ? back.toEditing
+                : back.toArtwork,
               href: detailPath(artworkId, filters),
             }
+      }
+      onOpenCurator={
+        // What waits behind Settings would be gone.
+        artworkId === null && !adding ? navigation.openCuratorInPlace : null
       }
       onStartedOver={() => {
         forgetEveryDraft();
@@ -152,7 +154,7 @@ export default function App() {
         setup={firstTime}
         frames={frames}
         onLater={navigation.closePage}
-        onCurating={navigation.openCuratorFromFirstSetup}
+        onCurating={navigation.openCuratorInPlace}
         addInStep={addPictureFrom(navigation.openAddingInSetup)}
         addAtEnd={addPictureFrom(
           navigation.openAddingAfterSetup,
@@ -165,26 +167,14 @@ export default function App() {
   if (curator) {
     return (
       <CuratorPage
-        back={{ label: "Back to the wall", href: wallPath(filters) }}
+        back={{ label: back.toWall, href: wallPath(filters) }}
         onClose={navigation.closePage}
         onOpenModel={() => navigation.openSetupFromCurator(MODEL_PART)}
         onCurateAgain={() => {
           setCuratingAgain("everything");
           navigation.closePage();
         }}
-        links={{
-          status: (status) => {
-            const only = { ...initialFilters, selectedStatuses: [status] };
-            return {
-              href: wallPath(only),
-              onOpen: () => navigation.openWall(only),
-            };
-          },
-          work: (id) => ({
-            href: detailPath(id, initialFilters),
-            onOpen: () => navigation.openDetailFromCurator(id),
-          }),
-        }}
+        links={curatorLinks(navigation)}
       />
     );
   }
@@ -212,13 +202,10 @@ export default function App() {
               navigation.returnToFirstSetup();
               return;
             }
-            setAdded({
-              artwork: picture.artwork,
-              words: addedWords(picture),
-            });
+            setAdded(picture);
             navigation.openAdded(picture.artwork.id);
           }}
-          onOpenWork={navigation.openAdded}
+          onOpenWork={navigation.openKnown}
           onUncover={navigation.uncover}
           onClose={navigation.closePage}
         />
@@ -254,27 +241,28 @@ export default function App() {
         curatingAgain={curatingAgain}
         onCuratingAgainChange={setCuratingAgain}
         curatorLink={{
-          name: "Curator",
+          name: names.curator,
           href: curatorPath(filters),
           onOpen: navigation.openCurator,
         }}
         finishLink={
           progress?.step && !progress.finished
             ? {
-                name: "Finish setting up",
+                name: menu.finishSetup,
                 href: firstSetupPath(filters),
                 onOpen: navigation.openFirstSetup,
               }
             : null
         }
         settingsLink={{
-          name: "Settings",
+          name: names.settings,
           href: setupPath(filters),
           onOpen: navigation.openSetup,
         }}
         addPicture={addPicture}
         onDropPicture={dropOnWall}
         onShow={wall.showPositions}
+        onAhead={wall.loadAhead}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}
         onRescan={() => void wall.rescan()}
@@ -293,8 +281,8 @@ export default function App() {
         <WallWords
           heading="h1"
           role="alert"
-          title="This artwork could not be found"
-          text={detail.error ?? undefined}
+          title={notFound.title}
+          text={notFound.wrongAddress}
         />
       </DetailPage>
     );

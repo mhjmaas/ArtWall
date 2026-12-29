@@ -6,6 +6,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
 from artwall.artworks.starter_lists import ListName
+from artwall.core.codes import told
+from artwall.curator.steps import Step
 from artwall.curator.tools.answers import Answer
 from artwall.curator.workbench import Workbench
 
@@ -20,8 +22,10 @@ PLURALS: dict[ListName, str] = {
 async def read_lists(ctx: RunContext[Workbench]) -> Answer:
     """Return the styles, tags, and collections to choose from, each with what
     belongs there and whether you may use it."""
-    ctx.deps.doing("Reading the lists")
-    lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
+    ctx.deps.doing(told("reading-lists"))
+    lists = await run_in_threadpool(
+        ctx.deps.library.catalog.lists.for_curator, ctx.deps.language
+    )
     value = {
         PLURALS[list_name]: [
             {
@@ -33,4 +37,4 @@ async def read_lists(ctx: RunContext[Workbench]) -> Answer:
         ]
         for list_name, entries in lists.items()
     }
-    return Answer(value, ("Read the lists",))
+    return Answer(value, (Step(told("lists-read"), "Read the lists"),))

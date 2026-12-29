@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import SoftNote, { SHARP } from "@/features/adding/SoftNote";
-import { hintWords, leftWords } from "./cropWords";
+import { isSoft } from "@/features/adding/steps";
+import { useMessages } from "@/hooks/useMessages";
+import { hintOf, leftOf } from "./cropWords";
 import {
   isUntouched,
   KEY_ZOOM,
@@ -8,6 +9,7 @@ import {
   WIDEST,
   zoomedTo,
 } from "./geometry";
+import { messages } from "./messages";
 import type { Cropping } from "./useCrop";
 
 const BUTTON_ZOOM = 1.25;
@@ -67,6 +69,7 @@ export default function CropControls({
   /** It is a moving picture. */
   moves: boolean;
 }) {
+  const words = useMessages(messages);
   const most = maxZoom(size);
   const untouched = isUntouched(crop);
   const zoomBy = (factor: number) =>
@@ -83,13 +86,13 @@ export default function CropControls({
     <>
       <div>
         <p className="crop-left" aria-live="polite">
-          {leftWords(size, crop)}
+          {words.left[leftOf(size, crop)]}
         </p>
-        <p className="adding-soft">{hintWords(size, crop)}</p>
+        <p className="adding-soft">{words.hint[hintOf(size, crop)]}</p>
       </div>
       <div className="crop-zoom">
         <ZoomButton
-          name="Zoom out"
+          name={words.zoom.out}
           unavailable={crop.zoom < 1 + SLACK}
           onPress={() => zoomBy(1 / BUTTON_ZOOM)}
         >
@@ -102,8 +105,8 @@ export default function CropControls({
           step={0.001}
           // Equal steps for equal factors.
           value={most > 1 ? Math.log(crop.zoom) / Math.log(most) : 0}
-          aria-label="Zoom"
-          aria-valuetext={`${crop.zoom.toFixed(1)} times`}
+          aria-label={words.zoom.label}
+          aria-valuetext={words.zoom.times(crop.zoom)}
           onChange={(event) => {
             const zoom = most ** event.target.valueAsNumber;
             change((from) => zoomedTo(size, from, zoom), null);
@@ -111,7 +114,7 @@ export default function CropControls({
           onKeyDown={pressOnSlider}
         />
         <ZoomButton
-          name="Zoom in"
+          name={words.zoom.in}
           unavailable={crop.zoom > most - SLACK}
           onPress={() => zoomBy(BUTTON_ZOOM)}
         >
@@ -128,16 +131,12 @@ export default function CropControls({
           }
         }}
       >
-        Start over
+        {words.startOver}
       </button>
-      {saved.width < SHARP.width && (
-        <SoftNote what="This crop" size={saved} />
+      {isSoft(saved) && (
+        <p className="adding-note">{words.soft(saved.width, saved.height)}</p>
       )}
-      {moves && (
-        <p className="adding-note">
-          This picture moves. The crop is a still of its first image.
-        </p>
-      )}
+      {moves && <p className="adding-note">{words.moves}</p>}
     </>
   );
 }

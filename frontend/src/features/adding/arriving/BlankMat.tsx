@@ -1,4 +1,6 @@
+import { messages } from "@/features/adding/language/messages";
 import { percentOf, sendingProgress } from "@/features/adding/sending/progress";
+import { useMessages } from "@/hooks/useMessages";
 
 interface BlankMatProps {
   /** How much of the picture is sent, while the picture waits for that. */
@@ -12,13 +14,17 @@ interface BlankMatProps {
 /** What happens on the mat until the picture hangs in it. Its window is cut while the
  * picture is sent, or else daylight passes over it when the wait is long. */
 export default function BlankMat({ sent, isOpen, isOver }: BlankMatProps) {
+  const { arriving } = useMessages(messages);
   return (
     <>
       {sent === null && !isOver && (
         <div className="mat-daylight" aria-hidden="true" />
       )}
       {sent !== null && (
-        <svg className="mat-cut" {...sendingProgress(sent)}>
+        <svg
+          className="mat-cut"
+          {...sendingProgress(arriving.sending, sent)}
+        >
           {["mat-cut-edge", "mat-cut-line"].map((className) => (
             <rect
               key={className}

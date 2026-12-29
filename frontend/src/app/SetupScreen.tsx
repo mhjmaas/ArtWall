@@ -1,23 +1,42 @@
 import FileNamesRow from "@/features/file-names/FileNamesRow";
 import FoldersPanel from "@/features/folders/FoldersPanel";
+import { messages as folderMessages } from "@/features/folders/messages";
 import { useFolders } from "@/features/folders/useFolders";
 import CurateMore from "@/features/curator/CurateMore";
 import ModelPanel from "@/features/curator/ModelPanel";
+import { messages as curatorMessages } from "@/features/curator/language/messages";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
+import LanguageNote from "@/features/language/LanguageNote";
+import LanguagePanel from "@/features/language/LanguagePanel";
+import { messages as languageMessages } from "@/features/language/messages";
 import ListsPanel from "@/features/lists/ListsPanel";
-import { useProposing } from "@/features/lists/useProposing";
+import { messages as listMessages } from "@/features/lists/messages";
+import { useProposing } from "@/features/lists/proposing/useProposing";
 import SourcesOverview from "@/features/lookup/sources/SourcesOverview";
 import { sourcesLevel } from "@/features/lookup/sources/sourcesLevel";
 import {
   useSources,
   type SourcesState,
 } from "@/features/lookup/sources/hooks/useSources";
+import {
+  messages as sourceMessages,
+  type SourceWords,
+} from "@/features/lookup/sources/messages";
+import { messages as webMessages } from "@/features/lookup/web/messages";
 import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
+import { messages as startOverMessages } from "@/features/starting-over/messages";
 import FramesPanel from "@/features/frames/FramesPanel";
+import {
+  messages as frameMessages,
+  type FrameWords,
+} from "@/features/frames/messages";
+import TranslationsBox from "@/features/translating/TranslationsBox";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import {
   SOURCES_PART,
   type SetupPlace,
@@ -26,6 +45,9 @@ import {
 
 /** The part of Settings that shows the Curator's model. */
 export const MODEL_PART = "model";
+
+/** The part of Settings with the language of Artwall. */
+const LANGUAGE_PART = "language";
 
 /** The part of Settings with the Frames. */
 export const FRAMES_PART = "frames";
@@ -39,33 +61,42 @@ interface SetupScreenProps {
   frames: Frames;
   /** The way back to the page that it was opened from. */
   back: { label: string; href: string };
+  /** Opens the Curator's page in place of this one. Null while something waits behind
+   * this page. */
+  onOpenCurator: (() => void) | null;
   /** Artwall is empty now, so nothing that this page has loaded holds any more. */
   onStartedOver: () => void;
   onClose: () => void;
 }
 
 /** The Frames in a few words, with the favorite first. */
-function framesNote({ household, frames, favorite }: Frames): string {
+function framesNote(
+  { household, frames, favorite }: Frames,
+  { part }: FrameWords,
+  { frame }: SharedMessages,
+): string {
   if (!household) {
     return "";
   }
   if (!favorite) {
-    return "Not connected";
+    return part.notConnected;
   }
   if (frames.length > 1) {
-    return `${favorite.name} and ${frames.length - 1} more`;
+    return part.several(favorite.name, frames.length - 1);
   }
-  return favorite.state === "silent" ? "Does not answer" : favorite.name;
+  return favorite.state === "silent" ? frame.state.silent : favorite.name;
 }
 
 /** The metadata sources in a few words. */
-function sourcesNote({ list, web: { web } }: SourcesState): string {
+function sourcesNote(
+  { list, web: { web } }: SourcesState,
+  { part }: SourceWords,
+): string {
   if (!list) {
-    return "Where details are looked up";
+    return part.note;
   }
   const count = list.filter(({ enabled }) => enabled).length;
-  const sources = count ? `${count} in use` : "None in use";
-  return web?.enabled ? `${sources}, and web search` : sources;
+  return part.inUse(count, web?.enabled ?? false);
 }
 
 /** Settings, with the parts of the features that have something to set up. */
@@ -75,9 +106,19 @@ export default function SetupScreen({
   arrived,
   frames,
   back,
+  onOpenCurator,
   onStartedOver,
   onClose,
 }: SetupScreenProps) {
+  const shared = useMessages(sharedMessages);
+  const frameWords = useMessages(frameMessages);
+  const curatorWords = useMessages(curatorMessages);
+  const folderWords = useMessages(folderMessages);
+  const startOverWords = useMessages(startOverMessages);
+  const languageWords = useMessages(languageMessages);
+  const listWords = useMessages(listMessages);
+  const sourceWords = useMessages(sourceMessages);
+  const webWords = useMessages(webMessages);
   const folders = useFolders();
   const atSources = place.part === SOURCES_PART;
   const source = atSources ? place.level : null;
@@ -97,10 +138,7 @@ export default function SetupScreen({
       parts={[
         {
           id: "folders",
-          name: "Folders",
-          note: "What is art, and what is not",
-          title: "What is in each folder",
-          hint: "A folder follows the one around it until you mark it.",
+          ...folderWords.part,
           content: (
             <>
               <FoldersPanel marks={folders} />
@@ -111,10 +149,7 @@ export default function SetupScreen({
         },
         {
           id: "lists",
-          name: "Styles, tags and collections",
-          note: "What the Curator sorts into",
-          title: "What your art is sorted into",
-          hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
+          ...listWords.part,
           content: (
             <ListsPanel
               canAsk={model?.connected ?? false}
@@ -124,56 +159,82 @@ export default function SetupScreen({
         },
         {
           id: SOURCES_PART,
-          name: "Metadata sources",
-          note: sourcesNote(sources),
-          title: "Where details come from",
-          hint: "You and the Curator look up titles, artists and years here.",
+          name: sourceWords.part.name,
+          note: sourcesNote(sources, sourceWords),
+          title: sourceWords.part.title,
+          hint: sourceWords.part.hint,
           content: (
             <SourcesOverview
               state={sources}
               onOpen={(level) => ways.deeper({ part: SOURCES_PART, level })}
             />
           ),
-          level: sourcesLevel(sources, source),
+          level: sourcesLevel(sources, source, sourceWords, webWords),
           told: sources.told,
         },
         {
           id: FRAMES_PART,
-          name: "Your Frames",
-          note: framesNote(frames),
+          name: frameWords.part.name,
+          note: framesNote(frames, frameWords, shared),
           ...(frames.frames.length > 0
-            ? {
-                title: "Your Frames",
-                hint: "Your art goes straight to these TVs, over your own network.",
-              }
-            : {
-                title: "Your Frame",
-                hint: "A Samsung The Frame from 2020 or later, on the same network as Artwall.",
-              }),
+            ? frameWords.part.all
+            : frameWords.part.first),
           content: <FramesPanel frames={frames} />,
         },
         {
           id: MODEL_PART,
-          name: "Curator’s model",
-          note: model ? (model.connected ? model.model : "Not connected") : "",
-          title: "The Curator’s model",
-          hint: "On a computer of your own or an online service. It has to work with the OpenAI format.",
-          content: <ModelPanel state={curatorModel} />,
+          name: curatorWords.model.name,
+          note: model
+            ? model.connected
+              ? model.model
+              : curatorWords.model.notConnected
+            : "",
+          title: curatorWords.model.title,
+          hint: curatorWords.model.hint,
+          content: (
+            <ModelPanel
+              state={curatorModel}
+              rest={
+                model?.connected && (
+                  <TranslationsBox
+                    only="the-rest"
+                    onConnect={null}
+                    onOpenCurator={onOpenCurator}
+                  />
+                )
+              }
+            />
+          ),
         },
         {
           id: "log",
-          name: "Curator’s log",
-          note: log ? (log.on ? "On, the last 100 tasks" : "Off") : "",
-          title: "Curator’s log",
-          hint: "Everything the Curator and its model said and did, step by step. It stays on this computer.",
+          name: curatorWords.log.name,
+          note: log ? (log.on ? curatorWords.log.on : curatorWords.log.off) : "",
+          title: curatorWords.log.title,
+          hint: curatorWords.log.hint,
           content: <LogPanel state={curatorLog} />,
         },
         {
+          id: LANGUAGE_PART,
+          ...languageWords.part,
+          note: <LanguageNote />,
+          content: (
+            <>
+              <LanguagePanel />
+              <TranslationsBox
+                onConnect={
+                  model && !model.connected
+                    ? () => ways.instead({ part: MODEL_PART, level: null })
+                    : null
+                }
+                onOpenCurator={onOpenCurator}
+              />
+            </>
+          ),
+        },
+        {
           id: "start-over",
-          name: "Start over",
-          note: "With an empty catalog",
-          title: "Start over",
-          hint: "Artwall forgets what it knows about your art, looks through it again, and opens the first-time setup.",
+          ...startOverWords.part,
           content: <StartOverPanel onDone={onStartedOver} />,
         },
       ]}

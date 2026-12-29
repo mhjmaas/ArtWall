@@ -17,6 +17,7 @@ from support.files import make_image
 from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE, SMALL_PHONE, TABLET
 from support.scan_events import FAKE_SCAN_EVENTS
 from support.server import running_server
+from support.told import told
 
 
 @contextmanager
@@ -178,12 +179,12 @@ def test_catalog_status_tells_size_age_and_progress(
         expect(panel).to_contain_text("80,214 works")
         expect(rescan).to_be_disabled()
 
-        failed = {**last, "status": "failed", "error": "Art root does not exist"}
+        failed = {**last, "status": "failed", "error": told("no-art-found")}
         page.evaluate("(status) => tell(status)", failed)
-        expect(panel).to_contain_text("Art root does not exist")
+        expect(panel).to_contain_text("No art was found in your art folder")
         with page.expect_response("**/api/rescan"):
             rescan.click()
-        expect(panel).not_to_contain_text("Art root does not exist")
+        expect(panel).not_to_contain_text("No art was found in your art folder")
 
 
 def test_first_scan_shows_its_progress_on_the_wall(
@@ -246,8 +247,9 @@ def test_filters_do_not_hide_a_failed_scan(
         notice = page.locator(".wall-notice")
         page.evaluate("tell({ status: 'scanning' })")
         expect(notice).to_contain_text("Scanning art root")
-        page.evaluate("tell({ status: 'failed', error: 'Art root is gone' })")
-        expect(notice).to_contain_text("Art root is gone")
+        failed = {"status": "failed", "error": told("no-art-found")}
+        page.evaluate("(status) => tell(status)", failed)
+        expect(notice).to_contain_text("No art was found in your art folder")
 
 
 def test_unanswered_rescan_is_not_a_failed_scan(

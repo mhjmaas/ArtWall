@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.curator.curating import gathering
 from artwall.curator.curating.advice import ADVICE
 from support.asking_again import DOWN, SILENT_AGAIN, SNOW, STILL_SILENT, told_again
@@ -18,7 +19,7 @@ from support.by_artist import (
     SEARCHED_TITLE,
     listing,
 )
-from support.curating import curated, details, saving
+from support.curating import both_notes, curated, details, saving
 from support.evidence import curate, evidence_of, shown_with
 from support.fake_source import NOTHING, Answer, InTurns, Museum
 from support.fake_wikidata import Wikidata
@@ -79,7 +80,7 @@ def test_a_source_that_stays_silent_is_asked_once_more_and_named(
     assert searches_in(museum_only) == [BOTH, BOTH]
     assert script.answers[0]["changed"] == [SILENT_AGAIN]
     assert list(script.answers[1]) == ["saved"]
-    assert details(client, winter)["curators_notes"] == f"Nothing clear. {STILL_SILENT}"
+    assert both_notes(client, winter) == ("Nothing clear.", [STILL_SILENT])
 
 
 def test_a_source_that_is_silent_for_a_later_search_is_asked_for_that_again(
@@ -132,7 +133,8 @@ def test_a_picture_of_the_work_that_cannot_be_read_is_told(
     assert [one["title"] for one in evidence["results"]] == [SEARCHED_TITLE]
     assert "works_by_artist" not in evidence
     assert shown_with(script) == []
-    assert problem in details(client, winter)["curator_steps"]
+    step = told("own-picture-not-looked-at", why=told("picture-not-readable"))
+    assert step in details(client, winter)["curator_steps"]
 
 
 def test_a_picture_of_the_result_that_cannot_be_had_is_told(
@@ -172,7 +174,9 @@ def test_a_work_that_is_gone_or_no_art_any_more_asks_no_model(
     ended = curated(client, work)
 
     assert ended["result"] == "gone"
-    assert ("no longer art" in ended["message"]) is is_there
+    assert ended["message"] == (
+        told("no-art-any-more") if is_there else told("work-gone")
+    )
     assert script.requests == []
 
 

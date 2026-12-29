@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from artwall.artworks.starter_lists import starter_entries
+from artwall.core.codes import told
 from support.edit_requests import save
 from support.list_requests import add, change, entry, lists, names, rename, search
 from support.proposing import chosen, confirmed, proposal, waiting
@@ -28,6 +29,12 @@ def test_confirming_replaces_the_lists_with_the_proposal(client: TestClient) -> 
     assert names(found, "collections") == []
     assert entry(found, "styles", "Dotted paintings") == {
         "name": "Dotted paintings",
+        "language": None,
+        "description_language": None,
+        "other_descriptions": [],
+        "other_name": None,
+        "combine_into": None,
+        "from_starter_list": False,
         "description": "Dots of pure colour.",
         "curator_may_use": True,
         "from_files": False,
@@ -47,8 +54,8 @@ def test_confirming_keeps_what_works_have_and_what_the_user_made_or_changed(
     """The user's entries also keep what they say."""
     save(client, {"style": "Cubism", "tags": ["evening"]})
     add(client, "tags", "Picnics")
-    change(client, "styles", name="Baroque", description="Rubens, mostly.")
-    change(client, "tags", name="snow", curator_may_use=False)
+    change(client, "styles", "Baroque", description="Rubens, mostly.")
+    change(client, "tags", "snow", curator_may_use=False)
     rename(client, "tags", "winter", "Winter light")
     search(client, "Pop art", styles=["Pop Art"])
     waiting(client, styles=["Baroque"], tags=["harbour"])
@@ -150,7 +157,7 @@ def test_only_a_proposal_that_waits_can_be_confirmed(client: TestClient) -> None
     response = client.post("/api/lists/proposal/confirm", json=chosen({}))
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "No suggestion of the Curator waits."
+    assert response.json()["detail"] == told("no-lists-suggested")
     assert lists(client) == before
 
 

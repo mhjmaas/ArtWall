@@ -1,8 +1,10 @@
 import { useId } from "react";
 import SavedField from "@/features/lookup/SavedField";
 import type { SavedFields } from "@/features/lookup/useSavedFields";
+import { useMessages } from "@/hooks/useMessages";
 import type { WebSearch } from "./api";
 import ConnectionFields from "./ConnectionFields";
+import { messages } from "./messages";
 import type { WebSearchState } from "./useWebSearch";
 import WebSearchTester from "./WebSearchTester";
 import { usedWords } from "./words";
@@ -20,6 +22,7 @@ export default function WebSearchLevel({
   state,
   fields,
 }: WebSearchLevelProps) {
+  const words = useMessages(messages);
   const { engine } = state.connection;
   return (
     <>
@@ -28,12 +31,7 @@ export default function WebSearchLevel({
           {state.error}
         </p>
       )}
-      <p className="source-about">
-        Only for the Curator, and off until you set it up. When none of your
-        sources has a work, it searches the web, reads the pages it finds, and
-        compares their pictures with yours. That helps most with sketches and
-        prints that no museum shows.
-      </p>
+      <p className="source-about">{words.about}</p>
       <ConnectionFields web={web} connection={state.connection} />
       <WebLimits web={web} state={state} fields={fields} />
       <WebSearchTester
@@ -52,6 +50,7 @@ function WebLimits({
   state: { connection, limits },
   fields,
 }: WebSearchLevelProps) {
+  const words = useMessages(messages);
   const { starting } = limits;
   const usedId = useId();
   const common = {
@@ -65,18 +64,22 @@ function WebLimits({
   };
   return (
     <>
-      <h3 className="source-heading">How much it may search</h3>
+      <h3 className="source-heading">{words.limits.title}</h3>
       <div className="source-pair">
-        <SavedField {...common} name="per_work" label="Searches for one work" />
+        <SavedField
+          {...common}
+          name="per_work"
+          label={words.limits.perWork}
+        />
         <SavedField
           {...common}
           name="per_month"
-          label="Searches in a month"
-          placeholder="No limit"
+          label={words.limits.perMonth}
+          placeholder={words.limits.none}
         />
       </div>
       <p id={usedId} className="edit-note source-note">
-        {usedWords(web, connection.engine)}
+        {usedWords(web, connection.engine, words)}
       </p>
     </>
   );

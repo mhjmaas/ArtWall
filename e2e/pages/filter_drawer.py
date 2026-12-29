@@ -110,15 +110,34 @@ def named_option(page: Page, kind: str, name: str) -> Locator:
     )
 
 
+def line_below(options: Locator) -> Locator:
+    """Return the small line below the names of options."""
+    return options.locator(".line-below")
+
+
+def count_of(option: Locator) -> Locator:
+    """Return the number of works of an option."""
+    return option.locator(".option-count")
+
+
 def matches(page: Page, kind: str) -> list[str]:
     """Return what the Matches tab lists of a kind, in order."""
-    names: list[str] = (
+    return [name for name, _ in matched_names(page, kind)]
+
+
+def matched_names(page: Page, kind: str) -> list[tuple[str, str | None]]:
+    """Return what the Matches tab lists of a kind, in order, each with the name in
+    another language that stands below it, if one does."""
+    found: list[list[str | None]] = (
         page.locator(".match-column")
         .filter(has=page.get_by_role("heading", name=kind, exact=True))
-        .locator(".match-rows")
+        .locator(".match-rows > .option")
         .evaluate_all(
-            "(lists) => lists.flatMap((list) => [...list.querySelectorAll('input, a')]"
-            ".map((one) => one.ariaLabel ?? one.title))"
+            """(rows) => rows.map((row) => {
+                const target = row.querySelector("input, a");
+                const below = row.querySelector(".line-below");
+                return [target.ariaLabel ?? target.title, below?.textContent ?? null];
+            })"""
         )
     )
-    return names
+    return [(name or "", below) for name, below in found]

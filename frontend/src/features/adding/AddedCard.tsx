@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { AddedWords } from "./savingApi";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./language/messages";
+import { addedWords, type AddedPicture } from "./savingApi";
 import { useFilePicker, type StartAdding } from "./useFilePicker";
 
 /**
@@ -7,12 +9,14 @@ import { useFilePicker, type StartAdding } from "./useFilePicker";
  * with the way to the next one.
  */
 export default function AddedCard({
-  words,
+  added,
   start,
 }: {
-  words: AddedWords;
+  added: AddedPicture;
   start: StartAdding;
 }) {
+  const words = useMessages(messages);
+  const { title, notes } = addedWords(added, words);
   const picker = useFilePicker(start);
   const cardRef = useRef<HTMLElement>(null);
   // The words come after the card, so that they are announced.
@@ -28,13 +32,15 @@ export default function AddedCard({
       <div role="status">
         {told && (
           <>
-            <h2>{words.title}</h2>
-            {words.note && <p>{words.note}</p>}
+            <h2>{title}</h2>
+            {notes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
           </>
         )}
       </div>
       <button type="button" className="button" onClick={picker.open}>
-        Add another picture
+        {words.addAnother}
       </button>
       {picker.input}
     </section>

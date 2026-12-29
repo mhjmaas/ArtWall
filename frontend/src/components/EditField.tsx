@@ -1,10 +1,14 @@
 import { useId, type ReactNode } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 /** Where a value came from, as the form shows it. */
 export interface ShownOrigin {
   name: string;
   /** The source's own page about the artwork. */
   link?: string;
+  /** The name with the language of the text, when that is worth telling. */
+  inLanguage?: (cutOff: (name: string) => ReactNode) => ReactNode;
   /** It already stands under the field, so it is only for a screen reader. */
   hidden?: boolean;
 }
@@ -20,7 +24,7 @@ interface EditFieldProps {
   label: string;
   /** Where the value came from. */
   origin: ShownOrigin | null;
-  problem: string | undefined;
+  problem: ReactNode;
   /** There is a problem that is told somewhere else. */
   invalid?: boolean;
   /** What explains the field, somewhere else on the page. */
@@ -30,6 +34,18 @@ interface EditFieldProps {
   /** What a source has for it, right under the control. */
   found?: ReactNode;
   children: (control: FieldControl) => ReactNode;
+}
+
+function OriginName({ name, inLanguage }: ShownOrigin) {
+  return inLanguage ? (
+    <span className="edit-origin-in-language">
+      {inLanguage((cut) => (
+        <span className="truncate">{cut}</span>
+      ))}
+    </span>
+  ) : (
+    name
+  );
 }
 
 /** One field of the form, with its label, the origin of its value, and a problem. */
@@ -43,6 +59,7 @@ export default function EditField({
   found,
   children,
 }: EditFieldProps) {
+  const { from, opensInNewTab } = useMessages(sharedMessages).forms;
   const id = useId();
   const originId = `${id}-origin`;
   const problemId = `${id}-problem`;
@@ -63,18 +80,18 @@ export default function EditField({
         </label>
         {origin && (
           <span id={originId} className={origin.hidden ? "sr-only" : "edit-origin"}>
-            <span className="sr-only">From: </span>
+            <span className="sr-only">{from} </span>
             {origin.link ? (
               <a
                 href={origin.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={`${origin.name}, opens in a new tab`}
+                title={opensInNewTab(origin.name)}
               >
-                {origin.name}
+                <OriginName {...origin} />
               </a>
             ) : (
-              origin.name
+              <OriginName {...origin} />
             )}
           </span>
         )}

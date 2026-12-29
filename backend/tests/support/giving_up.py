@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 
 
 def refused_for_the_picture(answer: dict[str, Any]) -> bool:

@@ -11,12 +11,15 @@ from pathlib import Path
 from typing import Any
 
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
-from artwall.catalog.curation import Curation
 from artwall.catalog.queue.entries import Queued
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.queue.runner import CuratorQueue
-from artwall.curator.workbench import Doing, OnDoing, OnStep, Step
+from artwall.curator.steps import Step
+from artwall.curator.translating.work import Outcome
+from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 
 def record(relative_path: str) -> ArtworkRecord:
@@ -70,8 +73,10 @@ class FakeCurating:
         self.running += 1
         self.most_running = max(self.most_running, self.running)
         try:
-            on_step(Step(f"Read “{found.title}”"))
-            on_doing(Doing("Comparing pictures", 3, 20))
+            on_step(
+                Step(told("details-read", title=found.title), f"Read “{found.title}”")
+            )
+            on_doing(Doing(told("comparing-with-artist", artist="Klee"), 3, 20))
             if self.gate is not None and (
                 not self.held or found.relative_path in self.held
             ):
@@ -82,9 +87,16 @@ class FakeCurating:
             self.catalog.save_curation(
                 work.artwork_id, Curation("curated", "Found it."), publish=False
             )
-            return WorkResult("curated", "Curated.")
+            return WorkResult("curated", told("curated"))
         finally:
             self.running -= 1
+
+
+def give_up(catalog: Catalog, reason: ToldCode) -> None:
+    """Fail the one work that is next until the Curator gives up on it."""
+    for _ in range(3):
+        [work] = catalog.queue.take(1)
+        catalog.queue.failed(work.artwork_id, reason)
 
 
 def new_queue(
@@ -94,12 +106,25 @@ def new_queue(
 ) -> CuratorQueue:
     """A queue with a connected model that does two works at once."""
     settings: dict[str, Any] = {
+        "translate_rest": _translates_nothing,
+        "translate": _translates_nothing,
+        "translate_names": _translates_nothing,
         "connected": lambda: True,
+        "answers": _is_away,
+        "answer_seconds": 900.0,
         "at_once": lambda: 2,
         "on_changed": lambda: None,
         **options,
     }
     return CuratorQueue(catalog, curating, **settings)
+
+
+async def _is_away(seconds: float) -> bool:
+    return False
+
+
+async def _translates_nothing(work: object, *_: object) -> Outcome:
+    raise AssertionError(f"Nothing was to be translated: {work}")
 
 
 async def settled(check: Callable[[], bool], timeout: float = 5) -> None:

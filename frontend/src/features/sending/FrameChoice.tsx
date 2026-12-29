@@ -2,8 +2,12 @@ import { useState, type Ref } from "react";
 import FrameScreen from "@/components/FrameScreen";
 import { StarIcon } from "@/components/icons";
 import type { Frames } from "@/hooks/useFrames";
-import { frameNote } from "@/lib/frameWords";
-import { frameProblem, makeFavorite } from "@/lib/framesApi";
+import { useMessages } from "@/hooks/useMessages";
+import { frameNote, frameProblem } from "@/lib/frameWords";
+import { makeFavorite } from "@/lib/framesApi";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError } from "@/lib/requestErrors";
+import { messages } from "./messages";
 
 interface FrameChoiceProps {
   frames: Frames;
@@ -20,7 +24,9 @@ export default function FrameChoice({
   onChosen,
   ref,
 }: FrameChoiceProps) {
-  const [problem, setProblem] = useState<string | null>(null);
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages).choice;
+  const [problem, setProblem] = useState<Error | null>(null);
 
   const choose = (id: string) => {
     if (id === frames.favorite?.id) {
@@ -33,7 +39,7 @@ export default function FrameChoice({
         onChosen();
         onClose();
       },
-      (reason: unknown) => setProblem(frameProblem(reason).advice),
+      (reason: unknown) => setProblem(asError(reason)),
     );
   };
 
@@ -42,11 +48,11 @@ export default function FrameChoice({
       ref={ref}
       className="frame-choice label-card"
       role="dialog"
-      aria-label="Choose a Frame"
+      aria-label={words.label}
       tabIndex={-1}
       data-own-keys
     >
-      <h2>Send to</h2>
+      <h2>{words.title}</h2>
       <ul>
         {frames.frames.map((frame) => (
           <li key={frame.id}>
@@ -58,22 +64,19 @@ export default function FrameChoice({
             >
               <FrameScreen artwork={frame.shows} />
               <span>
-                <b>{frame.name}</b> <small>{frameNote(frame)}</small>
+                <b>{frame.name}</b> <small>{frameNote(frame, shared)}</small>
               </span>
-              {frame.favorite && <StarIcon label="Favorite" />}
+              {frame.favorite && <StarIcon label={shared.frame.favorite} />}
             </button>
           </li>
         ))}
       </ul>
       {problem && (
         <p role="alert" className="frame-choice-problem">
-          The Frame could not be chosen. {problem}
+          {words.notChosen(frameProblem(problem, shared).advice)}
         </p>
       )}
-      <p className="frame-choice-hint">
-        The one you choose becomes your favorite, so Artwall sends there next time
-        too.
-      </p>
+      <p className="frame-choice-hint">{words.hint}</p>
     </section>
   );
 }

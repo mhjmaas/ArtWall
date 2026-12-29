@@ -1,4 +1,7 @@
 import type { Ref } from "react";
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 interface RescanButtonProps {
   /** A scan runs, which a ring shows. */
@@ -19,14 +22,16 @@ export default function RescanButton({
   onRescan,
   ref,
 }: RescanButtonProps) {
+  const { catalog } = useMessages(messages);
+  const { rescan } = useMessages(sharedMessages).wall;
   const inWords = needed && !scanning;
   return (
     <button
       ref={ref}
       type="button"
       className={inWords ? "text-link" : "button button-icon menu-rescan"}
-      aria-label="Rescan art"
-      title="Rescan art"
+      aria-label={rescan}
+      title={rescan}
       // Not really disabled, for the focus as well.
       aria-disabled={unavailable}
       data-scanning={scanning || undefined}
@@ -36,7 +41,7 @@ export default function RescanButton({
         }
       }}
     >
-      {inWords && "Rescan"}
+      {inWords && catalog.rescan}
       {scanning && <span className="connection-ring" aria-hidden="true" />}
       {!inWords && !scanning && (
         <svg

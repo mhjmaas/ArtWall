@@ -7,10 +7,12 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from support.artist_names import artists, call_artist
 from support.client import ClientFactory, finish_setup, rescan
 from support.copies import missing
 from support.edit_requests import BLUE_RAY, SUNSET, detail, save
 from support.files import describe_sunset, file_snapshot, make_image
+from support.language_requests import speak
 
 DAWN = "Albums/Dawn.jpg"
 DETAILS: dict[str, Any] = {
@@ -191,3 +193,24 @@ def test_an_art_root_that_goes_after_some_of_its_art_loses_nothing(
 
     assert (detail(client, BLUE_RAY), detail(client, SUNSET)) == (blue, sunset)
     assert missing(client) == (0, 0)
+
+
+def test_the_artist_of_a_missing_work_follows_a_switch(
+    client: TestClient, art_root: Path
+) -> None:
+    """Nobody else has them, so the names wait with the work."""
+    save(client, {"artist": "Hieronymus Bosch"}, BLUE_RAY)
+    call_artist(client, "Hieronymus Bosch", nl="Jheronimus Bosch")
+    away = art_root.with_name("away.png")
+    (art_root / BLUE_RAY).rename(away)
+    rescan(client)
+    assert artists(client) == {None: 2}
+    speak(client, "nl")
+    rescan(client)
+
+    away.rename(art_root / "Moved.png")
+    rescan(client)
+
+    assert detail(client, "Moved.png")["artist"] == "Jheronimus Bosch"
+    speak(client, "en")
+    assert detail(client, "Moved.png")["artist"] == "Hieronymus Bosch"

@@ -10,11 +10,13 @@ from typing import Annotated
 
 from pydantic import Field, JsonValue
 
-from artwall.curator.exceptions import ToolProblemError
-from artwall.lookup.found_text import shortened
+from artwall.core.codes import told
+from artwall.curator.exceptions import CouldNotError
+from artwall.curator.steps import CouldNot, Why
+from artwall.lookup.results.found_text import shortened
 
 MAX_WORDS = 200
-NO_WORDS = "There are no words to look for."
+NO_WORDS = Why(told("no-words"), "There are no words to look for.")
 _LENGTH: dict[str, JsonValue] = {"minLength": 1, "maxLength": MAX_WORDS}
 _AT_MOST = f"At most {MAX_WORDS} characters: Artwall leaves out the rest."
 Words = Annotated[
@@ -38,9 +40,9 @@ def fitting(words: str) -> str:
     return shortened(words, MAX_WORDS).removesuffix("…")
 
 
-def usable(words: str, doing: str) -> str:
+def usable(words: str, could_not: CouldNot) -> str:
     """Return the words that a tool was given, as far as they fit, or refuse when there
     are none."""
     if not words.strip():
-        raise ToolProblemError(doing, NO_WORDS)
+        raise CouldNotError(could_not, NO_WORDS)
     return fitting(words)

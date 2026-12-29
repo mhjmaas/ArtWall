@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import type { Question } from "./wording";
+import type { Question } from "./en";
 
 interface ListQuestionProps {
   question: Question;

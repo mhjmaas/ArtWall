@@ -29,8 +29,3 @@ def places_of(record: ArtworkRecord) -> dict[str, object]:
         return {}
     first, *copies = places
     return {**first, "copies": copies} if copies else {**first}
-
-
-def named(record: ArtworkRecord) -> str:
-    """Return the title for a step in plain words, if there is one."""
-    return f"“{record.title}”" if record.title else "a work without a title"

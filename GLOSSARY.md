@@ -37,7 +37,7 @@ An artwork without any file left, such as while a drive is not connected. It is 
 _Avoid_: orphaned, absent, archived
 
 **Active result set**:
-The artworks matching the current text query and active filter groups, in deterministic catalog order.
+The artworks matching the current text query and active filter groups, in deterministic catalog order. The words of a query are looked for in every language that an artwork has, so the same query finds the same artworks after a switch to another language.
 _Avoid_: current page
 
 **Random work**:
@@ -49,7 +49,7 @@ A continuously loaded browsing surface for an active result set, rather than a f
 _Avoid_: infinite feed
 
 **Section**:
-A stretch of the wall with a heading at its start: a folder in which artwork hangs, or a style, artist, year, tag, or collection, by the Grouping. With a folder filter, or one saved search that has folders, it is one of those folders. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. The interface says "group".
+A stretch of the wall with a heading at its start: a folder in which artwork hangs, or a style, artist, year, tag, or collection, by the Grouping. With a folder filter, or one saved search that has folders, it is one of those folders. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. Two entries that have the same name in the chosen language are still two sections, and say what tells them apart. The interface says "group".
 _Avoid_: room
 
 **Grouping**:
@@ -65,11 +65,11 @@ The surface that opens above the ledge to find and choose filters, with one tab 
 _Avoid_: filter panel, sidebar
 
 **Period**:
-A stretch of years that filters artwork as one option, such as "1600s" or "1880s": longer for early art and a decade from 1850 to 1949. Artwork without a year is in "Year unknown".
+A stretch of years that filters artwork as one option, such as "1600s" or "1880s": longer for early art and a decade from 1850 to 1949. It covers the same years in every language, and only its words differ. Artwork without a year is in "Year unknown".
 _Avoid_: era, date range
 
 **Matches**:
-Everything that has the words of a search in its name, of every kind: artists, styles, titles, collections, folders, years, and tags. Kinds and curation statuses are not among them. The wall shows the Active result set for the same words.
+Everything that has the words of a search in its name, in any language, of every kind: artists, styles, titles, collections, folders, years, and tags. Those with the words in the name on the screen come first, and the others show the name that matched as well. Kinds and curation statuses are not among them. The wall shows the Active result set for the same words.
 _Avoid_: suggestions, results
 
 **Cover**:
@@ -85,19 +85,23 @@ The artwork that holds the wall in place, by Artwork ID, with where it is on the
 _Avoid_: scroll position, page number
 
 **Sidecar**:
-A JSON metadata file associated with an artwork, optionally defining its title, artist, year, description, tags, and collections.
+A JSON metadata file associated with an artwork, optionally defining its title, artist, year, description, tags, and collections. It can tell in which language all of them are.
 _Avoid_: metadata file
 
 **Curator**:
-The optional language model that a user connects to fill in the details of artworks. It looks them up in the sources, and on the web as well when the user set up web search. It never changes what a user filled in, cleared, or removed.
+The optional language model that a user connects to fill in the details of artworks. It looks them up in the sources, and on the web as well when the user set up web search. It writes in the chosen language, so that a work has all of its texts in that language once it is curated. It never changes what a user filled in, cleared, or removed.
 _Avoid_: AI, assistant, bot
+
+**Artist**:
+Who made an artwork, as one entry for all of their works, with a name for each language, such as Hieronymus Bosch and Jheronimus Bosch. Another artist for a work counts in every language, and another name for the artist in one. Where Wikidata knows who they are, Artwall keeps that too: two artists who are the same person there become one, and two who are not stay apart, also with the same name. When a user gives a work an artist of another name, Artwall asks whether it is the same artist, and only a yes changes their other works. An artist is not in the lists.
+_Avoid_: painter, creator, maker
 
 **Style**:
 The one art style of an artwork, such as "Impressionism", or none. Anything more is a tag.
 _Avoid_: movement, genre
 
 **Lists**:
-The styles, tags, and collections that a user sorts their art into, each entry with a sentence about what belongs there and whether the Curator may use it. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
+The styles, tags, and collections that a user sorts their art into, each entry with a name and a sentence about what belongs there for each language, and whether the Curator may use it. An entry stays the same one whatever it is called, and Artwall understands its name in any language. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
 _Avoid_: vocabulary, taxonomy, categories
 
 **Picture to add**:
@@ -129,7 +133,7 @@ The page, opened from the menu, where a user sets up what Artwall works with, on
 _Avoid_: Artwall setup, preferences, onboarding
 
 **First-time setup**:
-The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there. While the art root is empty, the first step offers to add a picture.
+The seven steps that open by themselves on the first visit: the language, the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there. Somebody who has a language already, as after starting over without the settings, is not asked for it and has six. While the art root is empty, the step with the folders offers to add a picture.
 _Avoid_: onboarding, wizard
 
 **Starting over**:
@@ -137,12 +141,28 @@ Emptying the catalog on a user's request, so that Artwall scans the art and open
 _Avoid_: reset, wipe, factory reset
 
 **Curation status**:
-How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status. Filling in details while adding art only counts as checking when the artist, year, style, and description are all there.
+How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. It is about the work, not about a language. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status. Filling in details while adding art only counts as checking when the artist, year, style, and description are all there.
 _Avoid_: state, progress
 
 **Origin**:
-Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin, not a value for each origin.
+Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote or a title that it translated or kept from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin for each language, not a value for each origin. Who said that a work is by an artist is apart from who gave each name of that artist.
 _Avoid_: provenance, override
+
+**Translation**:
+What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them, and so do the entries of the lists. The names of an artist and of an entry are kept once, for all of the works that have it. A detail without one in the chosen language shows another one, and the form says in which language that is. What a user types or clears counts for the chosen language only, but another artist, or none, for every language. A title that is cleared in a language shows the one of another language there. What a user typed goes before what a source gives, and that before what the Curator makes of it.
+_Avoid_: localization, localized version
+
+**Outdated translation**:
+A translation that was made from a text that has changed since, or that belongs to an earlier match. It is still shown until the Curator makes it again. What a user typed is never outdated.
+_Avoid_: stale, invalid
+
+**Order for translations**:
+What a user asks for to get what is missing or outdated in the chosen language: for everything, the works on the wall, or one work. It takes art that was curated or checked, also without a match. First Artwall reads the names from the pages of the matches, which needs no model and is all that an order does without one. Then the Curator translates the names of artists and in the lists, and then the texts of each work. An order for everything also takes the suggestions for the lists that wait, and a proposal that is not decided on. Once nothing is missing, a user can order to translate again what the Curator translated or kept, which stays until the new text is saved. It never looks for another match. It keeps its own language after a switch, until it is done or the user stops it. When the model is taken away, it waits for another one. The works and names that failed three times are told afterwards, until they are translated, by another order or in another way. Those that only could not be translated again keep what they had, and are not told.
+_Avoid_: translation job, batch, retranslation
+
+**Language not known**:
+What Artwall keeps about a text when nobody told its language, such as one from a file name, or from a sidecar that does not say it. It is not taken for any language, but it only counts as missing in the others than English, until the Curator tells which one it is, or a line that is added to the sidecar does. A user who clears such a text removes it for every language.
+_Avoid_: neutral, default language
 
 **Source**:
 A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, the Rijksmuseum, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it only for works that no other source has. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork. Web search is not a source, but each website on which the Curator found a work is named like one, as the origin of what it gave.
@@ -157,11 +177,11 @@ A page or a picture that a web search found. It is never a match by itself, beca
 _Avoid_: hit, search result, candidate
 
 **Lookup**:
-Searching the sources for the details of the artwork in the edit form, or of a picture to add, for the user to pick a result and to choose which of its values to use.
+Searching the sources for the details of the artwork in the edit form, or of a picture to add, for the user to pick a result and to choose which of its values to use. A title that they use comes in every language that the source has, but never replaces what they typed in another one.
 _Avoid_: match, import, autofill
 
 **Curator's model**:
-The language model that does all of the Curator's work, reached at an address that speaks the OpenAI chat completions format, on the user's own network or online. Artwall connects to the address first, and the user chooses from the models that it lists. Testing it tells in plain words what it can do; the test advises and never blocks.
+The language model that does all of the Curator's work, reached at an address that speaks the OpenAI chat completions format, on the user's own network or online. Artwall connects to the address first, and the user chooses from the models that it lists. Testing it tells in plain words what it can do; the test advises and never blocks. When Artwall is not in English, the test also translates a made-up text and shows it, because only a reader can tell whether it is good.
 _Avoid_: LLM, provider, endpoint (in the interface)
 
 **Curator's task**:
@@ -177,7 +197,7 @@ What a task tells the Curator to do in a situation that a tool names, such as th
 _Avoid_: hint, prompt
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again or Translate, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work also joins it by itself, at the end, to replace its outdated translations after it got another match. An order for translations waits in it too, among what a user chose, and a work that only waits for a translation keeps its curation status. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:
@@ -185,7 +205,7 @@ The complete lists of styles, tags, and collections that the Curator proposes af
 _Avoid_: taxonomy, generated lists
 
 **Suggestion**:
-An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again.
+An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again, also not in another language as far as Artwall can tell. It shows in the language in which the Curator wrote it, until an order for translations.
 _Avoid_: recommendation
 
 **Curator's log**:
@@ -193,11 +213,11 @@ The full record of the 100 latest tasks, which a user can switch on in Settings 
 _Avoid_: trace, debug log
 
 **Curator's notes**:
-The Curator's short explanation of what it found and why, in plain text.
+The Curator's short explanation of what it found and why, in plain text, with its short reasons, such as why a result was another work. Below it stand sentences of Artwall's own about the latest run that succeeded, such as that the match is not confirmed. Those are always in the chosen language, while the Curator's words wait for an order for translations. When the Curator gives up on a work, its notes stay, and Artwall tells why below them.
 _Avoid_: comments, log
 
 **Match**:
-A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin, but an artist that the art has already keeps the name that it has there. Without a match, the work is "Unable to match", and the results that the Curator considered are kept with it. When the match names no year, that can come from another result in which Artwall recognized the work, by the same artist and with the same title. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say. A result under another artist's name than the file's needs one of the two as well: the Curator has looked at both pictures, or Artwall recognized the work.
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin, but an artist that the art has already keeps the name that it has there. Without a match, the work is "Unable to match", and the results that the Curator considered are kept with it. When the match names no year, that can come from another result in which Artwall recognized the work, by the same artist and with the same title. A title is the same when a source, the file, or the user gave it, in any language. One that only the Curator translated counts as another title. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say. A result under another artist's name than the file's needs one of the two as well: the Curator has looked at both pictures, or Artwall recognized the work.
 _Avoid_: hit, identification
 
 **Match not confirmed**:
@@ -213,7 +233,7 @@ Up to 500 small spots of a picture, such as the ends of strokes, by which Artwal
 _Avoid_: features, keypoints, descriptors
 
 **Trial of the Curator**:
-Curating many works with the connected model in each way of working, into a report page that the owner marks right or wrong, without changing the catalog.
+Curating many works with the connected model in each way of working, into a report page on which the owner marks what it found, and how it wrote it in the chosen language, right or wrong, without changing the catalog.
 _Avoid_: benchmark, evaluation
 
 **Favorite**:
@@ -241,7 +261,7 @@ A send that contacts no TV, for development and tests. Its result always says so
 _Avoid_: demo, dry run
 
 **Draft**:
-Unsaved edits of an artwork, kept in the browser where they were made until they are saved or dropped. The form offers them when it opens again.
+Unsaved edits of an artwork, kept in the browser where they were made until they are saved or dropped. The form offers them when it opens again, and saves them in the language that Artwall had when they were made.
 _Avoid_: autosave, revision
 
 **Collection**:

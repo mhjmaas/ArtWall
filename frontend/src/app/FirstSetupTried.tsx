@@ -4,9 +4,10 @@ import TryingWorks from "@/features/curator/TryingWorks";
 import TriedWorks from "@/features/curating/TriedWorks";
 import { useTriedWorks } from "@/features/curating/useTriedWorks";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
-import { triedWords, tryingWords } from "@/features/first-setup/stepWords";
+import { messages } from "@/features/first-setup/messages";
 import type { Side } from "@/lib/motion";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMessages } from "@/hooks/useMessages";
 
 interface FirstSetupTriedProps {
   /** The works that the Curator tries. */
@@ -31,6 +32,7 @@ export default function FirstSetupTried({
   onContinue,
   onChange,
 }: FirstSetupTriedProps) {
+  const { steps, tried: words } = useMessages(messages);
   const { status, problem: queueProblem, ask } = useQueue();
   const tried = useTriedWorks(ids, status?.done ?? 0);
   // As in first-setup.css, where the words stand beside the panel.
@@ -46,7 +48,7 @@ export default function FirstSetupTried({
   }
   // The art that is still to curate.
   const more = status?.more;
-  const goOn = more ? `Continue with all ${more.toLocaleString("en-GB")} works` : "Continue";
+  const goOn = more ? words.goOnWithAll(more) : words.goOn;
   const cannotGoOn = more === undefined || busy;
 
   if (waiting && status) {
@@ -63,7 +65,7 @@ export default function FirstSetupTried({
           </button>
         ) : null}
         <button type="button" className="text-link" onClick={onChange}>
-          Change the setup
+          {words.change}
         </button>
       </div>
     );
@@ -72,8 +74,8 @@ export default function FirstSetupTried({
         shown="trying"
         from={from}
         ownLabels
-        number={null}
-        words={tryingWords(works.length, Boolean(more))}
+        place={null}
+        words={steps.trying(works.length, Boolean(more))}
         problem={problem ?? queueProblem}
         ways={wide && links}
       >
@@ -88,8 +90,8 @@ export default function FirstSetupTried({
     <FirstSetupPage
       shown="tried"
       from={from}
-      number={null}
-      words={triedWords(works.length, Boolean(more))}
+      place={null}
+      words={steps.tried(works.length, Boolean(more))}
       problem={problem}
     >
       <TriedWorks works={works} problem={tried.problem}>
@@ -102,7 +104,7 @@ export default function FirstSetupTried({
           {goOn}
         </button>
         <button type="button" className="button" onClick={onChange}>
-          Change the setup
+          {words.change}
         </button>
       </TriedWorks>
     </FirstSetupPage>

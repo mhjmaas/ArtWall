@@ -1,24 +1,26 @@
-import { useId, type Ref } from "react";
+import { useId, useState, type Ref } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { KindTold, SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
-import { nameKey } from "@/lib/searchText";
-import type { ChosenResult } from "./chosenResult";
-import { withName } from "./editRules";
-import type { FoundField } from "./foundValues";
+import type { ChosenResult } from "@/features/edit/found/chosenResult";
+import { listedName } from "./editRules";
+import type { FoundField } from "@/features/edit/found/foundValues";
 import ArtistField from "@/features/edit/fields/ArtistField";
 import ElsewhereRow from "@/features/edit/fields/ElsewhereRow";
 import FoundRows from "@/features/edit/fields/FoundRows";
-import FoundTags from "@/features/edit/fields/FoundTags";
 import KindField from "@/features/edit/fields/KindField";
-import NamesField from "@/features/edit/fields/NamesField";
+import SameArtistLine from "@/features/edit/fields/SameArtistLine";
+import NamesFields from "@/features/edit/fields/NamesFields";
 import SuggestField from "@/features/edit/fields/SuggestField";
+import { mayLackTitle } from "./formStart";
 import { kindText, type FolderKind } from "./folderKind";
-import { fieldOrigin, namesOrigin } from "./shownOrigins";
+import { messages } from "./messages";
+import { fieldOrigin, filledOrigin } from "./shownOrigins";
+import { languageOf, languagesThatStay } from "./textLanguages";
 import type { DetailsForm } from "./useDetailsForm";
-
-const addTag = (name: string) => `Add tag “${name}”`;
-const addCollection = (name: string) => `Add collection “${name}”`;
-const addStyle = (name: string) => `Add style “${name}”`;
 
 interface DetailsFieldsProps {
   form: DetailsForm;
@@ -39,19 +41,30 @@ export default function DetailsFields({
   kindRef,
   chosen,
 }: DetailsFieldsProps) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const toldId = useId();
+  const { language: page } = useLanguage();
+  const langOf = useLangOf();
+  const emptiedId = useId();
+  const sameArtistId = useId();
+  const [typesArtist, setTypesArtist] = useState(false);
   const { start, draft, fills, known, saving, review, problems, change } = form;
+  const nextTitle = start.texts.title.next;
+  const stays = draft.description.trim()
+    ? []
+    : languagesThatStay(start.texts.description, form.language);
   const about = (field: SingleField) => {
     const elsewhere = form.elsewhere[field];
     return {
-      origin: fieldOrigin(start, field, review.changed.has(field)),
+      origin: fieldOrigin(form, field, page, words),
       problem: problems[field],
       found: elsewhere !== undefined && review.changed.has(field) && (
         <ElsewhereRow
           field={field}
           text={
             field === "kind"
-              ? kindText(start.values.kind, folderKind)
+              ? kindText(start.values.kind, folderKind, words, shared)
               : elsewhere
           }
           onUse={() => change({ [field]: elsewhere })}
@@ -65,7 +78,9 @@ export default function DetailsFields({
     const shown = about(field);
     return {
       ...shown,
-      origin: fill ? { name: fill.source, hidden: true } : shown.origin,
+      origin: fill
+        ? filledOrigin(form, field, fill, page, words)
+        : shown.origin,
       found: (
         <>
           {shown.found}
@@ -78,18 +93,13 @@ export default function DetailsFields({
             onLitUp={form.forgetLit}
             onUndo={() => form.undo(field)}
             narrow={narrow}
+            language={form.language}
             saving={saving}
           />
         </>
       ),
     };
   };
-  const tags = withName(draft.tags, draft.newTag, known.tags);
-  const collections = withName(
-    draft.collections,
-    draft.newCollection,
-    known.collections,
-  );
 
   return (
     <>
@@ -117,13 +127,19 @@ export default function DetailsFields({
         )}
       </div>
       <div className="edit-row edit-row-title">
-        <EditField label="Title" {...aboutFound("title")}>
+        <EditField label={words.fields.title} {...aboutFound("title")}>
           {(control) => (
             <input
               {...control}
               className="edit-input"
-              required={!start.titleMayBeEmpty}
-              placeholder={start.titleMayBeEmpty ? "No title yet" : undefined}
+              lang={langOf(
+                draft.title ? languageOf(form, "title") : nextTitle?.language,
+              )}
+              required={!mayLackTitle(start)}
+              placeholder={
+                nextTitle?.text ??
+                (start.titleMayBeEmpty ? words.empty.title : undefined)
+              }
               autoComplete="off"
               readOnly={saving}
               value={draft.title}
@@ -131,13 +147,13 @@ export default function DetailsFields({
             />
           )}
         </EditField>
-        <EditField label="Year" {...aboutFound("year", true)}>
+        <EditField label={words.fields.year} {...aboutFound("year", true)}>
           {(control) => (
             <input
               {...control}
               className="edit-input"
               inputMode="numeric"
-              placeholder="Unknown"
+              placeholder={words.empty.year}
               autoComplete="off"
               readOnly={saving}
               value={draft.year}
@@ -147,37 +163,44 @@ export default function DetailsFields({
         </EditField>
       </div>
       <div className="edit-row edit-row-artist">
-        <EditField label="Artist" {...aboutFound("artist")}>
+        <EditField
+          label={words.fields.artist}
+          {...aboutFound("artist")}
+          noteId={sameArtistId}
+        >
           {(control) => (
             <ArtistField
               {...control}
               className="edit-input"
-              placeholder="Unknown"
+              placeholder={words.empty.artist}
               autoCapitalize="words"
               readOnly={saving}
               value={draft.artist}
-              names={known.artists}
-              onChange={(artist) => change({ artist })}
+              known={known.artists}
+              onChange={(artist) => {
+                setTypesArtist(true);
+                change({ artist });
+              }}
+              onLeave={() => setTypesArtist(false)}
             />
           )}
         </EditField>
-        <EditField label="Style" {...aboutFound("style")}>
+        <SameArtistLine id={sameArtistId} form={form} typing={typesArtist} />
+        <EditField label={words.fields.style} {...aboutFound("style")}>
           {(control) => (
             <SuggestField
               {...control}
               className="edit-input select-field"
-              placeholder="No style yet"
+              placeholder={shared.labels.none.style}
               autoCapitalize="words"
               closed
-              addLabel={addStyle}
+              addLabel={words.addStyle}
               readOnly={saving}
               value={draft.style}
-              names={known.styles}
+              known={known.styles}
               onChange={(style) => change({ style })}
               onChoose={(style) => {
-                const listed = known.styles.find(
-                  (one) => nameKey(one) === nameKey(style),
-                );
+                const listed = listedName(style, known.styles);
                 if (listed) {
                   change({ style: listed });
                 } else {
@@ -188,62 +211,36 @@ export default function DetailsFields({
           )}
         </EditField>
       </div>
-      <EditField label="Description" {...aboutFound("description")}>
+      <EditField
+        label={words.fields.description}
+        {...aboutFound("description")}
+        noteId={stays.length > 0 ? emptiedId : undefined}
+      >
         {(control) => (
           <textarea
             {...control}
             className="edit-input"
+            lang={
+              draft.description
+                ? langOf(languageOf(form, "description"))
+                : undefined
+            }
             rows={chosen && !draft.description ? 2 : 4}
-            placeholder="What is worth knowing about this picture?"
+            placeholder={words.empty.description}
             readOnly={saving}
             value={draft.description}
             onChange={(event) => change({ description: event.target.value })}
           />
         )}
       </EditField>
-      <NamesField
-        label="Tags"
-        origin={namesOrigin(start, "tags", tags, fills.tags)}
-        problem={problems.tags}
-        names={draft.tags}
-        typed={draft.newTag}
-        known={known.tags}
-        placeholder="Add a tag"
-        addLabel={addTag}
-        removeLabel={(name) => `Remove tag ${name}`}
-        readOnly={saving}
-        onChange={(names, newTag) => change({ tags: names, newTag })}
-        found={
-          chosen && (
-            <FoundTags
-              key={chosen.result.reference}
-              tags={chosen.tags}
-              saving={saving}
-              onAdd={chosen.addTag}
-            />
-          )
-        }
-      />
-      <NamesField
-        label="Collections"
-        origin={namesOrigin(
-          start,
-          "collections",
-          collections,
-          fills.collections,
+      <div id={emptiedId} role="status">
+        {stays.length > 0 && (
+          <p className="edit-told">
+            {shared.forms.emptied(form.language, stays)}
+          </p>
         )}
-        problem={problems.collections}
-        names={draft.collections}
-        typed={draft.newCollection}
-        known={known.collections}
-        placeholder="Add to a collection"
-        addLabel={addCollection}
-        removeLabel={(name) => `Remove from ${name}`}
-        readOnly={saving}
-        onChange={(names, newCollection) =>
-          change({ collections: names, newCollection })
-        }
-      />
+      </div>
+      <NamesFields form={form} chosen={chosen} />
     </>
   );
 }

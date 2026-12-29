@@ -7,7 +7,8 @@ interface Known {
 }
 
 const isSame = (one: Step, other: Step | undefined) =>
-  one.text === other?.text && one.failed === other.failed;
+  one.failed === other?.failed &&
+  JSON.stringify(one.told) === JSON.stringify(other.told);
 
 /** Give the steps that were there before the same keys, once the oldest are left out
  * and new ones follow. */

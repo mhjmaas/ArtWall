@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.fake_frame import ART_STORE_PICTURE, MAT_COLORS, FakeFrame, running
 from support.files import file_snapshot
@@ -38,7 +39,7 @@ def test_a_work_is_sent_shown_and_told(
     assert response.status_code == 200, response.text
     assert response.json() == {
         "practice": False,
-        "message": "Now on the Living Room Frame.",
+        "message": told("now-on-frame", frame="Living Room Frame"),
     }
     (upload,) = living_room.uploads
     assert living_room.current == upload.content_id
@@ -189,33 +190,32 @@ def test_a_tv_that_stays_asleep_has_to_be_turned_on(
 
     asleep = send(client, frame_id, works(client)[0]["id"])
 
-    assert problem_of(asleep) == "asleep"
-    assert "Turn it on" in asleep.json()["detail"]["advice"]
+    assert problem_of(asleep) == "frame-asleep"
     assert living_room.uploads == []
 
 
 @pytest.mark.parametrize(
-    ("changes", "kind"),
+    ("changes", "code"),
     [
-        ({"refuses": {"send_image"}}, "refused"),
-        ({"refused_categories": {"MY-C0002", None}}, "refused"),
-        ({"ignores_showing": True}, "not-shown"),
-        ({"silent_on": {"get_content_list"}}, "slow"),
-        ({"accepted": set(), "answer": "deny"}, "forgotten"),
-        ({"device_id": "uuid:neighbors"}, "other-tv"),
+        ({"refuses": {"send_image"}}, "frame-refused-work"),
+        ({"refused_categories": {"MY-C0002", None}}, "frame-refused-work"),
+        ({"ignores_showing": True}, "work-not-shown"),
+        ({"silent_on": {"get_content_list"}}, "frame-too-slow"),
+        ({"accepted": set(), "answer": "deny"}, "frame-forgot-artwall"),
+        ({"device_id": "uuid:neighbors"}, "other-tv-at-address"),
     ],
 )
-def test_each_failure_has_its_own_words(
+def test_each_failure_has_its_own_code(
     client: TestClient,
     living_room: FakeFrame,
     changes: dict[str, object],
-    kind: str,
+    code: str,
 ) -> None:
     frame_id = connect(client, living_room)
     for name, value in changes.items():
         setattr(living_room, name, value)
 
-    assert problem_of(send(client, frame_id, works(client)[0]["id"])) == kind
+    assert problem_of(send(client, frame_id, works(client)[0]["id"])) == code
     assert frame_of(client, frame_id)["shows"] is None
 
 
@@ -226,7 +226,7 @@ def test_a_tv_that_does_not_answer(client: TestClient, bedroom: FakeFrame) -> No
     there = connect(client, bedroom)
     work_id = works(client)[0]["id"]
 
-    assert problem_of(send(client, lost, work_id)) == "silent"
+    assert problem_of(send(client, lost, work_id)) == "frame-silent"
     assert send(client, there, work_id).status_code == 200
 
 
@@ -237,7 +237,7 @@ def test_a_missing_original_is_told(
     work = works(client)[0]
     (settings.art_root / work["relative_path"]).unlink()
 
-    assert problem_of(send(client, frame_id, work["id"])) == "unreadable"
+    assert problem_of(send(client, frame_id, work["id"])) == "work-unreadable"
 
 
 def test_a_frame_that_is_not_there(client: TestClient) -> None:

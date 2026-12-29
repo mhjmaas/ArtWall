@@ -19,16 +19,14 @@ class ModelWait:
         return self._since is not None
 
     def no_answer(self) -> None:
-        """A work found that the model does not answer: wait before trying again."""
+        """The model does not answer: wait before trying again."""
         now = time.monotonic()
         self._since = self._since or now
         self._retry_at = now + self._retry_seconds
 
-    def answered(self, started: float) -> None:
-        """A work that started then ended without such a problem. Only a work that
-        started since the model stopped answering tells that it answers again."""
-        if self._since is None or started > self._since:
-            self._since = self._retry_at = None
+    def end(self) -> None:
+        """The model answers again."""
+        self._since = self._retry_at = None
 
     def try_now(self) -> None:
         """Try the model again at once."""

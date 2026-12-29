@@ -14,7 +14,7 @@ from artwall.core.config import Settings
 from support.client import ClientFactory, finish_setup, wait_for_scan_status
 from support.files import make_image
 
-REASON = "No art was found in your art folder, so the last catalog is kept."
+REASON = {"code": "no-art-found", "values": {}}
 
 
 def _failed(status: dict[str, Any]) -> bool:
@@ -90,6 +90,20 @@ def test_start_without_the_art_keeps_the_catalog(
     with TestClient(create_app(settings)) as client:
         assert wait_for_scan_status(client, _failed)["error"] == REASON
         assert client.get(f"/api/art/{curated['id']}").json() == curated
+
+
+def test_an_art_root_that_is_a_file(client: TestClient, art_root: Path) -> None:
+    """Whoever set the wrong path is told which one it is."""
+    art_root.rename(art_root.with_name("away"))
+    art_root.write_text("No folder", encoding="utf-8")
+
+    response = client.post("/api/rescan")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == {
+        "code": "art-folder-is-file",
+        "values": {"folder": str(art_root.resolve())},
+    }
 
 
 @pytest.mark.parametrize("remaining", [0, 1])

@@ -5,13 +5,18 @@ import type {
   DetailField,
   Problems,
 } from "@/lib/completeArtwork";
+import type { AlsoCalled } from "@/lib/nameMatches";
 import { nameKey, tidyName } from "@/lib/searchText";
-import type { DetailValues, FormStart } from "./formStart";
-import { isFromWork, type FormValues, type FoundField } from "./foundValues";
+import { mayLackTitle, type DetailValues, type FormStart } from "./formStart";
+import {
+  type FormValues,
+  type FoundField,
+  isFromWork,
+} from "@/features/edit/found/foundValues";
 
 const FIRST_YEAR = 1;
 const LAST_YEAR = 2100;
-// In characters, as the server has them in catalog/edit.py.
+// In characters, as the server has them in catalog/saving/edit.py.
 const MAX_LENGTHS = {
   title: 500,
   artist: 200,
@@ -20,13 +25,35 @@ const MAX_LENGTHS = {
   collections: 100,
 } as const;
 
-/** Existing names to choose from, the most used ones first. */
-export interface KnownNames {
-  artists: string[];
-  styles: string[];
-  tags: string[];
-  collections: string[];
+/** The names of one list that a user may choose from. */
+export interface KnownList {
+  /** The most used ones first, but the styles by name. */
+  names: string[];
+  /** What they are called in other languages, to suggest them by. */
+  alsoCalled: ReadonlyMap<string, AlsoCalled>;
+  /** What the names that do not show stand for, such as those from before a switch to
+   * another language, by their keys. The server takes them for these too. */
+  meant: ReadonlyMap<string, string>;
 }
+
+export type KnownNames = Record<
+  "artists" | "styles" | "tags" | "collections",
+  KnownList
+>;
+
+const NO_LIST: KnownList = {
+  names: [],
+  alsoCalled: new Map(),
+  meant: new Map(),
+};
+
+/** Before the names have loaded. */
+export const NO_NAMES: KnownNames = {
+  artists: NO_LIST,
+  styles: NO_LIST,
+  tags: NO_LIST,
+  collections: NO_LIST,
+};
 
 export interface Review {
   /** The fields that differ from the start, in the order of the form. */
@@ -34,6 +61,7 @@ export interface Review {
   /** Every field, also those that were left as they came. */
   values: DetailValues;
   changed: ReadonlySet<DetailField>;
+  /** The same as the server would tell. */
   problems: Problems;
 }
 
@@ -42,6 +70,19 @@ export function spellingOf(name: string, known: string[]): string | undefined {
   const key = nameKey(name);
   return known.find((other) => nameKey(other) === key);
 }
+
+/** Find what a list calls something, also by its name in another language. */
+export const listedName = (
+  name: string,
+  { names, meant }: KnownList,
+): string | undefined => spellingOf(name, names) ?? meant.get(nameKey(name));
+
+/** Tell what an artist is called in other languages, by any spelling of the name. */
+export const alsoCalled = (
+  name: string,
+  list: KnownList,
+): AlsoCalled | undefined =>
+  list.alsoCalled.get(listedName(name, list) ?? name);
 
 /** Add a name by its existing spelling, unless it is there already. */
 export function withName(
@@ -54,6 +95,13 @@ export function withName(
     ? names
     : [...names, spellingOf(name, known) ?? name];
 }
+
+/** Add a name that was typed, as the one that the list shows for it. */
+export const withTypedName = (
+  names: string[],
+  typed: string,
+  list: KnownList,
+): string[] => withName(names, listedName(typed, list) ?? typed, list.names);
 
 /** Leave a name out, with the other spellings that the file may have of it. */
 export function withoutName(names: string[], name: string): string[] {
@@ -82,10 +130,11 @@ function sameNames(left: string[], right: string[]): boolean {
 
 /** Compare the form with what it started with. */
 export function reviewDraft(
-  { values: original, titleMayBeEmpty }: FormStart,
+  start: FormStart,
   { draft, fills }: FormValues,
   known: KnownNames,
 ): Review {
+  const { values: original } = start;
   const changes: DetailChanges = {};
   const problems: Problems = {};
   const checkLength = (
@@ -94,7 +143,7 @@ export function reviewDraft(
   ) => {
     const limit = MAX_LENGTHS[field];
     if (tooLong(text, limit)) {
-      problems[field] = `Use at most ${limit.toLocaleString("en-GB")} characters.`;
+      problems[field] = { code: "text-too-long", values: { most: limit } };
     }
   };
 
@@ -105,8 +154,8 @@ export function reviewDraft(
   if (title !== tidyName(original.title) || isTaken("title")) {
     changes.title = title;
     checkLength("title", title);
-    if (!title && !titleMayBeEmpty) {
-      problems.title = "Enter a title.";
+    if (!title && !mayLackTitle(start)) {
+      problems.title = { code: "title-missing", values: {} };
     }
   }
   const artist = tidyName(draft.artist);
@@ -118,7 +167,10 @@ export function reviewDraft(
   if (year !== String(original.year ?? "") || isTaken("year")) {
     changes.year = yearOf(year);
     if (year && changes.year === null) {
-      problems.year = `Use a whole number from ${FIRST_YEAR} to ${LAST_YEAR}.`;
+      problems.year = {
+        code: "year-not-accepted",
+        values: { first: FIRST_YEAR, last: LAST_YEAR },
+      };
     }
   }
   if (
@@ -126,11 +178,16 @@ export function reviewDraft(
     isTaken("style")
   ) {
     const style = tidyName(draft.style);
-    const listed = spellingOf(style, known.styles);
+    const listed = listedName(style, known.styles);
     changes.style = listed ?? (style || null);
     // One from a source joins the list. While that has not loaded, the server tells.
-    if (style && !listed && !fills.fields.style && known.styles.length > 0) {
-      problems.style = "Choose a style from the list, or none.";
+    if (
+      style &&
+      !listed &&
+      !fills.fields.style &&
+      known.styles.names.length > 0
+    ) {
+      problems.style = { code: "style-not-in-list", values: {} };
     }
   }
   if (draft.kind !== (original.kind ?? "")) {
@@ -145,8 +202,8 @@ export function reviewDraft(
     checkLength("description", description);
   }
   const names = {
-    tags: withName(draft.tags, draft.newTag, known.tags),
-    collections: withName(
+    tags: withTypedName(draft.tags, draft.newTag, known.tags),
+    collections: withTypedName(
       draft.collections,
       draft.newCollection,
       known.collections,
@@ -159,8 +216,10 @@ export function reviewDraft(
         (name) => !original[field].includes(name),
       );
       if (added.some((name) => tooLong(name, MAX_LENGTHS[field]))) {
-        problems[field] =
-          `Use at most ${MAX_LENGTHS[field]} characters for a name.`;
+        problems[field] = {
+          code: "name-too-long",
+          values: { most: MAX_LENGTHS[field] },
+        };
       }
     }
   }

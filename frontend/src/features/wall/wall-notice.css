@@ -1,0 +1,32 @@
+/* The small label by the ledge about scans and errors while art hangs. */
+
+@layer components {
+  .wall-notice {
+    position: absolute;
+    bottom: 8px;
+    left: max(12px, var(--safe-left));
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    max-width: min(46rem, 100% - 24px);
+    margin: 0;
+    padding: 8px 14px 9px;
+    overflow-wrap: anywhere;
+  }
+
+  /* What to do about it goes below words that it would leave too little room. */
+  .wall-notice:has(> .text-link) {
+    flex-wrap: wrap;
+    row-gap: 0;
+
+    & > p {
+      flex: 1 1 12rem;
+      /* A few words need less, and then all stays on one line. */
+      max-width: max-content;
+    }
+
+    & > .text-link {
+      margin-inline-start: auto;
+    }
+  }
+}

@@ -56,11 +56,11 @@ def hang(art_root: Path, name: str, image: Image.Image, **saving: Any) -> bytes:
     return path.read_bytes()
 
 
-def works_like(client: TestClient, id: str) -> list[dict[str, Any]]:
+def works_like(client: TestClient, id: str, **asked: str) -> list[dict[str, Any]]:
     """Wait for the works that a picture to add shows too."""
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
-        answer = client.get(f"{ADDRESS}/{id}/alike")
+        answer = client.get(f"{ADDRESS}/{id}/alike", params=asked)
         assert answer.status_code == 200, answer.text
         told = answer.json()
         if told["done"]:

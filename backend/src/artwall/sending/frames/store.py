@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
+from artwall.core.codes import told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.sending.frames.exceptions import UnreadableFramesError
 from artwall.sending.frames.records import StoredFrame, StoredFrames
@@ -65,6 +66,7 @@ class FrameStore:
         except FileNotFoundError:
             return StoredFrames()
         except UnreadableSettingsError:
+            name = self.file.path.name
             raise UnreadableFramesError(
-                f"Your Frames in {self.file.path.name} could not be read."
+                told("frames-unreadable", file=name), f"{name} could not be read"
             ) from None

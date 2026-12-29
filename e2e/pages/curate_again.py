@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from playwright.sync_api import Locator, Page
@@ -9,7 +10,21 @@ from playwright.sync_api import Locator, Page
 
 def panel(page: Page) -> Locator:
     """Return the panel that asks what the Curator is to look at."""
-    return page.get_by_role("dialog", name="Curate works")
+    return page.get_by_role("dialog", name=re.compile("Curate works|Werken cureren"))
+
+
+def curate_these(menu: Locator) -> Locator:
+    """Return the button of the menu that opens the panel for the works on the wall, in
+    either language."""
+    words = re.compile("^(Curate th(is|ese)|(Dit|Deze) .*cureren$)")
+    return menu.get_by_role("button", name=words)
+
+
+def translate_offer(page: Page) -> Locator:
+    """Return the link that has the Curator only translate the works, in either
+    language."""
+    words = re.compile("^(Only translate (them|it)|Alleen vertalen)$")
+    return panel(page).get_by_role("button", name=words)
 
 
 def waiting(page: Page) -> int:

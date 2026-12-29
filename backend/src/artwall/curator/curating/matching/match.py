@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.choices import Choices
-from artwall.catalog.curation import Value, why_it_stays
+from artwall.catalog.saving.choices import Choices
+from artwall.catalog.saving.new_values import Value
+from artwall.catalog.saving.what_stays import why_it_stays
+from artwall.core.codes import ToldCode
 from artwall.curator.curating.matching.confirmed import (
     check_artist,
     was_not_recognized,
@@ -18,12 +21,14 @@ from artwall.curator.curating.matching.titles import check_title
 from artwall.curator.curating.matching.web_titles import why_title_not_proven
 from artwall.curator.curating.matching.years import YEAR_FROM, year_from_another
 from artwall.curator.curating.staying import told_more
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.details import with_details, with_details_if_quick
 from artwall.curator.tools.references import reference_in
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.in_languages import artist_told, titles_to_keep
+from artwall.lookup.results.recent import FoundResult
 
 ONLY_A_LEAD = (
     "This is a lead from the web, whose title is that of a page and not of the work."
@@ -39,12 +44,16 @@ class Match:
     found: FoundResult
     fields: dict[OriginField, tuple[Value, Origin]]
     """The title, artist, and year that it gives the work."""
-    not_confirmed: str = ""
-    """What the notes have to tell when Artwall did not recognize the work in it."""
+    titles: dict[str, str] = field(default_factory=dict)
+    """The titles that the work keeps, by language."""
+    artist: ToldArtist | None = None
+    """What the source tells about the artist."""
+    not_confirmed: tuple[ToldCode, ...] = ()
+    """What Artwall has to tell when Artwall did not recognize the work in it."""
     was_not_recognized: bool = False
     """Whether Artwall compared its picture with the work, and did not recognize it."""
-    other_title: str = ""
-    """What the notes have to tell about another title than the file's."""
+    about_title: tuple[ToldCode, ...] = ()
+    """What Artwall has to tell when the title is another one than the file's."""
     year_from: str = ""
     """Where a year came from that this result does not name."""
     late: dict[str, object] = field(default_factory=dict)
@@ -66,7 +75,7 @@ async def match_of(
     if reference in workbench.web.leads:
         raise RefusedError(NOT_ACCEPTED, ONLY_A_LEAD)
     before = found_in_task(workbench, reference)
-    other_title = check_title(
+    about_title = check_title(
         workbench,
         record,
         before,
@@ -91,9 +100,11 @@ async def match_of(
     return Match(
         found,
         fields,
+        titles=titles_to_keep(found),
+        artist=artist_told(found, is_certain=not not_confirmed),
         not_confirmed=not_confirmed,
         was_not_recognized=was_not_recognized(workbench, record.id, (before, found)),
-        other_title=other_title,
+        about_title=about_title,
         year_from=year_from,
         late=late,
     )

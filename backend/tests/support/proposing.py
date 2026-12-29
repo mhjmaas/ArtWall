@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from artwall.artworks.starter_lists import starter_entries
 from artwall.catalog.lists.entries import LIST_NAMES
-from artwall.catalog.lists.proposal import Proposal
-from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposing.proposal import Proposal
+from artwall.catalog.lists.proposing.proposed import ProposedEntry, ProposedLists
 from artwall.catalog.store import Catalog
 from support.scripted_model import Turn
 
@@ -79,7 +79,10 @@ def proposal(client: TestClient) -> dict[str, Any]:
 def waiting(client: TestClient, **lists: list[str]) -> None:
     """Keep a proposal for the user, as the Curator does, with the starter
     entries that it leaves out."""
-    starter = starter_entries()
+    starter = {
+        list_name: {one.names["en"]: one.sentences["en"] for one in entries}
+        for list_name, entries in starter_entries().items()
+    }
     proposed: ProposedLists = {
         list_name: tuple(
             ProposedEntry(

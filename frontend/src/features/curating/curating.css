@@ -34,6 +34,28 @@
     text-wrap: pretty;
   }
 
+  /* What Artwall tells, each sentence on a line of its own. */
+  .artwalls-notes {
+    margin-bottom: 12px;
+  }
+
+  .curator-notes .artwalls-notes p {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+
+  .curator-notes .artwalls-notes p + p {
+    margin-top: 4px;
+  }
+
+  /* A line and a softer color set it apart from the Curator's words. Without those it
+     is all that the notes say, and looks like them. */
+  p + .artwalls-notes {
+    padding-top: 10px;
+    border-top: 1px solid var(--color-label-line);
+    color: var(--surface-soft);
+  }
+
   .curator-notes dl {
     display: grid;
     grid-template-columns: fit-content(45%) minmax(0, 1fr);

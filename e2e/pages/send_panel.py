@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image
-from playwright.sync_api import Browser, Page, Route
+from playwright.sync_api import Browser, Locator, Page, Route
 
 from pages.detail import label_of, opened_artwork
 from pages.frames import button, swatch
@@ -29,6 +29,25 @@ def open_panel(page: Page) -> None:
     """Open the choice of a mat."""
     button(page, "Send to Frame").click()
     swatch(page, "None").wait_for()
+
+
+def panel(page: Page) -> Locator:
+    """Return the panel with the mats, in any language."""
+    return page.locator(".send-panel")
+
+
+def send_and_chevron(page: Page) -> Locator:
+    """Return the button beside the artwork that names one of several Frames, with the
+    way to the others."""
+    return page.locator(".detail-side .send-split")
+
+
+def is_whole(send: Locator) -> bool:
+    """Tell whether all words on a send button show."""
+    whole: bool = send.locator(".send-words").evaluate(
+        "(words) => words.scrollWidth <= words.clientWidth"
+    )
+    return whole
 
 
 def wait_until_held(page: Page, held: list[Route], count: int = 1) -> None:

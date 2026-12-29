@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 
 /** A part of the setup, what was chosen for it, and the way to change it. */
 export interface ReadyRow {
@@ -18,10 +20,11 @@ interface ReadyStepProps {
 
 /** The last step: what was set up, each with "Change", and the ways to start. */
 export default function ReadyStep({ rows, text, children }: ReadyStepProps) {
+  const { ready } = useMessages(messages);
   return (
     <section className="first-setup-panel" aria-labelledby="ready-heading">
-      <h2 id="ready-heading">Ready when you are</h2>
-      <ul className="ready-rows" aria-label="Your setup">
+      <h2 id="ready-heading">{ready.title}</h2>
+      <ul className="ready-rows" aria-label={ready.label}>
         {rows.map(({ name, value, onChange }) => (
           <li key={name}>
             <b>{name}</b>
@@ -29,10 +32,10 @@ export default function ReadyStep({ rows, text, children }: ReadyStepProps) {
             <button
               type="button"
               className="text-link"
-              aria-label={`Change ${name}`}
+              aria-label={ready.changeOne(name)}
               onClick={onChange}
             >
-              Change
+              {ready.change}
             </button>
           </li>
         ))}

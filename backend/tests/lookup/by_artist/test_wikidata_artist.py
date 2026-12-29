@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from artwall.lookup.by_artist import wikidata as wikidata_list
-from artwall.lookup.client import SourceError
-from artwall.lookup.source import WIKIDATA
+from artwall.lookup.exceptions import SourceError
+from artwall.lookup.sources.source import WIKIDATA
 from support.artist_requests import Ask
 from support.fake_wikidata import (
     HUMAN,
@@ -65,6 +65,26 @@ def test_it_lists_the_works_of_the_artist_with_that_name(
     assert (first.style, first.tags) == ("Impressionism", ("landscape art",))
     assert first.picture and first.picture.endswith("Snow%200.jpg?width=500")
     assert first.link == f"{wikidata.base}/wiki/Q9000"
+
+
+def test_the_works_and_the_artist_have_their_names_in_every_language(
+    ask: Ask, wikidata: Wikidata
+) -> None:
+    """With the requests that the list takes anyway."""
+    with_sisley(wikidata, 1)
+    wikidata.items["Q9000"]["labels"]["nl"] = {"language": "nl", "value": "Sneeuw"}
+    wikidata.items[SISLEY] = name("Alfred Sisley", nl="Fred Sisley")
+
+    [found] = ask(WIKIDATA, "alfred sisley").results
+
+    assert found.titles == {"en": "Snow 0", "nl": "Sneeuw"}
+    assert found.artist_id == SISLEY
+    assert found.artist_names == {"en": "Alfred Sisley", "nl": "Fred Sisley"}
+    assert wikidata.actions == [
+        "wbsearchentities",
+        *("query", "query"),
+        *("wbgetentities", "wbgetentities"),
+    ]
 
 
 def test_it_goes_through_every_page(ask: Ask, wikidata: Wikidata) -> None:

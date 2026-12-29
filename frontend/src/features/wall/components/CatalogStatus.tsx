@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import MissingWorks from "./MissingWorks";
 import RescanButton from "./RescanButton";
-import {
-  CHANGING,
-  isScanning,
-  scanProgress,
-  worksLabel,
-  type WallState,
-} from "@/lib/wallState";
+import { messages, type WallWords } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
+import { scanProblemText } from "@/lib/wallProblems";
+import { isScanning, type WallState } from "@/lib/wallState";
 
 const MINUTE = 60_000;
 const UNITS = [
@@ -15,18 +13,19 @@ const UNITS = [
   ["hour", 60 * MINUTE],
   ["minute", MINUTE],
 ] as const;
-const AGO = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
 
-/** Say how long ago something was, as in "12 minutes ago". */
-function timeAgo(at: number, now: number): string {
+type CatalogWords = WallWords["catalog"];
+
+/** Say how long ago the art was looked through, as in "Checked 12 minutes ago". */
+function checkedWords(at: number, now: number, words: CatalogWords): string {
   for (const [unit, length] of UNITS) {
     const count = Math.floor((now - at) / length);
     if (count >= 1) {
-      return AGO.format(-count, unit);
+      return words.checked(count, unit);
     }
   }
   // Also when the clock of this device runs behind.
-  return "just now";
+  return words.checkedJustNow;
 }
 
 function useNow(): number {
@@ -38,20 +37,21 @@ function useNow(): number {
   return now;
 }
 
-const STALENESS = {
-  behind: "Changes in your art folder may not be on the wall yet.",
-  unwatched:
-    "Artwall cannot notice changes in your art folder at the moment. Rescan after you change something there.",
-};
-
 /** What is not as it should be, or not yet, in the order in which it matters. */
-function currentNotes(state: WallState): string[] {
-  const { disconnected, changing, scanError, staleness } = state;
-  let note = changing ? CHANGING : scanError;
-  if (disconnected) {
-    note = "Artwall cannot be reached.";
+function currentNotes(
+  state: WallState,
+  catalog: CatalogWords,
+  words: SharedMessages,
+): string[] {
+  const { disconnected, changing, scanProblem, staleness } = state;
+  let note = scanProblem && scanProblemText(scanProblem, words);
+  if (changing) {
+    note = words.wall.scan.steps.changing;
   }
-  return [note, staleness && STALENESS[staleness]].filter(
+  if (disconnected) {
+    note = words.wall.unreachable.sentence;
+  }
+  return [note, staleness && catalog[staleness]].filter(
     (words) => words !== null,
   );
 }
@@ -64,23 +64,28 @@ interface CatalogStatusProps {
 /** The size and age of the catalog, a way to scan the art root again, and what is
  * missing from it. */
 export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
+  const { catalog } = useMessages(messages);
+  const words = useMessages(sharedMessages);
   const now = useNow();
   const rescanRef = useRef<HTMLButtonElement>(null);
   const focusRescan = useCallback(() => rescanRef.current?.focus(), []);
   const { lastScan, disconnected } = state;
   const count = lastScan?.count ?? state.catalogTotal;
   const scanning = isScanning(state) && !disconnected;
-  const notes = scanning ? [] : currentNotes(state);
-  let line = lastScan && `Checked ${timeAgo(lastScan.at, now)}`;
+  const notes = scanning ? [] : currentNotes(state, catalog, words);
+  let line = lastScan && checkedWords(lastScan.at, now, catalog);
   if (scanning) {
-    line = scanProgress(state) || "Looking through your art folder…";
+    line =
+      state.scanned > 0
+        ? words.wall.scan.soFar(state.scanned)
+        : catalog.scanning;
   }
 
   return (
     <div className="menu-part">
       <div className="menu-row">
         <div className="menu-words">
-          <b>{count === null ? "Your art" : worksLabel(count)}</b>
+          <b>{count === null ? catalog.yourArt : words.works(count)}</b>
           {notes.length > 0
             ? notes.map((note) => (
                 <small key={note} data-trouble>
@@ -92,7 +97,7 @@ export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
         <RescanButton
           ref={rescanRef}
           scanning={scanning}
-          needed={state.staleness !== null || state.scanError !== null}
+          needed={state.staleness !== null || state.scanProblem !== null}
           unavailable={scanning || disconnected}
           onRescan={onRescan}
         />

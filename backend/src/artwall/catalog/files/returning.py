@@ -19,8 +19,12 @@ from artwall.catalog.files.moves import strongest
 from artwall.catalog.files.publishing import follow_places
 from artwall.catalog.files.table import add_files, read_places
 from artwall.catalog.folder_marks import follow_moved_folders, read_marks, set_mark
+from artwall.catalog.lists.artists.entries import forget_unused_artists
+from artwall.catalog.lists.entry_ids import EntryIds
+from artwall.catalog.lists.on_works import number_of
 from artwall.catalog.matcher import Matches, match_returned
 from artwall.catalog.missing import follow_missing
+from artwall.catalog.records import as_in
 from artwall.catalog.snapshot import load_details, merge_record
 
 
@@ -50,10 +54,13 @@ class KnownWork:
 
 
 def find_known(
-    connection: sqlite3.Connection, art_root: Path, sha256: str
+    connection: sqlite3.Connection,
+    art_root: Path,
+    sha256: str,
+    language: str | None = None,
 ) -> KnownWork | None:
-    """Return the work that has this content now. One that went on with other content is
-    not the same."""
+    """Return the work that has this content now, as it shows in the chosen language or
+    in another one. One that went on with other content is not the same."""
     artwork_id = make_artwork_id(sha256)
     work = load_details(connection, artwork_id)
     if work is None:
@@ -64,7 +71,7 @@ def find_known(
         for place in places
     )
     return KnownWork(
-        replace(work, places=places),
+        replace(as_in(connection, work, language), places=places),
         is_missing=not is_there,
         marks=read_marks(connection),
     )
@@ -89,7 +96,10 @@ def bring_back(
     stored = load_details(connection, found.id)
     if stored is None:
         raise LookupError(found.id)
-    work = change(merge_record(found, matches.follow_names(stored), lambda new: new))
+    names_read = matches.follow_names(stored.names_read)
+    work = change(merge_record(replace(stored, names_read=names_read), found))
+    number = number_of(connection, work.id)
+    known = (number, EntryIds.of_work(connection, number, work.shown_in))
     follow_missing(connection, matches)
     take_off(connection, work.id)
     # Those of a work that went on with other content while they were away.
@@ -97,7 +107,9 @@ def bring_back(
         "DELETE FROM artwork_files WHERE missing = 1 AND sha256 = ?", (work.sha256,)
     )
     # The mark of its folder follows below, with those of its other places.
-    hang(connection, work, None)
+    hang(connection, work, None, known)
+    if work.artist != stored.artist:
+        forget_unused_artists(connection)
     add_files(
         connection, [file for file in matches.missing if file.artwork_id == work.id]
     )

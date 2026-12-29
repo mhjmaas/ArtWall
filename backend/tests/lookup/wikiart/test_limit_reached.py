@@ -14,8 +14,6 @@ from artwall.core.config import Settings
 from support.fake_wikiart import SEARCH, WikiArt
 from support.wikiart_requests import ask_wikiart, give_keys
 
-AGAIN = "WikiArt can be asked again at {time}."
-
 
 def search(client: TestClient, words: str = "port") -> tuple[int, object]:
     """Search WikiArt as a user does, and return the status and what it tells."""
@@ -40,8 +38,9 @@ def test_a_search_tells_when_artwall_tries_again(
 
     assert status == 503
     assert isinstance(detail, dict)
-    assert detail["text"] == AGAIN
-    assert 850 < detail["time"] - time.time() <= 900
+    assert detail["code"] == "source-spent"
+    assert detail["values"]["source"] == "WikiArt"
+    assert 850 < detail["values"]["again_at"] - time.time() <= 900
     # It is not asked meanwhile, whatever a user looks for.
     asked = len(wikiart.requests)
     wikiart.limit_reached = False
@@ -55,7 +54,7 @@ def test_signing_in_tells_it_too_and_does_not_count(
     wikiart.limit_reached = True
     answer = give_keys(client)
     assert answer["result"] == "unknown"
-    assert answer["message"]["text"] == AGAIN
+    assert answer["message"]["code"] == "source-spent"
     stored = json.loads((settings.data_dir / "wikiart_hour.json").read_bytes())
     assert (len(stored["requests"]), stored["sign_ins"]) == (1, [])
 
@@ -82,7 +81,8 @@ def test_other_errors_are_no_spent_hour(client: TestClient, wikiart: WikiArt) ->
     wikiart.broken = {SEARCH}
     status, detail = search(client)
     assert status == 502
-    assert "error 500" in str(detail)
+    assert isinstance(detail, dict)
+    assert (detail["code"], detail["values"]["status"]) == ("address-error", 500)
     wikiart.broken = set()
     assert ask_wikiart(client, "port")
 

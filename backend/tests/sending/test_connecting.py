@@ -9,6 +9,7 @@ import threading
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.fake_frame import FakeFrame, running
 from support.frame_requests import (
@@ -21,6 +22,7 @@ from support.frame_requests import (
     wait_until,
     works,
 )
+from support.told_codes import refused_fields
 
 
 def look(client: TestClient, address: str):
@@ -81,35 +83,33 @@ def test_a_token_is_kept_replaced_and_never_told(
 
 
 @pytest.mark.parametrize(
-    ("changes", "kind"),
+    ("changes", "code"),
     [
-        ({"is_frame": False}, "not-frame"),
-        ({"power": "standby"}, "asleep"),
+        ({"is_frame": False}, "tv-is-no-frame"),
+        ({"power": "standby"}, "frame-asleep"),
     ],
 )
 def test_a_tv_that_cannot_be_connected_says_why(
-    client: TestClient, living_room: FakeFrame, changes: dict[str, object], kind: str
+    client: TestClient, living_room: FakeFrame, changes: dict[str, object], code: str
 ) -> None:
     for name, value in changes.items():
         setattr(living_room, name, value)
 
-    assert problem_of(look(client, living_room.address)) == kind
+    assert problem_of(look(client, living_room.address)) == code
     address = {"address": living_room.address}
-    assert problem_of(client.post("/api/frames", json=address)) == kind
+    assert problem_of(client.post("/api/frames", json=address)) == code
     assert living_room.questions == 0
 
 
 def test_an_address_where_nothing_answers(client: TestClient) -> None:
-    assert problem_of(look(client, "127.0.0.1:9")) == "nothing"
+    assert problem_of(look(client, "127.0.0.1:9")) == "nothing-at-address"
 
 
 @pytest.mark.parametrize("address", ["", "192.168.1.50/x?y", "a b", "tv:99999", "@"])
 def test_what_is_no_address_is_refused(client: TestClient, address: str) -> None:
     response = look(client, address)
 
-    assert response.status_code == 422
-    (wrong,) = response.json()["detail"]
-    assert wrong["loc"] == ["body", "address"]
+    assert refused_fields(response) == {"address": told("tv-address-not-accepted")}
 
 
 def test_a_tv_that_is_connected_already_says_which_frame_it_is(
@@ -121,19 +121,21 @@ def test_a_tv_that_is_connected_already_says_which_frame_it_is(
     living_room.power = "standby"
     again = look(client, living_room.address)
 
-    assert problem_of(again) == "twice"
-    assert again.json()["detail"]["advice"] == "It is your Living Room Frame."
+    assert again.json()["detail"] == told(
+        "tv-connected-already", frame="Living Room Frame"
+    )
 
 
 @pytest.mark.parametrize(
-    ("answer", "kind"), [("deny", "denied"), ("ignore", "unanswered")]
+    ("answer", "code"),
+    [("deny", "connecting-denied"), ("ignore", "connecting-unanswered")],
 )
 def test_after_a_refusal_or_no_answer_it_can_be_asked_again(
-    client: TestClient, living_room: FakeFrame, answer: str, kind: str
+    client: TestClient, living_room: FakeFrame, answer: str, code: str
 ) -> None:
     living_room.answer = answer
     address = {"address": living_room.address}
-    assert problem_of(client.post("/api/frames", json=address)) == kind
+    assert problem_of(client.post("/api/frames", json=address)) == code
     assert household(client)["frames"] == []
 
     living_room.answer = "allow"
@@ -156,7 +158,7 @@ def test_waiting_for_the_remote_can_be_stopped(
     assert client.post("/api/frames/stop", json=address).status_code == 200
 
     asking.join(5)
-    assert problem_of(answers[0]) == "stopped"
+    assert problem_of(answers[0]) == "connecting-stopped"
     living_room.gate.set()
     assert household(client)["frames"] == []
 
@@ -177,7 +179,7 @@ def test_stopping_also_works_while_artwall_still_looks(
     living_room.look_gate.set()
 
     asking.join(5)
-    assert problem_of(answers[0]) == "stopped"
+    assert problem_of(answers[0]) == "connecting-stopped"
     assert living_room.questions == 0
 
 
@@ -235,7 +237,7 @@ def test_a_question_that_comes_back_leads_to_connecting_again(
 
     assert checked(client, frame_id)["state"] == "forgotten"
     sent = send(client, frame_id, works(client)[0]["id"])
-    assert problem_of(sent) == "forgotten"
+    assert problem_of(sent) == "frame-forgot-artwall"
 
 
 def test_names_are_the_users_own_and_all_different(
@@ -250,10 +252,13 @@ def test_names_are_the_users_own_and_all_different(
 
     assert rename("  Living   Room Frame ").status_code == 200
     assert frame_of(client, first)["name"] == "Living Room Frame"
-    for name in ("", "   ", '50" the frame 2'):
-        refused = rename(name)
-        assert refused.status_code == 422
-        assert refused.json()["detail"][0]["loc"] == ["body", "name"]
+    for name, problem in {
+        "": told("frame-name-missing"),
+        "   ": told("frame-name-missing"),
+        "x" * 61: told("frame-name-too-long", most=60),
+        '50" the frame 2': told("frame-name-taken"),
+    }.items():
+        assert refused_fields(rename(name)) == {"name": problem}
     assert frame_of(client, first)["name"] == "Living Room Frame"
 
 
@@ -285,10 +290,13 @@ def test_another_tv_at_an_address_has_to_be_connected_first(
     assert other.json()["found"]["outcome"] == "new"
     assert frame_of(client, frame_id)["address"] == living_room.address
     assert bedroom.questions == 0
-    assert problem_of(client.put(url, json={"address": "127.0.0.1:9"})) == "nothing"
+    assert (
+        problem_of(client.put(url, json={"address": "127.0.0.1:9"}))
+        == "nothing-at-address"
+    )
     connect(client, bedroom, "Bedroom Frame")
     twice = client.put(url, json={"address": bedroom.address})
-    assert problem_of(twice) == "twice"
+    assert problem_of(twice) == "tv-connected-already"
 
 
 def test_a_frame_that_forgot_artwall_is_asked_only_by_the_user(
@@ -320,3 +328,14 @@ def test_a_frame_that_does_not_answer_or_sleeps_says_so(
         hallway.power = "on"
         assert checked(client, frame_id)["state"] == "connected"
     assert checked(client, frame_id)["state"] == "silent"
+
+
+def test_a_file_with_the_frames_that_cannot_be_read_is_told(
+    client: TestClient, settings: Settings
+) -> None:
+    (settings.data_dir / "frames.json").write_text("{", encoding="utf-8")
+
+    unreadable = client.get("/api/frames")
+
+    assert unreadable.status_code == 500
+    assert unreadable.json()["detail"] == told("frames-unreadable", file="frames.json")

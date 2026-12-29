@@ -11,9 +11,9 @@ from typing import Any
 from fastapi.testclient import TestClient
 from pydantic_ai.models import Model
 
-from artwall.curator.connection import Connection
-from artwall.curator.store import ModelStore, StoredModel
-from artwall.curator.trial import Line, TrialResult
+from artwall.curator.model.connection import Connection
+from artwall.curator.model.store import ModelStore, StoredModel
+from artwall.curator.model.trial import Line, TrialResult
 from support.fake_source import Museum
 from support.lookup_requests import add_museum
 from support.scripted_model import Script

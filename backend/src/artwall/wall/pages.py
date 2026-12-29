@@ -6,9 +6,14 @@ from dataclasses import asdict
 from typing import Any
 from urllib.parse import urlencode
 
+from artwall.artworks.candidates import artist_in, title_in
 from artwall.artworks.origins import FILE, NameOrigins, OriginField
-from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.options import FilterOptions
+from artwall.artworks.reasons import as_told, reason_to_show
+from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
+from artwall.artworks.work_texts import lacks, shown_of, texts_of, texts_that_count
+from artwall.catalog.filters.options import FilterOptions
+from artwall.catalog.filters.title_matches import TitleMatches
+from artwall.catalog.saving.texts import TextField, next_title
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
 
@@ -43,22 +48,82 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "curation_status": record.curation_status,
         "match_not_confirmed": record.match_not_confirmed,
         "curators_notes": record.curators_notes,
+        "artwalls_notes": [
+            as_told(one, record.shown_in) for one in record.artwalls_notes
+        ],
         "curator_steps": list(record.curator_steps),
         "curator_candidates": [
-            {
-                "source": one.source,
-                "title": one.title,
-                "artist": one.artist,
-                "year": one.year,
-                "link": one.link,
-                "why": one.why,
-            }
+            _candidate_payload(one, record.shown_in)
             for one in record.curator_candidates
         ],
         "origins": origins_payload(record),
+        "texts": {
+            "title": {
+                **_text_payload(record, "title"),
+                "by_language": _by_language(record, "title"),
+                "next": _next_title(record),
+            },
+            "description": {
+                **_text_payload(record, "description"),
+                "by_language": _by_language(record, "description"),
+            },
+            "notes": _text_payload(record, "notes"),
+        },
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
+        "names_in_other_languages": dict(record.names_in_other_languages),
+        "filter_values": {
+            kind: dict(values) for kind, values in record.filter_values.items()
+        },
     }
+
+
+def _candidate_payload(candidate: Candidate, language: str) -> dict[str, Any]:
+    """Tell about a result that the Curator considered, as it shows in a language."""
+    title, title_language = title_in(candidate, language)
+    return {
+        "source": candidate.source,
+        "title": title,
+        "title_language": title_language,
+        "artist": artist_in(candidate, language),
+        "year": candidate.year,
+        "link": candidate.link,
+        "why": reason_to_show(candidate.why, language),
+    }
+
+
+def _text_payload(record: ArtworkRecord, part: WorkPart) -> dict[str, Any]:
+    """Tell about the text of a detail that shows: its language, which others have one,
+    and whether it is missing in the one that Artwall is in."""
+    texts = texts_of(record, part)
+    shown = shown_of(part, texts, record.shown_in)
+    language = None if shown is None else shown.language
+    return {
+        "language": language,
+        "others": sorted(
+            one for one, text in texts.items() if text.text and one != language
+        ),
+        "made_from": None if shown is None else shown.text.made_from,
+        "kept": shown is not None and shown.text.kept,
+        "outdated": shown is not None and shown.text.outdated,
+        "missing": lacks(record, part),
+    }
+
+
+def _by_language(record: ArtworkRecord, part: TextField) -> dict[str, str]:
+    """Tell the texts of a detail in the languages of Artwall, to compare what a source
+    has with, and to search a source by."""
+    return {
+        language: text.text for language, text in texts_that_count(record, part).items()
+    }
+
+
+def _next_title(record: ArtworkRecord) -> dict[str, str] | None:
+    """Tell the title that shows once a user empties the one that does, if any."""
+    following = next_title(record)
+    if following is None:
+        return None
+    return {"text": following.text.text, "language": following.language}
 
 
 def origins_payload(record: ArtworkRecord) -> dict[str, Any]:
@@ -96,6 +161,19 @@ def page_payload(page: CatalogPage) -> dict[str, Any]:
         "total": page.total,
         "works": page.works,
         "snapshot": page.snapshot,
+    }
+
+
+def titles_payload(matches: TitleMatches) -> dict[str, Any]:
+    """Serialize works that were found by a title, each with that title when it is not
+    the one that shows."""
+    return {
+        "items": [
+            {**public_artwork(record), "matched_title": matched and asdict(matched)}
+            for record, matched in matches.found
+        ],
+        "total": matches.total,
+        "snapshot": matches.snapshot,
     }
 
 

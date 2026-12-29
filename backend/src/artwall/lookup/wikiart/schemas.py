@@ -6,6 +6,7 @@ import re
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from artwall.core.codes import told
 from artwall.core.form_input import problem
 
 
@@ -22,5 +23,5 @@ class CodesInput(BaseModel):
     def _check(cls, value: object) -> str:
         code = value.strip() if isinstance(value, str) else ""
         if not re.fullmatch(r"[!-~]{1,500}", code):
-            raise problem("A key has only letters, digits, and signs, without spaces.")
+            raise problem(told("key-not-accepted"))
         return code

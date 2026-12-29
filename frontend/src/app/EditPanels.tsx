@@ -1,13 +1,16 @@
 import type { ReactNode, Ref } from "react";
-import { chosenResult } from "@/features/edit/chosenResult";
+import { chosenResult } from "@/features/edit/found/chosenResult";
 import DetailsCard from "@/features/edit/DetailsCard";
-import FillBox from "@/features/edit/FillBox";
+import FillBox from "@/features/edit/found/FillBox";
 import { asItsFolder } from "@/features/edit/folderKind";
-import { searchWords } from "@/features/edit/foundValues";
+import { searchWords } from "@/features/edit/found/searchWords";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import type { EditForm } from "@/features/edit/useEditing";
+import { useChosenNote } from "@/features/lookup/useChosenNote";
 import type { Lookup } from "@/features/lookup/useLookup";
+import { useMessages } from "@/hooks/useMessages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
+import { messages } from "./language/messages";
 
 interface EditPanelsProps {
   formId: string;
@@ -32,24 +35,26 @@ export default function EditPanels({
   sourcesHref,
   onOpenSources,
 }: EditPanelsProps) {
+  const words = useMessages(messages).editing;
   const { open, beside } = lookup;
+  const chosenNote = useChosenNote(lookup);
   const focus = usePanelFocus(open, { startAtTop: true });
-  const chosen = lookup.chosen && chosenResult(form, lookup.chosen, lookup.chosenNote);
+  const chosen = lookup.chosen && chosenResult(form, lookup.chosen, chosenNote);
   return (
     <>
       {(!open || beside) && (
         <DetailsCard
           ref={formRef}
           id={formId}
-          heading="Edit details"
-          note="Saved in Artwall only. Your picture file never changes."
+          heading={words.title}
+          note={words.note}
           form={form}
           folderKind={asItsFolder(form.original.folder_kind)}
           stops={stops}
           chosen={chosen}
           lookupOpen={open}
           onLookup={
-            open ? lookup.close : () => lookup.show(searchWords(form.draft))
+            open ? lookup.close : () => lookup.show(searchWords(form))
           }
           resultsBeside={open}
           onEscape={open ? lookup.close : form.guard.requestLeave}

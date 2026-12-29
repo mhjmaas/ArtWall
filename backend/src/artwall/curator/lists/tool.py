@@ -12,18 +12,30 @@ from pydantic import BaseModel, Field
 from pydantic_ai import RunContext
 
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName, starter_entries
+from artwall.artworks.starter_lists import (
+    ListName,
+    find_starter,
+    starter_entries,
+)
 from artwall.catalog.lists.entries import LIST_NAMES
-from artwall.catalog.lists.proposal import Proposal
-from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposing.proposal import Proposal
+from artwall.catalog.lists.proposing.proposed import ProposedEntry, ProposedLists
+from artwall.core.codes import told
 from artwall.core.text import tidy_name
 from artwall.curator.exceptions import RefusedError
+from artwall.curator.lists.another_language import another_language_in
 from artwall.curator.lists.coverage import Coverage, coverage_of
+from artwall.curator.steps import Step
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
+from artwall.curator.writing import as_written
+from artwall.languages.telling import written_in
 
-NOT_ACCEPTED = "The suggestion did not pass Artwall’s check, so the Curator corrects it"
+NOT_ACCEPTED = Step(
+    told("lists-not-accepted"),
+    "The suggestion did not pass Artwall’s check, so the Curator corrects it",
+)
 
 
 class EntryInput(BaseModel):
@@ -66,10 +78,12 @@ class Accepted:
     """What the tool accepted, which a task hands on once it ends."""
 
     proposal: Proposal | None = None
+    asked_for_language: bool = False
+    """Whether the Curator was asked for entries in the language to write in."""
 
     def forget(self) -> None:
         """Forget it, because the task starts again."""
-        self.proposal = None
+        self.proposal, self.asked_for_language = None, False
 
 
 def _works(count: int) -> str:
@@ -86,11 +100,11 @@ def _looked_into(coverage: Coverage) -> str:
 def _sizes(lists: ProposedLists) -> str:
     """Tell how many entries each list has, as in "52 styles, 96 tags and 1
     collection"."""
-    told = [
+    sizes = [
         f"{len(lists[name])} {PLURALS[name] if len(lists[name]) != 1 else name}"
         for name in LIST_NAMES
     ]
-    return f"{told[0]}, {told[1]} and {told[2]}"
+    return f"{sizes[0]}, {sizes[1]} and {sizes[2]}"
 
 
 def _not_yet(coverage: Coverage) -> str:
@@ -116,22 +130,22 @@ ACCEPTED = (
 
 
 def _proposed(
-    list_name: ListName, given: list[EntryInput]
+    list_name: ListName, given: list[EntryInput], language: str
 ) -> tuple[ProposedEntry, ...]:
-    """Return the entries of a list. A starter entry has the starter spelling, and
-    its sentence unless the model gave one."""
-    starter = {
-        name_key(name): (name, description)
-        for name, description in starter_entries()[list_name].items()
-    }
+    """Return the entries of a list. A starter entry, which the model can give in any
+    language, has its name in that of the lists, and its sentence unless the model gave
+    one."""
     entries: dict[str, ProposedEntry] = {}
     for one in given:
         name = tidy_name(one.name)
+        starter = find_starter(list_name, name)
+        if starter:
+            name = starter.names[language]
         if name_key(name) in entries:
             continue
-        listed = starter.get(name_key(name))
-        description = one.what_belongs_here.strip() or (listed and listed[1]) or ""
-        reason = one.reason.strip()
+        own = as_written(one.what_belongs_here.strip(), language)
+        description = own or (starter.sentences[language] if starter else "")
+        reason = as_written(one.reason.strip(), language)
         if not name_key(name):
             raise RefusedError(NOT_ACCEPTED, "Give every entry a name.")
         if not description or not reason:
@@ -139,23 +153,32 @@ def _proposed(
                 NOT_ACCEPTED, f"Say what belongs in “{name}”, and why it suits the art."
             )
         entries[name_key(name)] = ProposedEntry(
-            name=listed[0] if listed else name,
+            name=name,
             description=description,
             reason=reason,
-            starter=listed is not None,
+            starter=starter is not None,
+            language=written_in(own, language),
+            reason_language=written_in(reason, language),
         )
     return tuple(entries.values())
 
 
-def _left_out(lists: ProposedLists) -> ProposedLists:
+def _left_out(lists: ProposedLists, language: str) -> ProposedLists:
     """Return the starter entries that a proposal leaves out."""
     left_out: ProposedLists = {}
-    for list_name, starter in starter_entries().items():
+    for list_name, starters in starter_entries().items():
         proposed = {name_key(entry.name) for entry in lists[list_name]}
         left_out[list_name] = tuple(
-            ProposedEntry(name, description, "", starter=True)
-            for name, description in starter.items()
-            if name_key(name) not in proposed
+            ProposedEntry(
+                one.names[language],
+                one.sentences[language],
+                "",
+                starter=True,
+                language=language,
+                reason_language=language,
+            )
+            for one in starters
+            if name_key(one.names[language]) not in proposed
         )
     return left_out
 
@@ -226,7 +249,8 @@ def propose_lists_tool(
         """Propose the complete lists of styles, tags, and collections, which
         replace the user's lists once they confirm them. It is refused until you
         have looked into folders that together hold most of the art."""
-        folders = await run_in_threadpool(ctx.deps.library.catalog.curators_art.folders)
+        library = ctx.deps.library
+        folders = await run_in_threadpool(library.catalog.curators_art.folders)
         # What it is told of its lists can name any of them.
         ctx.deps.tells_of_folders(folder["folder"] for folder in folders)
         coverage = coverage_of(folders, ctx.deps.seen)
@@ -235,11 +259,30 @@ def propose_lists_tool(
         given = {"style": styles, "tag": tags, "collection": collections}
         _check_sizes(given)
         _check_collections(collections, [folder["folder"] for folder in folders])
-        lists = {name: _proposed(name, given[name]) for name in LIST_NAMES}
+        language = ctx.deps.language
+        lists = {name: _proposed(name, given[name], language) for name in LIST_NAMES}
         accepted.proposal = Proposal(
-            lists, _left_out(lists), coverage.folders_seen, coverage.folders
+            lists,
+            _left_out(lists, language),
+            coverage.folders_seen,
+            coverage.folders,
+            language,
         )
         value = {"accepted": ACCEPTED, "looked_into": _looked_into(coverage)}
-        return Answer(value, (f"Suggested {_sizes(lists)}",))
+        in_another = another_language_in(lists, language)
+        # It is kept already, because a second one can fail.
+        if in_another and not accepted.asked_for_language:
+            accepted.asked_for_language = True
+            value["in_another_language"] = in_another
+        step = Step(
+            told(
+                "lists-suggested",
+                styles=len(lists["style"]),
+                tags=len(lists["tag"]),
+                collections=len(lists["collection"]),
+            ),
+            f"Suggested {_sizes(lists)}",
+        )
+        return Answer(value, (step,))
 
     return propose_lists

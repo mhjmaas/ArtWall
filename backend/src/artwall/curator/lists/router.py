@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
+from artwall.core.codes import refused
 from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.lists.proposing import AlreadyProposingError, ListProposing
@@ -37,11 +38,9 @@ def create_proposing_router(proposing: ListProposing) -> APIRouter:
         try:
             return await proposing.start()
         except NoModelError as error:
-            raise HTTPException(409, "Connect the Curator’s model first.") from error
+            raise refused(409, "no-model") from error
         except AlreadyProposingError as error:
-            raise HTTPException(
-                409, "The Curator is suggesting lists already."
-            ) from error
+            raise refused(409, "lists-suggested-already") from error
 
     @router.post("/stop")
     async def stop() -> dict[str, Any]:

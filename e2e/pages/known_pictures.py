@@ -49,6 +49,11 @@ def missing_works(page: Page) -> int:
     return count
 
 
+def known_note(page: Page) -> Locator:
+    """Return what the page says about a picture that it had before, in any language."""
+    return page.locator(".known-note")
+
+
 def note(page: Page, words: str) -> Locator:
     """Return what the page says about a picture that it had before. It is a status, so
     that a screen reader reads it out."""

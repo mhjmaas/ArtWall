@@ -90,6 +90,9 @@ def test_the_catalog_is_as_after_a_scan_of_the_same_files(
         found["options"].pop("years", None)
         for one in found["folders"]["folders"]:
             one.pop("own")
+        # The hidden IDs only tell in which order names were first seen.
+        for one in (*found["lists"]["styles"], *found["lists"]["tags"]):
+            one.pop("id")
     assert added == scanned
     if "1872" in name:
         assert work["year"] == 1872

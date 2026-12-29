@@ -10,6 +10,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from artwall.app import create_app
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import rescan
 from support.curating import (
@@ -22,6 +23,7 @@ from support.curating import (
 )
 from support.curator_runs import artwork_id, mark_folders
 from support.files import make_image
+from support.language_requests import speak
 from support.queue_requests import ask, queue_status, queue_until
 from support.scripted_model import Script
 
@@ -49,13 +51,36 @@ def test_the_first_run_starts_only_when_the_user_starts_it(
     assert ai_image["curation_status"] == "not-curated"
 
 
+def test_the_works_that_it_did_last_follow_a_switch(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    """With the language of each title and of the notes, for a screen reader."""
+    scripts.extend(matching_each("La Rochelle") for _ in range(3))
+    ask(client, "start")
+    done = queue_until(client, lambda status: status["state"] == "done")
+    last = done["finished"][0]
+    # The Curator told it, because this source does not.
+    assert last["title_language"] == "en"
+    save_title = {"title": "De haven", "language": "nl"}
+    client.patch(f"/api/art/{last['id']}", json=save_title).raise_for_status()
+
+    speak(client, "nl")
+
+    told_now = queue_until(
+        client, lambda status: status["finished"][0]["title"] == "De haven"
+    )
+    first, second, _ = told_now["finished"]
+    assert (first["title_language"], first["status"]) == ("nl", "curated")
+    assert (second["title"], second["title_language"]) == ("La Rochelle", "en")
+
+
 def test_without_a_model_the_run_does_not_start(client: TestClient) -> None:
     client.delete("/api/curator/model")
 
     refused = client.post("/api/curator/queue/start")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Connect the Curator’s model first."
+    assert refused.json()["detail"] == told("no-model")
     assert queue_status(client)["state"] == "no-model"
 
 
@@ -72,7 +97,7 @@ def test_curate_again_goes_first_and_waits_in_the_queue_while_it_is_paused(
     assert details(client, welle)["curation_status"] == "waiting"
     scripts.extend(matching_each("La Rochelle") for _ in range(3))
     ask(client, "continue")
-    assert ended(client, welle) == {"result": "curated", "message": "Curated."}
+    assert ended(client, welle) == {"result": "curated", "message": told("curated")}
     done = queue_until(client, lambda status: status["state"] == "done")
     assert done["finished"][-1]["id"] == welle
 
@@ -88,13 +113,12 @@ def test_a_work_that_reaches_a_limit_three_times_is_unable_to_match(
 
     assert ended(client, signac) == {
         "result": "unable-to-match",
-        "message": "Unable to match. The notes say why.",
+        "message": told("no-match-found"),
     }
     work = details(client, signac)
     assert work["curation_status"] == "unable-to-match"
-    assert work["curators_notes"] == (
-        "The Curator needed too many steps for this work three times."
-    )
+    assert work["curators_notes"] is None
+    assert work["artwalls_notes"] == [told("gave-up-after-requests")]
     assert scripts == []
 
 
@@ -164,7 +188,7 @@ def test_a_scan_that_moves_a_busy_work_loses_nothing_of_what_the_curator_found(
 
     script.gate.set()
 
-    assert ended(client, signac) == {"result": "curated", "message": "Curated."}
+    assert ended(client, signac) == {"result": "curated", "message": told("curated")}
     moved = details(client, artwork_id(client, "Moved.jpg"))
     assert (moved["title"], moved["curation_status"]) == ("La Rochelle", "curated")
     assert queue_status(client)["counts"]["waiting"] == 0

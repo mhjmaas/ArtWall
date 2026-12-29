@@ -7,8 +7,8 @@ import re
 from collections.abc import Iterable, Sequence
 
 from artwall.artworks.search_text import searchable
-from artwall.lookup.search import SourceResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import Source
 
 _SHORTEST = 4
 """From how many letters a word tells something about a title, in most languages."""

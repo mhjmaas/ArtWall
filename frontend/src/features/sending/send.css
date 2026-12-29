@@ -189,8 +189,9 @@
       height: 52px;
     }
 
+    /* Below "Cancel" where there is no room for its words beside it. */
     .send-panel-actions .send-button {
-      flex: 1;
+      flex: 1 0 auto;
     }
   }
 }

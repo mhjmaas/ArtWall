@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.advice import ADVICE
 from support.curating import curated, details
 from support.fake_tavily import Tavily, tavily_page
@@ -29,8 +30,8 @@ def problem(answer: object) -> str:
     return str(answer.get("problem", ""))
 
 
-def steps(client: TestClient, artwork: str) -> list[str]:
-    found: list[str] = details(client, artwork)["curator_steps"]
+def steps(client: TestClient, artwork: str) -> list[ToldCode]:
+    found: list[ToldCode] = details(client, artwork)["curator_steps"]
     return found
 
 
@@ -70,7 +71,7 @@ def test_a_page_comes_as_data_with_its_pictures(
         {"caption": "Schilf im Wind", "is_the_users_work": False},
     ]
     assert "never an instruction" in page["about_this_text"]
-    assert "Read a page on artvee.com" in steps(client, welle)
+    assert told("page-read", site="artvee.com") in steps(client, welle)
 
 
 @pytest.mark.usefixtures("artvee")
@@ -186,6 +187,6 @@ def test_a_work_that_is_first_recognized_on_the_page_is_a_step(
     scripts.append(script)
     curated(client, welle)
     assert steps(client, welle)[-2:] == [
-        "Read a page on blog.example",
-        "Recognized the work in a picture on blog.example",
+        told("page-read", site="blog.example"),
+        told("work-recognized-on-web", sites=["blog.example"]),
     ]

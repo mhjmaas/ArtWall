@@ -1,7 +1,9 @@
 import FrameScreen from "@/components/FrameScreen";
 import { StarIcon } from "@/components/icons";
-import { frameState } from "@/lib/frameWords";
+import { useMessages } from "@/hooks/useMessages";
 import type { Frame } from "@/lib/framesApi";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "./messages";
 
 interface FrameTilesProps {
   frames: Frame[];
@@ -24,8 +26,10 @@ export default function FrameTiles({
   asking,
   onAdd,
 }: FrameTilesProps) {
+  const { frame: frameWords } = useMessages(sharedMessages);
+  const { tiles } = useMessages(messages);
   return (
-    <ul className="frame-tiles" aria-label="Your Frames">
+    <ul className="frame-tiles" aria-label={tiles.label}>
       {frames.map((frame) => (
         <li key={frame.id}>
           <button
@@ -37,13 +41,17 @@ export default function FrameTiles({
             <FrameScreen
               artwork={frame.shows}
               dot
-              label={frame.shows ? `Shows ${frame.shows.title}` : undefined}
+              label={
+                frame.shows ? frameWords.shows(frame.shows.title) : undefined
+              }
             />
             <b>
               <span>{frame.name}</span>
-              {frame.favorite && frames.length > 1 && <StarIcon label="Favorite" />}
+              {frame.favorite && frames.length > 1 && (
+                <StarIcon label={frameWords.favorite} />
+              )}
             </b>
-            <small>{frameState(frame)}</small>
+            <small>{frameWords.state[frame.state]}</small>
           </button>
         </li>
       ))}
@@ -57,13 +65,13 @@ export default function FrameTiles({
           >
             <FrameScreen artwork={null}>
               {asking && (
-                <span className="frame-tile-asks">Allow Artwall?</span>
+                <span className="frame-tile-asks">{tiles.question}</span>
               )}
             </FrameScreen>
             <b>
-              <span>New Frame</span>
+              <span>{tiles.new}</span>
             </b>
-            <small>Not connected yet</small>
+            <small>{tiles.notConnected}</small>
           </button>
         ) : (
           <button type="button" className="frame-tile" onClick={onAdd}>
@@ -80,7 +88,7 @@ export default function FrameTiles({
               </svg>
             </span>
             <b>
-              <span>Add a Frame</span>
+              <span>{tiles.add}</span>
             </b>
           </button>
         )}

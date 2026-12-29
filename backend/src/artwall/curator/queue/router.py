@@ -7,16 +7,16 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends
 from fastapi.responses import StreamingResponse
 
-from artwall.catalog.active_filters import ActiveFilters
-from artwall.catalog.choices import chosen
-from artwall.catalog.curation import NotArtError
+from artwall.catalog.filters.active import ActiveFilters
+from artwall.catalog.saving.choices import chosen
+from artwall.catalog.saving.curation import NotArtError
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
 from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.curator.exceptions import (
-    NO_MODEL,
     AlreadyCuratingError,
     NoArtworkError,
     NoModelError,
@@ -40,7 +40,7 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
         """Tell every change of the status as it happens, from what it is now."""
         await queue.current()
         return StreamingResponse(
-            events(*queue.subscribe()),
+            events(*queue.telling.subscribe()),
             media_type="text/event-stream",
             headers=EVENT_HEADERS,
         )
@@ -49,7 +49,7 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
         try:
             return await action()
         except NoModelError as error:
-            raise HTTPException(409, NO_MODEL) from error
+            raise refused(409, "no-model") from error
 
     @router.post("/queue/start")
     async def start() -> dict[str, Any]:
@@ -100,13 +100,13 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
     @router.get("/curating")
     def read_works() -> dict[str, Any]:
         """Tell how the Curator does with each work that it curates or did lately."""
-        return queue.works()
+        return queue.telling.works()
 
     @router.get("/curating/events")
     async def follow_works() -> StreamingResponse:
         """Tell every change of how it does with each work."""
         return StreamingResponse(
-            events(*queue.subscribe_works()),
+            events(*queue.telling.subscribe_works()),
             media_type="text/event-stream",
             headers=EVENT_HEADERS,
         )
@@ -118,14 +118,12 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
         try:
             return await queue.again(asked.id)
         except NoArtworkError as error:
-            raise HTTPException(404, "Artwork not found") from error
+            raise refused(404, "artwork-not-found") from error
         except NotArtError as error:
-            raise HTTPException(422, "Only art is curated.") from error
+            raise refused(422, "only-art-curated") from error
         except NoModelError as error:
-            raise HTTPException(409, NO_MODEL) from error
+            raise refused(409, "no-model") from error
         except AlreadyCuratingError as error:
-            raise HTTPException(
-                409, "The Curator is curating this work already."
-            ) from error
+            raise refused(409, "curated-already") from error
 
     return router

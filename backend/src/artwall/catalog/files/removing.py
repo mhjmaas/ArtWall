@@ -8,12 +8,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from artwall.artworks.record import ArtworkRecord, without_path
-from artwall.catalog.codec import detail_from_row
 from artwall.catalog.files.hanging import take_off
 from artwall.catalog.files.table import read_places
 from artwall.catalog.folder_marks import apply_folder_marks
+from artwall.catalog.lists.artists.entries import forget_unused_artists
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import tidy
+from artwall.catalog.records import delete_works, detailed_record
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -115,13 +116,12 @@ def remove_work(connection: sqlite3.Connection, artwork_id: str) -> None:
 
 def remove_missing_work(connection: sqlite3.Connection, artwork_id: str) -> None:
     """Remove a missing artwork and all of its places and references."""
-    connection.execute("DELETE FROM missing_artworks WHERE id = ?", (artwork_id,))
+    delete_works(connection, "missing_artworks", artwork_id)
     connection.execute("DELETE FROM artwork_files WHERE artwork_id = ?", (artwork_id,))
     _remove_references(connection, artwork_id)
 
 
 def _remove_references(connection: sqlite3.Connection, artwork_id: str) -> None:
-    connection.execute("DELETE FROM missing_artworks WHERE id = ?", (artwork_id,))
     connection.execute(
         "DELETE FROM former_ids WHERE artwork_id = ? OR former_id = ?",
         (artwork_id, artwork_id),
@@ -130,6 +130,7 @@ def _remove_references(connection: sqlite3.Connection, artwork_id: str) -> None:
     connection.execute(
         "DELETE FROM list_suggestion_works WHERE artwork_id = ?", (artwork_id,)
     )
+    forget_unused_artists(connection)
     tidy(connection)
 
 
@@ -147,6 +148,6 @@ def _read_missing(
     ).fetchone()
     if row is None:
         return None
-    record = detail_from_row(row)
+    record = detailed_record(connection, row)
     places = read_places(connection, [artwork_id])[artwork_id]
     return replace(record, places=places)

@@ -16,7 +16,7 @@ from pages.filter_drawer import (
 )
 from pages.wall import artwork_link, wait_for_titles
 from support.described_works import filters_in_address, hang_works
-from support.folder_walls import heading_words
+from support.folder_walls import heading_words, wait_for_a_heading
 
 
 def test_headings_and_saved_searches_know_every_kind(
@@ -24,7 +24,9 @@ def test_headings_and_saved_searches_know_every_kind(
 ) -> None:
     """The wall says what hangs there, and it can all be kept as a collection."""
     hang_works(tmp_path / "art")
-    address = "/?tag=Sea&artist=Claude Monet&artist=Paul Signac&year=1890s&year=1880s"
+    address = (
+        "/?tag=Sea&artist=Claude Monet&artist=Paul Signac&year=1890-1899&year=1880-1889"
+    )
     with open_library(browser, tmp_path, {}, path=address) as page:
         others = "tagged Sea, from the 1880s or the 1890s"
         assert heading_words(page) == [
@@ -42,21 +44,22 @@ def test_headings_and_saved_searches_know_every_kind(
         expect(show(page)).to_have_text("Show 2 works")
 
         for query, words in {
-            "year=1880s": ["1880s", "1 work"],
+            "year=1880-1889": ["1880s", "1 work"],
+            # As an old address has it.
             "artist=Artist unknown&year=Before 1600": [
                 "Artist unknown",
                 "from before 1600",
                 "1 work",
             ],
-            "folder=Monet and others&artist=Artist unknown&artist=Piet Mondrian"
-            "&year=Year unknown&tag=monochrome": [
+            "folder=Monet and others&artist=~none&artist=Piet Mondrian"
+            "&year=no-year&tag=monochrome": [
                 "Piet Mondrian",
                 "in Monet and others, tagged monochrome, from an unknown year",
                 "1 work",
             ],
         }.items():
             page.goto(f"/?{query}")
-            page.locator(".hung-heading").wait_for()
+            wait_for_a_heading(page)
             assert heading_words(page) == [words]
 
 

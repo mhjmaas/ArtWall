@@ -1,4 +1,7 @@
 import ConnectionBox from "@/components/ConnectionBox";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "./language/messages";
 import { linkWords, type ModelLink } from "./modelLink";
 
 interface ModelConnectionProps {
@@ -14,7 +17,11 @@ export default function ModelConnection({
   link,
   onTryAgain,
 }: ModelConnectionProps) {
-  const { title, more } = linkWords(link);
+  const { title, more } = linkWords(
+    link,
+    useMessages(messages),
+    useMessages(sharedMessages),
+  );
   return (
     <ConnectionBox
       state={link.state}

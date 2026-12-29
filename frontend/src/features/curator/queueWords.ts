@@ -1,153 +1,185 @@
-/** What the Curator's page, the ledge, and the menu say about the queue. */
+/** What the Curator’s page, the ledge, and the menu say about the state of the queue,
+ * from the messages, and how far it is. */
 
-import { clockTime } from "@/lib/told";
-import type { BusyWork, QueueState, QueueStatus } from "./queueApi";
+import type { QueueState, QueueStatus } from "./queueApi";
+import type {
+  Translated,
+  TranslatingNow,
+} from "@/features/curator/translating/translatingApi";
+import type { QueueWords } from "./language/queue/messages";
 
-export const count = (number: number) => number.toLocaleString("en-GB");
+/** What the page tells of translating first, or null when that is curating. */
+export const translatingFirst = ({ leads, translating }: QueueStatus) =>
+  leads === "translating" ? translating : null;
 
-export const works = (number: number) =>
-  `${count(number)} ${number === 1 ? "work" : "works"}`;
+/** What is counted of the queue. */
+export interface Counted {
+  done: number;
+  of: number;
+  /** They are names of artists and lists, in an order without works. */
+  areNames: boolean;
+}
 
-/** Names curating the works that a search and filters choose. */
-export const curateThese = (number: number) =>
-  number === 1 ? "Curate this work" : `Curate these ${works(number)}`;
+/** Count what the page tells of first. Null when that is one work or a few that a user
+ * asked to translate, or an order that is done. */
+export function countedOf(status: QueueStatus): Counted | null {
+  if (status.leads === "curating") {
+    return { done: status.done, of: status.of, areNames: false };
+  }
+  const now = status.translating;
+  if (now?.works) {
+    return { done: now.done, of: now.works, areNames: false };
+  }
+  return now?.names
+    ? { done: now.names_done, of: now.names, areNames: true }
+    : null;
+}
 
 /** How far it is, in whole percents, as the ledge says it. */
-export function percentDone({ done, of }: QueueStatus): number {
+export function percentDone({ done, of }: Counted): number {
   return of ? Math.floor((done / of) * 100) : 0;
 }
 
-function roughly(seconds: number): string {
-  const minutes = seconds / 60;
-  const hours = minutes / 60;
-  const days = hours / 24;
-  if (days >= 1.5) {
-    return `${Math.round(days)} days`;
-  }
-  if (hours >= 1.5) {
-    return `${Math.round(hours)} hours`;
-  }
-  if (minutes >= 1.5) {
-    return `${Math.round(minutes)} minutes`;
-  }
-  return "a minute";
+/** How far it is, in percents with one decimal, as wide as a bar shows it. */
+export function shareDone({ done, of }: Counted): number {
+  return of ? Math.round((done / of) * 1000) / 10 : 0;
 }
 
-/** The time left in the middle of a sentence, such as "about 4 days left". */
-const remaining = (seconds: number) =>
-  seconds < 60 ? "less than a minute left" : `about ${roughly(seconds)} left`;
+/** Tell whether an order was done without translating anything. */
+export const isNothing = ({ works, names }: Translated) =>
+  works === 0 && names === 0;
+
+/** The heading of the page. */
+export function heading(status: QueueStatus, words: QueueWords): string {
+  const { translating, headings } = words;
+  if (status.leads === "translating") {
+    if (status.translated) {
+      return isNothing(status.translated)
+        ? translating.nothing
+        : translating.done;
+    }
+    if (status.state === "working") {
+      return translating.working;
+    }
+  }
+  return headings[status.state];
+}
 
 /** The time left, by the latest works, such as "About 4 days left, at 6
  * seconds a work". */
-export function timeLeft(status: QueueStatus): string {
+export function timeLeft(status: QueueStatus, { more }: QueueWords): string {
   const { seconds_left: left, seconds_a_work: pace } = status;
-  if (left === null || pace === null) {
-    return "It works out how long this takes from the first works.";
-  }
-  const each = Math.max(1, Math.round(pace));
-  const at = `at ${each} ${each === 1 ? "second" : "seconds"} a work`;
-  const words = remaining(left);
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}, ${at}`;
+  return left === null || pace === null
+    ? more.workingOut
+    : more.working(left, Math.max(1, Math.round(pace)));
 }
 
-/** Above a work that the Curator is busy with, and for how long when that is
- * minutes. */
-export function lookingAt({ minutes }: BusyWork): string {
-  if (minutes < 1) {
-    return "Now looking at";
+function translatingText(
+  state: QueueState,
+  now: TranslatingNow,
+  { more, translating }: QueueWords,
+): string {
+  switch (state) {
+    case "pausing":
+      return translating.more.pausing(now.language);
+    case "paused":
+      return translating.more.paused(now.language);
+    case "lost":
+      return translating.more.lost(now.language, more.lost);
+    default:
+      return now.is_order || now.to_do
+        ? translating.more.now(now)
+        : translating.more.finishing(now.language);
   }
-  return `Now looking at, for ${minutes === 1 ? "a minute" : `${count(minutes)} minutes`}`;
-}
-
-const HEADINGS: Record<QueueState, string> = {
-  "no-model": "The Curator has no model yet",
-  "not-started": "The Curator has not started yet",
-  working: "The Curator is working",
-  pausing: "The Curator is pausing",
-  paused: "The Curator is paused",
-  lost: "The model does not answer",
-  done: "Everything is curated",
-};
-
-export function heading(state: QueueState): string {
-  return HEADINGS[state];
 }
 
 /** What the heading of the page says more. */
-export function headingText(status: QueueStatus): string {
+export function headingText(status: QueueStatus, words: QueueWords): string {
+  const now = translatingFirst(status);
+  if (now) {
+    return translatingText(status.state, now, words);
+  }
+  if (status.leads === "translating" && status.translated) {
+    const { language, seconds } = status.translated;
+    const { done, nothing } = words.translating.more;
+    return isNothing(status.translated)
+      ? nothing(language)
+      : done(language, seconds);
+  }
   switch (status.state) {
     case "working":
-      return timeLeft(status);
-    case "pausing":
-      return "It finishes the works it is busy with, then stops.";
-    case "paused":
-      return "It goes on where it stopped.";
-    case "lost":
-      return "Artwall tries again every minute. The queue is safe, and nothing is skipped.";
-    case "done":
-      return "New art joins the queue by itself.";
+      return timeLeft(status, words);
     case "not-started":
-      return `It works through ${works(status.more)} of art in the background, folder by folder.`;
-    default:
+      return words.more.notStarted(status.more);
+    case "no-model":
       return "";
+    default:
+      return words.more[status.state];
   }
 }
 
 /** How many works wait for WikiArt and until when; null while none does. */
 export function wikiArtWait(
   status: QueueStatus,
+  { progress }: QueueWords,
 ): { who: string; why: string } | null {
   const { wikiart, state, counts } = status;
   if (!wikiart || !["working", "pausing", "paused"].includes(state)) {
     return null;
   }
-  const time = clockTime(wikiart.again_at);
   const others = state === "working" && counts.waiting > wikiart.works;
   return {
-    who: `${works(wikiart.works)} ${wikiart.works === 1 ? "waits" : "wait"} for WikiArt.`,
-    why: `It answers ${count(wikiart.per_hour)} times an hour, and Artwall tries again at ${time}.${others ? " The Curator does other works meanwhile." : ""}`,
+    who: progress.wikiArt.who(wikiart.works),
+    why: progress.wikiArt.why(wikiart.per_hour, wikiart.again_at, others),
   };
 }
 
-/** How far it is, in percents with one decimal, as wide as a bar shows it. */
-export function shareDone({ done, of }: QueueStatus): number {
-  return of ? Math.round((done / of) * 1000) / 10 : 0;
-}
-
-export const NO_MODEL = "No model connected yet";
-
 /** The line under the Curator's name in the menu, with the name of its model. */
-export function menuLine(status: QueueStatus, model: string): string {
+export function menuLine(
+  status: QueueStatus,
+  model: string,
+  { menu, headings, translating }: QueueWords,
+): string {
+  const now = translatingFirst(status);
+  if (now && status.state === "working") {
+    return translating.menu(now.seconds_left);
+  }
   switch (status.state) {
     case "no-model":
-      return NO_MODEL;
+      return menu.noModel;
     case "not-started":
-      return "Not started yet";
+      return menu.notStarted;
     case "working":
-      return status.seconds_left === null
-        ? "Working"
-        : `Working, ${remaining(status.seconds_left)}`;
+      return menu.working(status.seconds_left);
     case "pausing":
-      return "Pausing, after the works it is busy with";
+      return menu.pausing;
     case "paused":
-      return "Paused";
+      return menu.paused;
     case "lost":
-      return heading("lost");
+      return headings.lost;
     case "done":
-      return `Up to date, with ${model}`;
+      return menu.done(model);
   }
 }
 
 /** What the ledge of the wall says, on wide screens; null when it says nothing. */
-export function chipText(status: QueueStatus): string | null {
+export function chipText(
+  status: QueueStatus,
+  { chip, translating }: QueueWords,
+): string | null {
   switch (status.state) {
     case "working":
-    case "pausing":
-      return `Curating, ${percentDone(status)}%`;
+    case "pausing": {
+      const counted = countedOf(status);
+      const percent = counted && percentDone(counted);
+      return status.leads === "translating"
+        ? translating.chip(percent)
+        : chip.curating(percent ?? 0);
+    }
     case "paused":
-      return "Curator paused";
+      return chip.paused;
     case "lost":
-      return "Curator stopped";
+      return chip.stopped;
     default:
       return null;
   }

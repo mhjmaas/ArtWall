@@ -35,11 +35,31 @@ def test_sections_list_folders_that_directly_hold_artwork(
         "snapshot": page["snapshot"],
         "group": "folder",
         "sections": [
-            {"key": "", "name": "", "count": 1},
-            {"key": "Albums", "name": "Albums", "count": 2},
-            {"key": "Albums/Nested", "name": "Albums/Nested", "count": 1},
-            {"key": "Style/Cubism", "name": "Style/Cubism", "count": 2},
+            {"key": "", "name": "", "count": 1, "language": None, "other_name": None},
+            {
+                "key": "Albums",
+                "name": "Albums",
+                "count": 2,
+                "language": None,
+                "other_name": None,
+            },
+            {
+                "key": "Albums/Nested",
+                "name": "Albums/Nested",
+                "count": 1,
+                "language": None,
+                "other_name": None,
+            },
+            {
+                "key": "Style/Cubism",
+                "name": "Style/Cubism",
+                "count": 2,
+                "language": None,
+                "other_name": None,
+            },
         ],
+        "renamed": {},
+        "called": {},
     }
 
 
@@ -86,7 +106,13 @@ def test_sections_follow_each_catalog_snapshot(
     assert rescan(client)["snapshot"] != before["snapshot"]
 
     after = sections_of(client)
-    new = {"key": "New", "name": "New", "count": 1}
+    new = {
+        "key": "New",
+        "name": "New",
+        "count": 1,
+        "language": None,
+        "other_name": None,
+    }
     assert after["sections"] == [*before["sections"], new]
     for params in ({"offset": 3}, {"q": "sea"}, {"favorite": "true"}):
         page = client.get("/api/art", params=params).json()

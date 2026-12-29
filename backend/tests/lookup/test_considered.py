@@ -9,11 +9,13 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from artwall.artworks.record import Candidate
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
 from support.edit_requests import detail, save
 from support.fake_source import Museum
+from support.language_requests import speak
 from support.lookup_requests import PICTURE_PATH, add_museum, picture
+from support.work_texts import titled
 
 
 def considered(
@@ -43,7 +45,7 @@ def considered(
                         tags=("beds",),
                         picture=f"{museum.base}{PICTURE_PATH}",
                         link="https://museum.example/works/28560",
-                        why="Another room",
+                        why={"en": "Another room"},
                     ),
                     **changes,
                 ),
@@ -86,6 +88,56 @@ def test_the_considered_results_come_back_by_source_to_choose_from(
         "name": "Museum",
         "link": "https://museum.example/works/28560",
     }
+
+
+def test_a_considered_result_has_its_texts_in_every_language(
+    client: TestClient, museum: Museum
+) -> None:
+    """So it follows a switch, on the label and in the lookup, and is taken over in all
+    of them."""
+    source_id = add_museum(client, museum)
+    titles = {"en": "The Bedroom", "nl": "De slaapkamer"}
+    names = {"en": "Raphael", "nl": "Rafaël"}
+    descriptions = {"nl": "Zijn kamer."}
+    artwork = considered(
+        client,
+        source_id,
+        museum,
+        artist="Raphael",
+        description="Zijn kamer.",
+        titles=titles,
+        artist_names=names,
+        descriptions=descriptions,
+    )
+
+    [source] = look_at_considered(client, artwork)["sources"]
+    [result] = source["results"]
+
+    assert (result["titles"], result["artist_names"], result["descriptions"]) == (
+        titles,
+        names,
+        descriptions,
+    )
+    [on_label] = detail(client)["curator_candidates"]
+    assert (on_label["title"], on_label["title_language"]) == ("The Bedroom", "en")
+    speak(client, "nl")
+    [on_label] = detail(client)["curator_candidates"]
+    assert (on_label["title"], on_label["artist"]) == ("De slaapkamer", "Rafaël")
+    save(client, {"title": "De slaapkamer", "found": {"title": result["reference"]}})
+    assert titled(client) == {"und": "Sunset One", **titles}
+
+
+def test_a_result_from_before_artwall_kept_its_languages_has_one_text(
+    client: TestClient, museum: Museum
+) -> None:
+    """The source tells the language of a museum that only speaks English."""
+    artwork = considered(client, add_museum(client, museum), museum, source="The Met")
+
+    [source] = look_at_considered(client, artwork)["sources"]
+    [on_label] = detail(client)["curator_candidates"]
+
+    assert source["results"][0]["titles"] == {"und": "The Bedroom"}
+    assert (on_label["title"], on_label["title_language"]) == ("The Bedroom", "en")
 
 
 def test_results_of_a_source_that_is_gone_come_without_their_picture(

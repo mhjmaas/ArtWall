@@ -7,7 +7,7 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
-from artwall.lookup.found_text import clean_text
+from artwall.lookup.results.found_text import clean_text
 from artwall.lookup.web.found import ReadPage, WebPicture
 from artwall.lookup.web.reading_answers import (
     MAX_CAPTION,

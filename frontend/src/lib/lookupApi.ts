@@ -1,22 +1,24 @@
 /** Looking up an artwork in the metadata sources, through the Artwall server. */
 
+import { isTextByName, requestValidated } from "./api";
 import {
   isNullableNumber,
   isNullableString,
   isRecord,
   isStringArray,
-  requestValidated,
-} from "./api";
+} from "./guards";
+import type { TextsByLanguage } from "./textsByLanguage";
 
 /** What a source tells about an artwork that may be the right one. */
 interface SourceResult {
   /** Artwall knows the result by this for a while, also when details are saved. */
   reference: string;
-  title: string | null;
-  artist: string | null;
+  /** Its texts in the languages of Artwall, or in the only one that there is. */
+  titles: TextsByLanguage;
+  artist_names: TextsByLanguage;
+  descriptions: TextsByLanguage;
   year: number | null;
   style: string | null;
-  description: string | null;
   tags: string[];
   /** A small picture to recognize it by. */
   picture_url: string | null;
@@ -37,11 +39,11 @@ function isResult(value: unknown): value is SourceResult {
   return (
     isRecord(value) &&
     typeof value.reference === "string" &&
-    isNullableString(value.title) &&
-    isNullableString(value.artist) &&
+    isTextByName(value.titles) &&
+    isTextByName(value.artist_names) &&
+    isTextByName(value.descriptions) &&
     isNullableNumber(value.year) &&
     isNullableString(value.style) &&
-    isNullableString(value.description) &&
     isStringArray(value.tags) &&
     isNullableString(value.picture_url) &&
     typeof value.picture_not_shared === "boolean" &&

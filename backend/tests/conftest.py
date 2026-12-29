@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from artwall.adding.alike import making
 from artwall.app import create_app
 from artwall.core.config import Settings
-from artwall.lookup.source import Limits
+from artwall.lookup.sources.source import Limits
 from artwall.scanning import changes
 from support.client import ClientFactory, wait_for_initial_scan
 from support.fake_searxng import SearXNG, open_searxng

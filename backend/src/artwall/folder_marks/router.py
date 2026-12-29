@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body
 
 from artwall.catalog.folder_mark_store import FolderMarkStore, UnknownFolderError
 from artwall.catalog.folder_marks import FolderKinds
+from artwall.core.codes import refused
+from artwall.core.form_input import validated
 from artwall.folder_marks.schemas import MarkInput
 
 
@@ -30,14 +32,13 @@ def create_folder_mark_router(
         return _folders_payload(art_root, store.folders())
 
     @router.put("/mark")
-    def mark_folder(mark: MarkInput) -> dict[str, Any]:
+    def mark_folder(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Mark what a folder holds, and give its artworks that kind at once."""
+        mark = validated(MarkInput, payload)
         try:
             kinds = store.mark(mark.folder, mark.kind)
         except UnknownFolderError as error:
-            raise HTTPException(
-                status_code=404, detail="This folder is not in your art folder."
-            ) from error
+            raise refused(404, "folder-not-there", folder=mark.folder) from error
         on_marked()
         return _folders_payload(art_root, kinds)
 

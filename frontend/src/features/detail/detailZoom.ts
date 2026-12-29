@@ -66,8 +66,9 @@ export function zoomOut(
   return zoom("out", artworkId, place, close);
 }
 
-/** Zoom out from a picture that was not added, which has no place on the wall. */
-export function zoomOutOfAdding(close: () => void): Zoom {
+/** Zoom out from an artwork that does not hang on the wall, or from a picture that was not
+ * added. */
+export function zoomOutUnplaced(close: () => void): Zoom {
   return zoom("out", null, null, close);
 }
 
@@ -79,7 +80,7 @@ export function zoomOutOfAdding(close: () => void): Zoom {
  */
 function zoom(
   direction: Direction,
-  /** Null for a picture that the wall does not have. */
+  /** Null for one that the wall does not have. */
   artworkId: string | null,
   place: number | null,
   change: () => void,

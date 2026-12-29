@@ -12,15 +12,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.by_artist.listed import MAX_WORKS, NOTHING, Listed, same_artist
-from artwall.lookup.client import SourceClient
-from artwall.lookup.mapping import values_at
 from artwall.lookup.search import (
     listed_results,
     read_result,
     results_with_details,
 )
-from artwall.lookup.source import CLEVELAND_ID, STARTING_SOURCES, Source
+from artwall.lookup.sources.mapping import values_at
+from artwall.lookup.sources.source import CLEVELAND_ID, STARTING_SOURCES, Source
 
 PAGE_SIZE = 100
 """As many as each museum gives at once."""

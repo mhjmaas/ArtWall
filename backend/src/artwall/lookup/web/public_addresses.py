@@ -15,7 +15,7 @@ from ipaddress import IPv4Address, IPv6Address, IPv6Network, ip_address
 
 import httpx
 
-from artwall.lookup.answer_body import RefusedAnswerError
+from artwall.lookup.asking.answer_body import RefusedAnswerError
 
 Resolve = Callable[[str, int], Awaitable[Sequence[str]]]
 """Returns the addresses of a name, for a port."""
@@ -85,11 +85,11 @@ class PublicOnly(httpx.AsyncBaseTransport):
         RefusedAnswerError."""
         url = request.url
         if url.scheme not in USUAL_PORTS or url.port is not None:
-            raise RefusedAnswerError(NOT_USUAL)
+            raise RefusedAnswerError("not-usual", NOT_USUAL)
         host = url.raw_host.decode("ascii")
         addresses = await self._resolve(host, USUAL_PORTS[url.scheme])
         if not addresses or not all(map(is_public, addresses)):
-            raise RefusedAnswerError(NOT_PUBLIC)
+            raise RefusedAnswerError("not-public", NOT_PUBLIC)
         *others, last = addresses
         for address in others:
             try:

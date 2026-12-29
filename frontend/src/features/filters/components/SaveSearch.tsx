@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { errorMessage, RequestError } from "@/lib/api";
+import { messages } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf, RequestError } from "@/lib/requestErrors";
 import { saveSearch, savingObstacle } from "@/features/filters/lib/savedSearches";
 import type { FilterState } from "@/lib/wallState";
 
@@ -15,9 +18,11 @@ export default function SaveSearch({
   onSaved,
   onCancel,
 }: SaveSearchProps) {
+  const words = useMessages(messages).saving;
+  const sharedWords = useMessages(sharedMessages);
   const [name, setName] = useState("");
   const [taken, setTaken] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);
   const trimmed = name.trim();
   // The filters can still change while this asks.
@@ -39,7 +44,7 @@ export default function SaveSearch({
       } else {
         // Someone else may have deleted what was to be replaced.
         setTaken(false);
-        setError(`It could not be saved. ${errorMessage(reason)}`);
+        setError(asError(reason));
       }
     }
   };
@@ -51,7 +56,7 @@ export default function SaveSearch({
   return (
     <form
       className="drawer-form"
-      aria-label="Save as collection"
+      aria-label={words.start}
       aria-busy={saving}
       onSubmit={submit}
       onKeyDown={(event) => {
@@ -62,7 +67,7 @@ export default function SaveSearch({
       }}
     >
       <label className="drawer-form-name">
-        <span className="font-bold">Collection name</span>
+        <span className="font-bold">{words.name}</span>
         <input
           className="input-field"
           value={name}
@@ -83,28 +88,31 @@ export default function SaveSearch({
           className="button button-filled"
           disabled={!trimmed || obstacle !== null}
         >
-          Save
+          {words.save}
         </button>
         <button type="button" className="button" onClick={onCancel}>
-          Cancel
+          {words.cancel}
         </button>
       </div>
-      {obstacle && <p className="drawer-form-note">{obstacle}</p>}
+      {obstacle && (
+        <p className="drawer-form-note">{words.obstacles[obstacle]}</p>
+      )}
       {taken && !obstacle && (
         <p role="alert" className="drawer-form-note">
-          A saved search named “{trimmed}” exists already. Choose another name, or{" "}
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => void save(true)}
-          >
-            replace it
-          </button>
+          {words.taken(trimmed, (replace) => (
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => void save(true)}
+            >
+              {replace}
+            </button>
+          ))}
         </p>
       )}
       {error && (
         <p role="alert" className="drawer-form-note">
-          {error}
+          {words.notSaved(reasonOf(error, sharedWords))}
         </p>
       )}
     </form>

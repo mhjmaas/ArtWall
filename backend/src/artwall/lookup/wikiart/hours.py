@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from artwall.lookup.pace import Priority
+from artwall.lookup.asking.pace import Priority
 
 HOUR = 3_600.0
 SIGN_INS = 10

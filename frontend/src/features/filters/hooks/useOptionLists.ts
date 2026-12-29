@@ -5,19 +5,24 @@ import {
   foundFolders,
   nameOptions,
   valueOptions,
+  type NamedChoice,
   type Option,
 } from "@/features/filters/lib/drawerOptions";
+import { useMessages } from "@/hooks/useMessages";
+import type { CollectionOption, NameLanguages } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
 import {
-  KIND_CHOICES,
-  STATUS_CHOICES,
+  KIND_FILTERS,
+  STATUS_FILTERS,
   type StatusFilter,
 } from "@/lib/curation";
+import { periodName } from "@/lib/labels";
+import { sharedMessages } from "@/lib/language/messages";
 import { inOrder, type SortOrder } from "@/lib/sortOrder";
 import type {
-  CollectionChoice,
   FilterOptions,
   FolderChoice,
+  OptionalEntryOption,
 } from "@/lib/filterOptions";
 import { wordFinder } from "@/lib/searchText";
 import type { FilterState } from "@/lib/wallState";
@@ -26,7 +31,7 @@ import type { FilterState } from "@/lib/wallState";
 export interface OptionLists {
   /** Null when the words do not find it. */
   favorites: Option<null> | null;
-  collections: Option<CollectionChoice>[];
+  collections: Option<CollectionOption>[];
   folders: FolderChoice[];
   artists: Option<string>[];
   styles: Option<string>[];
@@ -37,32 +42,66 @@ export interface OptionLists {
   statuses: Option<StatusFilter>[];
 }
 
+/** Name the works without an artist or a style as the screen does, to look through. */
+function named(
+  choices: OptionalEntryOption[],
+  without = "",
+  languages: NameLanguages = {},
+): NamedChoice[] {
+  return choices.map(({ value, name, count, also_called, other_name }) => ({
+    value,
+    name: name ?? without,
+    language: name === null ? undefined : languages[name],
+    alsoCalled: also_called,
+    apart: other_name,
+    count,
+  }));
+}
+
 /** Narrow and order the options. Null until they are loaded. */
 export function useOptionLists(
   options: FilterOptions | null,
   filters: FilterState,
   order: SortOrder,
 ): OptionLists | null {
+  const { labels } = useMessages(sharedMessages);
   // Apart from the rest, because sorting thousands of names again for every key
   // that is pressed takes a while.
   const ordered = useMemo(
-    () =>
-      options && {
+    () => {
+      if (!options) {
+        return null;
+      }
+      const languages = options.names_in_other_languages;
+      return {
         ...options,
         collections: inOrder(options.collections, order),
-        artists: inOrder(options.artists, order),
-        styles: inOrder(options.styles, order),
-        tags: inOrder(options.tags, order),
-      },
-    [options, order],
+        artists: inOrder(named(options.artists, labels.none.artist), order),
+        styles: inOrder(
+          named(options.styles, labels.none.style, languages),
+          order,
+        ),
+        years: options.years.map(({ name, count }) => ({
+          value: name,
+          name: periodName(name, labels),
+          count,
+        })),
+        tags: inOrder(named(options.tags, undefined, languages), order),
+      };
+    },
+    [options, order, labels],
   );
   return useMemo(
     () =>
       ordered && {
-        favorites: wordFinder(filters.query)("Favorites")
-          ? favoritesOption(ordered.favorites, filters)
+        favorites: wordFinder(filters.query)(labels.favorites)
+          ? favoritesOption(ordered.favorites, filters, labels)
           : null,
-        collections: collectionOptions(ordered.collections, filters),
+        collections: collectionOptions(
+          ordered.collections,
+          ordered.names_in_other_languages,
+          filters,
+        ),
         folders: foundFolders(ordered.folders, filters.query),
         artists: nameOptions("artists", ordered.artists, filters),
         styles: nameOptions("styles", ordered.styles, filters),
@@ -70,17 +109,19 @@ export function useOptionLists(
         tags: nameOptions("tags", ordered.tags, filters),
         kinds: valueOptions(
           "kind",
-          KIND_CHOICES,
+          KIND_FILTERS,
+          labels.kinds,
           ordered.kinds,
           filters.selectedKinds,
         ),
         statuses: valueOptions(
           "status",
-          STATUS_CHOICES,
+          STATUS_FILTERS,
+          labels.statuses,
           ordered.statuses,
           filters.selectedStatuses,
         ),
       },
-    [ordered, filters],
+    [ordered, filters, labels],
   );
 }

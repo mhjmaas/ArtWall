@@ -1,4 +1,4 @@
-"""How artists, years, styles, tags, and words are compared, and what is stored for it."""
+"""How names, years, and words are compared, and what is stored for it."""
 
 from __future__ import annotations
 
@@ -7,21 +7,10 @@ from collections.abc import Iterable
 from functools import lru_cache
 from typing import TypedDict
 
+from artwall.artworks.periods import period_of
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import texts_of
 from artwall.core.text import tidy_name
-
-UNKNOWN_ARTIST = "Artist unknown"
-UNKNOWN_YEAR = "Year unknown"
-NO_STYLE = "No style yet"
-PERIODS = (
-    "Before 1600",
-    "1600s",
-    "1700s",
-    "1800 to 1849",
-    *(f"{decade}s" for decade in range(1850, 1950, 10)),
-    "1950 and later",
-    UNKNOWN_YEAR,
-)
 
 # Letters with a stroke, and joined ones, do not come apart into a letter and a mark.
 _PLAIN_LETTERS = str.maketrans(
@@ -31,6 +20,8 @@ _PLAIN_LETTERS = str.maketrans(
 
 def searchable(text: str) -> str:
     """Return text without letter case or accents. The frontend has the same rule."""
+    if text.isascii():
+        return text.lower()  # Most are, and nothing else changes in them.
     letters = unicodedata.normalize("NFKD", text)
     if not letters.isascii():
         letters = "".join(
@@ -51,51 +42,36 @@ def name_key(name: str) -> str:
     return tidy_name(name).lower()
 
 
-def period_of(year: int | None) -> str:
-    """Return the period of a year. Files without a date can have the year 0."""
-    if not year:
-        return UNKNOWN_YEAR
-    if year < 1600:
-        return "Before 1600"
-    if year < 1800:
-        return f"{year // 100}00s"
-    if year < 1850:
-        return "1800 to 1849"
-    return f"{year // 10}0s" if year < 1950 else "1950 and later"
-
-
-def tag_entry(tag: str) -> str:
-    """Return a tag as it stands in the tag keys. No key has a line break."""
-    return f"\n{name_key(tag)}\n"
-
-
 class SearchColumns(TypedDict):
     """What the catalog stores with an artwork to filter and search by."""
 
-    artist_key: str
     period: str
-    tag_keys: str
     search_text: str
-    style_key: str
 
 
-def _search_lines(lines: Iterable[str]) -> str:
-    return "\n".join(" ".join(searchable(line).split()) for line in lines)
+def search_line(text: str) -> str:
+    """Return a title or a name to search in, on one line."""
+    return " ".join(searchable(text).split())
+
+
+def search_lines(texts: Iterable[str]) -> str:
+    """Return texts to search in, each on a line of its own, so that no word is found
+    across two of them. Those that read the same are there once."""
+    return "\n".join(dict.fromkeys(filter(None, map(search_line, texts))))
 
 
 def search_paths(relative_paths: Iterable[str]) -> str:
     """Return the names and folders of all files of an artwork, to search in."""
-    return _search_lines(relative_paths)
+    return "\n".join(map(search_line, relative_paths))
 
 
 def search_columns(record: ArtworkRecord) -> SearchColumns:
-    """Derive the columns that every write of an artwork's metadata has to include."""
-    # One line each. The title is the first, so that it can be searched by itself.
-    lines = (record.title, record.artist or "")
+    """Derive the columns that every write of an artwork's metadata has to include.
+
+    A search finds a work by its title in any language, also by an outdated one and by
+    one whose language is not known. So a switch of the language writes no work."""
+    titles = texts_of(record, "title").values()
     return SearchColumns(
-        artist_key=name_key(record.artist or UNKNOWN_ARTIST),
         period=period_of(record.year),
-        tag_keys="".join(dict.fromkeys(map(tag_entry, record.tags))),
-        search_text=_search_lines(lines),
-        style_key=name_key(record.style or NO_STYLE),
+        search_text=search_lines(one.text for one in titles),
     )

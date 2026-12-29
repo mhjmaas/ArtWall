@@ -1,63 +1,58 @@
 from __future__ import annotations
 
-import json
 import random
 import sqlite3
-from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from artwall.art_root.file_names import title_fallback
 from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
-from artwall.art_root.stored_records import StoredRecords, is_settled
+from artwall.art_root.settled import is_settled
+from artwall.art_root.stored_records import StoredRecords
 from artwall.artworks.record import ArtworkRecord, without_path
-from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
-from artwall.catalog.artists import read_alike_artists, with_known_artist
-from artwall.catalog.choices import EVERYTHING, Choices
-from artwall.catalog.codec import detail_from_row, record_from_row, update_row
-from artwall.catalog.curation import Curation, apply_curation
-from artwall.catalog.curators_art import CuratorsArt
-from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
-from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.emptying import empty_database
+from artwall.catalog.exceptions import AfterNotOnWallError
 from artwall.catalog.file_names import FileNameStore
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.publishing import publish_scan
+from artwall.catalog.filters.active import NO_FILTERS, ActiveFilters, filter_condition
+from artwall.catalog.filters.options import FilterOptions, FilterOptionsReader
+from artwall.catalog.filters.renamed import names_of_filters
+from artwall.catalog.filters.title_matches import TitleSearch
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks
-from artwall.catalog.grouped_wall import GroupedWalls
-from artwall.catalog.grouping import REPEATING, Grouping
-from artwall.catalog.lists.entries import switched_off
+from artwall.catalog.for_curator.art import CuratorsArt
 from artwall.catalog.lists.store import ListStore
-from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.matcher import match_files
 from artwall.catalog.missing import Missing, remove_missing
-from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
     find_row,
-    read_artworks,
+    read_artwork,
+    select_counted_page,
     select_orders,
-    select_page,
     select_places,
     select_position,
-    summarize_matches,
 )
 from artwall.catalog.queue.entries import (
-    add,
-    earlier_status,
-    leave_queue,
     tidy,
 )
 from artwall.catalog.queue.store import CuratorQueueStore
+from artwall.catalog.records import as_in, wall_records
 from artwall.catalog.saved_searches import SavedSearchStore
-from artwall.catalog.schema import initialize_database
-from artwall.catalog.sections import (
-    EVERY_WORK,
-    WallSection,
-    WallSections,
-    folder_sections,
+from artwall.catalog.saving.choices import EVERYTHING, Choices
+from artwall.catalog.saving.curation import Curation
+from artwall.catalog.saving.edit import ArtworkEdit
+from artwall.catalog.saving.works import (
+    SavedEdit,
+    keep_curator_steps,
+    save_curation,
+    save_edit,
+    set_favorite,
 )
+from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import (
     CatalogCommit,
     advance_snapshot,
@@ -66,6 +61,18 @@ from artwall.catalog.snapshot import (
     snapshot_version,
 )
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.translating.store import TranslationStore
+from artwall.catalog.translating.untranslated import UntranslatedReader
+from artwall.catalog.typed_artists import TypedArtists
+from artwall.catalog.wall.grouped import GroupedWalls
+from artwall.catalog.wall.grouping import REPEATING, Grouping
+from artwall.catalog.wall.sections import (
+    EVERY_WORK,
+    WallSection,
+    WallSections,
+    folder_sections,
+)
+from artwall.core.codes import ToldCode
 from artwall.core.database import connect_database
 
 
@@ -110,13 +117,26 @@ class Catalog:
         self.saved_searches = SavedSearchStore(data_dir)
         self.folder_marks = FolderMarkStore(data_dir)
         self.file_names = FileNameStore(data_dir)
-        self.lists = ListStore(data_dir, self.saved_searches)
+        self.lists = ListStore(data_dir)
+        self.titles = TitleSearch(data_dir, self.saved_searches)
+        self.typed_artists = TypedArtists(data_dir)
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
-        self.queue = CuratorQueueStore(data_dir, self.saved_searches)
+        self.queue = CuratorQueueStore(
+            data_dir,
+            self.saved_searches,
+            UntranslatedReader(
+                self.curators_art.hidden_names, lambda: self.lists.changes
+            ),
+        )
+        self.translations = TranslationStore(
+            data_dir,
+            self.saved_searches,
+            self.curators_art.hidden_names,
+            lambda: self.lists.changes,
+        )
         self._sections = SnapshotCache(folder_sections)
         self._grouped = GroupedWalls(self.saved_searches)
         self._filter_options = FilterOptionsReader(self.saved_searches)
-        self._alike_artists = SnapshotCache(read_alike_artists)
 
     def connect(self) -> AbstractContextManager[sqlite3.Connection]:
         """Open a transactional connection to the catalog database."""
@@ -189,13 +209,20 @@ class Catalog:
             connection.execute("BEGIN")
             scanned_at = committed_at(connection)
             rows = connection.execute(
-                "SELECT id, artworks.sha256, file.relative_path, title, artist, year,"
+                "SELECT artworks.id, artworks.sha256, file.relative_path,"
+                " artist.name AS artist, year,"
                 " width, height, orientation, format, file.file_size, file.modified_at"
-                " FROM artwork_files AS file JOIN artworks ON id = file.artwork_id"
+                " FROM artwork_files AS file JOIN artworks ON artworks.id = artwork_id"
+                " LEFT JOIN list_entries AS artist ON artist.id = artist_id"
                 " WHERE file.missing = 0"
             )
             return StoredRecords(
-                (ArtworkRecord(**row) for row in rows),
+                # What the catalog has of a work goes before this title, so that it only
+                # counts for one that was deleted meanwhile and is new again.
+                (
+                    ArtworkRecord(title=title_fallback(row["relative_path"]), **row)
+                    for row in rows
+                ),
                 scanned_at,
             )
 
@@ -214,9 +241,12 @@ class Catalog:
         after: str | None = None,
         grouping: Grouping = "folder",
     ) -> CatalogPage:
-        """Return a page that starts at an offset, or after a given Artwork ID."""
+        """Return a page that starts at an offset, or after a given Artwork ID.
+
+        Raises AfterNotOnWallError unless that one hangs there, in a single place.
+        """
         if after is not None and grouping in REPEATING:
-            raise ValueError("A work can hang in several places here, so use an offset")
+            raise AfterNotOnWallError
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
@@ -224,32 +254,26 @@ class Catalog:
             if after is not None:
                 after_order = self._order_of(connection, after)
                 if after_order is None:
-                    raise ValueError(
-                        "The artwork to continue after is not in the catalog"
-                    )
+                    raise AfterNotOnWallError
             snapshot = snapshot_version(connection)
             wall = self._grouped.read(connection, filters, grouping)
             if wall is None:
                 matching = filter_condition(connection, filters, self.saved_searches)
-                total = works = summarize_matches(connection, matching).count
-                rows = select_page(
+                rows, total = select_counted_page(
                     connection, matching, limit, offset or 0, after_order
                 )
+                works = total
             else:
                 start = offset or 0
                 if after_order is not None:
                     place = wall.place_of(after_order)
                     if place is None:
-                        raise ValueError("The artwork to continue after does not match")
+                        raise AfterNotOnWallError
                     start = place + 1
                 total, works = len(wall.orders), wall.works
                 rows = select_places(connection, wall.orders[start : start + limit])
-        return CatalogPage(
-            records=[record_from_row(row) for row in rows],
-            total=total,
-            works=works,
-            snapshot=snapshot,
-        )
+            records = wall_records(connection, rows)
+        return CatalogPage(records, total, works, snapshot)
 
     def filter_options(self) -> FilterOptions:
         """Return every filter option of the current catalog snapshot."""
@@ -257,14 +281,6 @@ class Catalog:
         with self.connect() as connection:
             connection.execute("BEGIN")
             return self._filter_options.read(connection)
-
-    def artists_like(self, typed: str) -> list[str]:
-        """Return the artists whose names are like what somebody typed so far."""
-        self.initialize()
-        with self.connect() as connection:
-            connection.execute("BEGIN")
-            artists = self._alike_artists.read(connection)
-        return artists.like_typed(typed)
 
     def sections(
         self, filters: ActiveFilters = NO_FILTERS, grouping: Grouping = "folder"
@@ -274,9 +290,16 @@ class Catalog:
         with self.connect() as connection:
             connection.execute("BEGIN")
             snapshot = snapshot_version(connection)
+            names = names_of_filters(connection, filters)
             wall = self._grouped.read(connection, filters, grouping)
             if wall is not None:
-                return WallSections(snapshot, wall.grouping, wall.sections)
+                return WallSections(
+                    snapshot,
+                    wall.grouping,
+                    wall.sections,
+                    names.renamed,
+                    names.called,
+                )
             matching = filter_condition(connection, filters, self.saved_searches)
             folders = (
                 self._sections.read(connection)
@@ -290,6 +313,8 @@ class Catalog:
                     WallSection(one["folder"], one["folder"], one["count"])
                     for one in folders
                 ],
+                names.renamed,
+                names.called,
             )
 
     def place_of(
@@ -348,17 +373,21 @@ class Catalog:
             ).fetchone()
             wall = self._grouped.read(connection, filters, grouping)
             place = None if wall is None else wall.place_of(orders[position])
-        return RandomChoice(record_from_row(row), position if place is None else place)
+            [record] = wall_records(connection, [row])
+        return RandomChoice(record, position if place is None else place)
 
     def _order_of(self, connection: sqlite3.Connection, artwork_id: str) -> int | None:
         row = find_row(connection, artwork_id)
         return None if row is None else row["catalog_order"]
 
-    def get(self, artwork_id: str) -> ArtworkRecord | None:
-        """Return one artwork with everything that is stored about it."""
+    def get(self, artwork_id: str, language: str | None = None) -> ArtworkRecord | None:
+        """Return one artwork with everything that is stored about it, as it shows in the
+        chosen language or in another one."""
         self.initialize()
         with self.connect() as connection:
-            return _read(connection, without_path(artwork_id))
+            connection.execute("BEGIN")
+            record = read_artwork(connection, without_path(artwork_id))
+            return record and as_in(connection, record, language)
 
     def find(self, artwork_id: str) -> ArtworkRecord | None:
         """Return one artwork like get, also by an Artwork ID that it had before."""
@@ -366,7 +395,7 @@ class Catalog:
         with self.connect() as connection:
             connection.execute("BEGIN")
             row = find_row(connection, artwork_id)
-            return None if row is None else _read(connection, row["id"])
+            return None if row is None else read_artwork(connection, row["id"])
 
     def content_hashes(self) -> set[str]:
         """Return the content hash of every artwork."""
@@ -386,49 +415,24 @@ class Catalog:
 
     def set_favorite(self, artwork_id: str, favorite: bool) -> ArtworkRecord | None:
         """Persist one artwork's favorite attribute and return the updated record."""
-        self.initialize()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            cursor = connection.execute(
-                "UPDATE artworks SET favorite = ? WHERE id = ?",
-                (favorite, without_path(artwork_id)),
-            )
-            if cursor.rowcount == 0:
-                return None
-            return _read(connection, without_path(artwork_id))
+        with self._saving() as connection:
+            return set_favorite(connection, artwork_id, favorite)
 
-    def keep_curator_steps(self, artwork_id: str, steps: Sequence[str]) -> bool:
+    def keep_curator_steps(self, artwork_id: str, steps: Sequence[ToldCode]) -> bool:
         """Keep what the Curator's latest task on an artwork did, in place of what
         an earlier one did. Return False for an artwork that is gone."""
-        self.initialize()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            row = find_row(connection, artwork_id)
-            if row is None:
-                return False
-            connection.execute(
-                "UPDATE artworks SET curator_steps = ? WHERE id = ?",
-                (json.dumps(list(steps)), row["id"]),
-            )
-        return True
+        with self._saving() as connection:
+            return keep_curator_steps(connection, artwork_id, steps)
 
-    def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> ArtworkRecord | None:
-        """Save what a user changed, and return the artwork, or None if unknown.
+    def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> SavedEdit | None:
+        """Save what a user changed, and return what became of the artwork, or None if
+        unknown.
 
-        The file may have changed since, so a former Artwork ID will do. What is kept for each snapshot is worked out again when it is next read.
+        The file may have changed since, so a former Artwork ID will do. What is kept
+        for each snapshot is worked out again when it is next read.
         """
-        self.initialize()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            row = find_row(connection, artwork_id)
-            if row is None:
-                return None
-            record = detail_from_row(row)
-            record = apply_edit(record, spelled(connection, record, edit))
-            add_to_lists(connection, record)
-            _write(connection, record)
-            tidy(connection, record.id)
-            return _read(connection, record.id)
+        with self._saving() as connection:
+            return save_edit(connection, artwork_id, edit)
 
     def save_curation(
         self,
@@ -440,53 +444,23 @@ class Catalog:
     ) -> ArtworkRecord | None:
         """Save what the Curator found, and return the artwork, or None if unknown.
 
-        What the artwork is now decides, so values that a user filled in while the
-        Curator was busy stay. Raises NotArtError for what is no art (any more).
-        The work leaves the Curator's queue in the same transaction, so that it is
-        never curated twice. Without publish, the snapshot stays until publish() is
-        called, so that open walls follow many saves at a limited rate.
+        Raises NotArtError for what is no art (any more). Without publish, the snapshot
+        stays until publish() is called, so that open walls follow many saves at a
+        limited rate.
         """
-        self.initialize()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            row = find_row(connection, artwork_id)
-            if row is None:
-                return None
-            earlier = earlier_status(connection, row["id"])
-            before = detail_from_row(row)
-            record = apply_curation(
-                before,
-                with_known_artist(connection, curation, before, choices),
-                choices,
-                earlier=earlier,
-                switched_off=switched_off(connection),
+        with self._saving() as connection:
+            return save_curation(
+                connection, artwork_id, curation, choices, publish=publish
             )
-            update_row(connection, record)
-            if publish:
-                advance_snapshot(connection)
-            leave_queue(connection, record.id)
-            changed = row["id"] != artwork_id
-            if changed and record.curation_status == "unable-to-match":
-                # The Curator saw the picture from before its file changed.
-                add(connection, [record.id], "rest", None)
-            for one in curation.suggestions:
-                suggest_for_work(connection, one, record.id)
-        return record
 
     def publish(self) -> None:
         """Publish what was saved without a new snapshot, as a new snapshot."""
+        with self._saving() as connection:
+            advance_snapshot(connection)
+
+    @contextmanager
+    def _saving(self) -> Iterator[sqlite3.Connection]:
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            advance_snapshot(connection)
-
-
-def _read(connection: sqlite3.Connection, artwork_id: str) -> ArtworkRecord | None:
-    """Return an artwork with everything that is stored about it, and its places."""
-    return next(iter(read_artworks(connection, [artwork_id])), None)
-
-
-def _write(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
-    """Store an artwork as it is now, in a new snapshot."""
-    update_row(connection, record)
-    advance_snapshot(connection)
+            yield connection

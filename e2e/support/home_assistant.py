@@ -18,6 +18,9 @@ It does what Home Assistant did on 2026-12-21, as far as an app notices:
 - It keeps the frame clear of the edges of the screen, unless the frame says that it does
   so itself. A header is above the frame where the sidebar has no room
   (`src/panels/app/ha-panel-app.ts`).
+- The page has a `<home-assistant>` element, whose `hass.config.language` is the language
+  of Home Assistant itself. The `lang` of the page is that of the person who looks (tried
+  with 2026.12.3).
 """
 
 from __future__ import annotations
@@ -60,6 +63,7 @@ _KEPT_FROM_ANSWER = {
 }
 
 _PAGE = """<!doctype html>
+<html lang="PERSON">
 <meta name="viewport" content="width=device-width, viewport-fit=cover">
 <title>Home Assistant</title>
 <style>
@@ -91,7 +95,9 @@ _PAGE = """<!doctype html>
 </style>
 <nav><a href="/lovelace">Overview</a> <a href="PANEL">Artwall</a></nav>
 <main><header>Artwall</header></main>
+<home-assistant hidden></home-assistant>
 <script>
+  document.querySelector("home-assistant").hass = { config: { language: "HOUSE" } };
   const main = document.querySelector("main");
   let frame = null, subscribed = false, shown = null;
   const inset = (name) => getComputedStyle(main).getPropertyValue(name).trim();
@@ -237,18 +243,28 @@ class _Gateway:
             return passed
 
 
-async def _page(_: web.Request) -> web.Response:
-    return web.Response(text=_PAGE, content_type="text/html")
+@dataclass(frozen=True)
+class Languages:
+    """The language of Home Assistant itself, and that of the person who looks."""
+
+    house: str = "en"
+    person: str = "en"
 
 
-async def _start(gateway: _Gateway) -> web.AppRunner:
-    app = web.Application(
-        middlewares=[_refuse_attacks], client_max_size=_MOST_AT_ONCE
-    )
+ENGLISH = Languages()
+
+
+async def _start(gateway: _Gateway, languages: Languages) -> web.AppRunner:
+    page = _PAGE.replace("HOUSE", languages.house).replace("PERSON", languages.person)
+
+    async def answer(_: web.Request) -> web.Response:
+        return web.Response(text=page, content_type="text/html")
+
+    app = web.Application(middlewares=[_refuse_attacks], client_max_size=_MOST_AT_ONCE)
     app.router.add_route("*", f"{PREFIX}/{{path:.*}}", gateway.core)
     app.router.add_route("*", f"/ingress/{TOKEN}/{{path:.*}}", gateway.supervisor)
-    app.router.add_get("/lovelace", _page)
-    app.router.add_get(f"{PANEL}{{path:.*}}", _page)
+    app.router.add_get("/lovelace", answer)
+    app.router.add_get(f"{PANEL}{{path:.*}}", answer)
     runner = web.AppRunner(app, access_log=None, shutdown_timeout=0)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -296,7 +312,12 @@ class HomeAssistant:
 
 @contextmanager
 def home_assistant(
-    art_root: Path, data_dir: Path, wikidata: str = NOWHERE, **options: bool
+    art_root: Path,
+    data_dir: Path,
+    wikidata: str = NOWHERE,
+    *,
+    languages: Languages = ENGLISH,
+    **options: bool,
 ) -> Iterator[HomeAssistant]:
     """Run Artwall as an app behind the stand-in."""
     loop = asyncio.new_event_loop()
@@ -311,7 +332,7 @@ def home_assistant(
         art_root, data_dir, wikidata, environment=behind, **options
     ) as app:
         gateway = _Gateway(app.url, app_streams())
-        runner = wait_for(_start(gateway))
+        runner = wait_for(_start(gateway, languages))
         try:
             yield HomeAssistant(gateway.own, app.url, app)
         finally:

@@ -50,7 +50,7 @@ def test_after_the_catalog_is_emptied_at_rest_it_is_as_new(tmp_path: Path) -> No
 
         assert queue.status()["state"] == "not-started"
         assert queue.status()["finished"] == []
-        assert queue.works() == {"works": {}}
+        assert queue.telling.works() == {"works": {}}
         await queue.close()
 
     asyncio.run(run())

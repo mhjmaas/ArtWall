@@ -7,7 +7,8 @@ from typing import Annotated
 from fastapi import Query
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.filters.active import ActiveFilters
+from artwall.languages.asked import AskedLanguage
 
 
 def active_filters(
@@ -22,6 +23,7 @@ def active_filters(
     status: Annotated[list[StatusFilter] | None, Query()] = None,
     favorite: bool | None = Query(None),
     title: str = Query(""),
+    untranslated: Annotated[AskedLanguage | None, Query()] = None,
 ) -> ActiveFilters:
     """Read the search and the filters, which every result set request shares."""
     return ActiveFilters(
@@ -36,4 +38,5 @@ def active_filters(
         statuses=status or [],
         favorite=favorite,
         title=title,
+        untranslated=untranslated,
     )

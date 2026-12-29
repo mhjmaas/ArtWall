@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import {
+  asError,
+  inWords,
+  refusedFields,
+} from "@/lib/requestErrors";
+import type { Told } from "@/lib/told";
 import type { Source } from "@/features/lookup/sources/api";
+import { inWordsOf, type WentWrong } from "@/features/lookup/wentWrong";
+import { messages } from "@/features/lookup/sources/messages";
 import { checkCodes, removeCodes, type Codes } from "@/features/lookup/sources/wikiArtApi";
 
 /** After this long without typing, both keys are complete. WikiArt lets Artwall
@@ -14,6 +23,8 @@ type Check =
   | { state: "accepted" }
   | { state: "refused" }
   | { state: "unknown"; reason: string };
+
+type KeptCheck = Exclude<Check, { state: "unknown" }> | WentWrong;
 
 export interface WikiArtKeysState {
   /** What is typed, which is emptied once it is stored. */
@@ -38,9 +49,11 @@ const same = (one: Codes, other: Codes | null) =>
 export function useWikiArtKeys(
   onChanged: (wikiArt: Source) => void,
 ): WikiArtKeysState {
+  const words = useMessages(messages).keys;
+  const shared = useMessages(sharedMessages);
   const [codes, setCodes] = useState(EMPTY);
-  const [check, setCheck] = useState<Check>({ state: "none" });
-  const [problems, setProblems] = useState<WikiArtKeysState["problems"]>({});
+  const [check, setCheck] = useState<KeptCheck>({ state: "none" });
+  const [problems, setProblems] = useState<Partial<Record<string, Told>>>({});
   const typedRef = useRef(EMPTY);
   const checkedRef = useRef<Codes | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -71,7 +84,8 @@ export function useWikiArtKeys(
     /** Other keys may have been typed since, which it says nothing about. */
     const current = () => same(asked, typedRef.current);
     try {
-      const { result, message, source } = await checkCodes(asked);
+      const check = await checkCodes(asked);
+      const { result, source } = check;
       if (result === "accepted") {
         onChanged(source);
       }
@@ -82,19 +96,19 @@ export function useWikiArtKeys(
         type(EMPTY);
       }
       setCheck(
-        result === "unknown"
-          ? { state: "unknown", reason: message }
-          : { state: result },
+        check.result === "unknown"
+          ? { state: "unknown", reason: check.message }
+          : { state: check.result },
       );
     } catch (error: unknown) {
       if (current()) {
-        const refused = fieldProblems(error);
+        const refused = refusedFields(error);
         const wrong = Object.keys(refused).length > 0;
         setProblems(refused);
         setCheck(
           wrong
             ? { state: "none" }
-            : { state: "unknown", reason: reasonOf(error) },
+            : { state: "unknown", reason: asError(error) },
         );
       }
     }
@@ -102,8 +116,9 @@ export function useWikiArtKeys(
 
   return {
     codes,
-    check,
-    problems,
+    check:
+      "reason" in check ? inWordsOf(check, words.notRemoved, shared) : check,
+    problems: inWords(problems, shared),
     change: (name, value) => {
       window.clearTimeout(timerRef.current);
       const typed = { ...typedRef.current, [name]: value };
@@ -132,8 +147,8 @@ export function useWikiArtKeys(
         },
         (error: unknown) =>
           setCheck({
-            state: "unknown",
-            reason: `The keys could not be removed. ${reasonOf(error)}`,
+            state: "not-removed",
+            reason: asError(error),
           }),
       );
     },

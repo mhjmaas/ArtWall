@@ -9,22 +9,26 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.proposal import (
-    Chosen,
-    ChosenLists,
-    entries_payload,
-    proposal_payload,
-)
-from artwall.catalog.lists.store import (
+from artwall.catalog.lists.exceptions import (
     EntryExistsError,
-    Lists,
-    ListStore,
     NoProposalError,
     UnknownEntryError,
 )
+from artwall.catalog.lists.proposing.replacing import Chosen, ChosenLists
+from artwall.catalog.lists.shown import ListEntry
+from artwall.catalog.lists.store import Lists, ListStore
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
-from artwall.lists.schemas import AboutInput, ConfirmInput, NameInput, RenameInput
+from artwall.lists.schemas import (
+    AboutInput,
+    CombineInput,
+    ConfirmInput,
+    NameInput,
+    RenameInput,
+    proposal_payload,
+    proposed_payload,
+)
 
 # By their names in addresses and answers.
 _LISTS: dict[str, ListName] = {
@@ -37,9 +41,15 @@ _LISTS: dict[str, ListName] = {
 def lists_payload(lists: Lists) -> dict[str, Any]:
     """Return the lists as the API answers them."""
     return {
-        f"{list_name}s": [asdict(entry) for entry in entries]
+        f"{list_name}s": [_entry_payload(entry) for entry in entries]
         for list_name, entries in lists.items()
     }
+
+
+def _entry_payload(entry: ListEntry) -> dict[str, Any]:
+    payload = asdict(entry)
+    del payload["meant_by"]  # Only what the server compares names with.
+    return payload
 
 
 def _chosen(confirmed: ConfirmInput) -> ChosenLists:
@@ -56,22 +66,25 @@ def _list_name(name: str) -> ListName:
     try:
         return _LISTS[name]
     except KeyError as error:
-        raise HTTPException(status_code=404, detail="There is no such list.") from error
+        raise refused(404, "list-not-there") from error
 
 
 def _unknown(error: UnknownEntryError) -> HTTPException:
-    return HTTPException(status_code=404, detail="This list does not have it.")
+    return refused(404, "entry-not-there")
 
 
 def _no_suggestion(error: UnknownEntryError) -> HTTPException:
-    return HTTPException(status_code=404, detail="The Curator does not suggest it.")
+    return refused(404, "suggestion-not-there")
 
 
 def _exists(error: EntryExistsError) -> HTTPException:
-    return HTTPException(
-        status_code=409,
-        detail=f"There is a {error.list_name} “{error.name}” already.",
-    )
+    match error.list_name:
+        case "style":
+            return refused(409, "style-exists", name=error.name)
+        case "tag":
+            return refused(409, "tag-exists", name=error.name)
+        case "collection":
+            return refused(409, "collection-exists", name=error.name)
 
 
 def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIRouter:
@@ -91,7 +104,10 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         waiting = store.proposal()
         return {
             "proposal": waiting and proposal_payload(waiting),
-            "suggestions": entries_payload(store.suggestions()),
+            "suggestions": {
+                f"{list_name}s": [proposed_payload(*one) for one in entries]
+                for list_name, entries in store.suggestions().items()
+            },
         }
 
     @router.delete("/proposal", status_code=204)
@@ -102,20 +118,18 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
     @router.post("/proposal/changes")
     def proposal_changes(payload: Annotated[Any, Body()]) -> dict[str, int]:
         """Tell how many entries confirming what the user kept would change."""
-        chosen = _chosen(validated(ConfirmInput, payload))
-        return store.replacement(chosen).counts()
+        confirmed = validated(ConfirmInput, payload)
+        return store.replacement(_chosen(confirmed), confirmed.language).counts()
 
     @router.post("/proposal/confirm")
     def confirm_proposal(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Replace the lists with what the user kept of the proposal. Entries that
         works or saved searches have, or that the user made or changed, stay."""
-        chosen = _chosen(validated(ConfirmInput, payload))
+        confirmed = validated(ConfirmInput, payload)
         try:
-            lists = store.confirm(chosen)
+            lists = store.confirm(_chosen(confirmed), confirmed.language)
         except NoProposalError as error:
-            raise HTTPException(
-                status_code=409, detail="No suggestion of the Curator waits."
-            ) from error
+            raise refused(409, "no-lists-suggested") from error
         on_changed()
         return lists_payload(lists)
 
@@ -174,7 +188,11 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         try:
             return lists_payload(
                 store.describe(
-                    which, about.name, about.description, about.curator_may_use
+                    which,
+                    about.id,
+                    about.description,
+                    about.curator_may_use,
+                    about.language,
                 )
             )
         except UnknownEntryError as error:
@@ -184,18 +202,44 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
     def rename_entry(
         list_name: str, payload: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """Rename an entry on every artwork and in saved searches, or combine it
-        with one that has the new name."""
+        """Rename an entry on every artwork and in saved searches."""
         which = _list_name(list_name)
-        names = validated(RenameInput, payload)
+        entry = validated(RenameInput, payload)
         try:
-            lists = store.rename(which, names.name, names.to, names.combine)
+            lists = store.rename(which, entry.id, entry.to, entry.language)
         except UnknownEntryError as error:
             raise _unknown(error) from error
         except EntryExistsError as error:
             raise _exists(error) from error
         on_changed()
         return lists_payload(lists)
+
+    @router.post("/{list_name}/combine")
+    def combine_entries(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Let an entry go on as another one, on every artwork and in saved searches."""
+        which = _list_name(list_name)
+        entry = validated(CombineInput, payload)
+        try:
+            lists = store.combine(which, entry.id, entry.into)
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
+        on_changed()
+        return lists_payload(lists)
+
+    @router.post("/{list_name}/keep-both")
+    def keep_both_entries(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Keep two entries of the same name apart, and never suggest again to combine
+        them."""
+        which = _list_name(list_name)
+        both = validated(CombineInput, payload)
+        try:
+            return lists_payload(store.keep_both(which, both.id, both.into))
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
 
     @router.delete("/{list_name}/unused")
     def remove_unused_entries(list_name: str) -> dict[str, Any]:
@@ -205,11 +249,11 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         return lists_payload(lists)
 
     @router.delete("/{list_name}")
-    def remove_entry(list_name: str, name: Addressed) -> dict[str, Any]:
+    def remove_entry(list_name: str, id: int) -> dict[str, Any]:
         """Remove an entry, and take it off every artwork and saved search."""
         which = _list_name(list_name)
         try:
-            lists = store.remove(which, name)
+            lists = store.remove(which, id)
         except UnknownEntryError as error:
             raise _unknown(error) from error
         on_changed()

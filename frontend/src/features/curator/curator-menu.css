@@ -5,21 +5,26 @@
      words than they need. */
   .curator-menu-progress {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
+    gap: 0 16px;
     /* As high without a link, so that nothing moves when it goes. */
     min-height: 44px;
     margin: -8px 0 6px;
     padding-inline: 22px;
   }
 
+  /* As high as a link by itself too, for where that goes below it: beside long words,
+     the numbers of a large library would not stay on one line. */
   .curator-menu-progress > div {
-    flex: 1;
+    flex: 1 1 11rem;
     min-width: 0;
+    padding-block: 7px;
   }
 
   /* "Pause" is narrower than a finger. */
   .curator-menu-progress .text-link {
+    margin-inline-start: auto;
     justify-content: flex-end;
     min-width: 44px;
   }

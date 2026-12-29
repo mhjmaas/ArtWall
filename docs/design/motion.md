@@ -26,6 +26,14 @@ Going on to the artwork before or after slides the row along the wall in turn, i
 
 The logo on the ledge, and "Back to the start" in the menu of a phone, glide the wall back to its start as on a trip to [a random work](#a-random-work): in 0.7 to 1.65 seconds, and of a long way only the first and the last part go by. A click, Enter, Space, or Escape on the way goes there at once. The Home key always does.
 
+## Along the map
+
+A press on the wall's map glides the wall to that place as [back to the start](#back-to-the-start), in 0.7 to 1.65 seconds, and the marker goes along. Another press on the map goes on from where the wall is. A press on the wall, Enter, Space, or Escape goes there at once.
+
+On a drag, the marker stays under the hand and the wall goes after it: each 90ms it comes two thirds of the way closer, so it slows down gently once the hand stops. It is never more than three quarters of a screen behind, and what is further away goes by unseen, because on a large wall every pixel of the map is many screens. The wheel takes over at any time. The keys of the map have no motion.
+
+While dragging, the wall loads what it passes with one request at a time, at most every 80ms, and everything once it rests.
+
 ## A random work
 
 A random work is a trip along the wall in about 2.7 seconds: the wall glides until the work hangs in the middle, and then zooms in on it. It starts slowly, is fastest halfway, and slows down again, and the zoom starts as gently as the wall stopped. From another artwork it zooms out first, and all of it takes about 3 seconds, because the wall starts to glide before the zoom has quite ended.
@@ -90,7 +98,29 @@ The menu grows out of the middle of its button in 200ms, from nine tenths of its
 
 In Settings the label of a part stays, and only its words move. Choosing another part has the ink in the menu glide to its row in 250ms, while the new words drift in 20px and fade in within 300ms: from below for a part further down in the menu, and from above for one further up. The foot of the label glides to its new height in the same time. Only what is drawn glides, with the buttons at the foot: the label has its new height at once, because Safari jerks words that move in a label whose height changes.
 
-A level deeper comes 44px from the right in 350ms, and the way up from the left, also between the menu and its parts where one level shows at a time. Nothing waits for that, and opening or closing Settings has no motion.
+A level deeper comes 44px from the right in 350ms, and the way up from the left, also between the menu and its parts where one level shows at a time. Nothing waits for that. Settings itself opens and closes as [every page](#from-page-to-page) does.
+
+## From page to page
+
+Settings, the Curator's page, the first-time setup, and adding a picture hang on the same wall as the art. So the wall and the ledge stay, the ledge changes at once, and only what hangs there makes room for what is next (`pageTurn.ts`). It goes the same way with the browser's Back and Forward.
+
+**What leaves:**
+
+- **Art on the wall**, and the artworks beside an open one, step aside: each past the nearest side of the screen in 450ms, neighbors 35ms after each other.
+- **An open artwork, or a picture that is added,** steps aside in the same way when it waits behind Settings. When it closes, it recedes instead: it shrinks to six tenths and fades out in the same time.
+- **Labels** sink 8px and fade out in 150ms. The words on the wall, and a menu or a panel that was open, only fade.
+
+**What comes:**
+
+- **Art** comes in from the sides from 100ms on, once the labels are mostly gone, in the same 450ms.
+- **An artwork or a picture that opens** comes closer in 600ms, from six tenths of its size, and fades in.
+- **Labels** rise 20px and fade in from 180ms on, in 360ms, behind the art that leaves. Words on the wall fade in from 250ms on, in 350ms.
+
+What has to load first comes in once it is there. The logo stays when both pages have it in the same place. What comes can be pressed on its way: a part of Settings, or an artwork.
+
+**After the first-time setup** the art comes in for the first time, so it takes 1 second, with neighbors 70ms after each other. It waits beside the screen until its pictures are there, for at most 600ms.
+
+Between the wall and an artwork is [the zoom](#opening-and-closing-an-artwork), and a picture that was not added [leaves for the wall](#adding-a-picture) with it. So does an artwork that does not hang on the wall: its frame shrinks where it hangs and fades out, while the wall comes back. "Start over" has no motion, because the page loads anew.
 
 ## The first-time setup
 
@@ -105,6 +135,8 @@ A work that is done stays on the Curator's page until the next one takes its pla
 A new step fades in where the current one was, which goes down, or the older ones up, in 350ms. The bars glide to their new width in the same time, and the numbers just change.
 
 The cards glide to another height in 300ms, and what is below or above them goes along: when there are more or fewer works, when a notice comes, and when the Curator stops. Another change on the way goes on from where everything is, and nothing moves when the page opens.
+
+Translating goes on in the same way, from one work to the next, and from the names of an order to its works.
 
 ## Light and dark
 

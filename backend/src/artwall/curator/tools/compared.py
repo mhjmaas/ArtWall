@@ -9,15 +9,16 @@ from typing import Annotated
 from pydantic import Field
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.curator.exceptions import ToolProblemError
-from artwall.curator.tools.art import UNREADABLE, ArtworkId, picture_of
+from artwall.core.codes import told
+from artwall.curator.exceptions import CouldNotError, ToolProblemError
+from artwall.curator.steps import UNREADABLE, CouldNot, pictures_not_compared
+from artwall.curator.tools.art import ArtworkId, picture_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close, Compared, compare
-from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.search import SourceResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.picture import UnusablePictureError
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import Source
 
-DOING = "compare pictures"
 SEARCH_SECONDS = 20.0
 """How long the pictures of what one source found are compared, at most."""
 Like = Annotated[
@@ -34,17 +35,17 @@ ComparedResult = tuple[SourceResult, Close | None]
 
 
 async def users_work(
-    workbench: Workbench, like: str | None, doing: str = DOING
+    workbench: Workbench, like: str | None, could_not: CouldNot = pictures_not_compared
 ) -> Users | None:
     """Return the user's work to compare with: the one that is given, or else that of
     the task, if it has one. Only one that is given is refused when it has no picture,
     because a search can do without."""
     if like:
-        return await picture_of(workbench, like, doing)
+        return await picture_of(workbench, like, could_not)
     if workbench.artwork_id is None:
         return None
     try:
-        return await picture_of(workbench, workbench.artwork_id, doing)
+        return await picture_of(workbench, workbench.artwork_id, could_not)
     except ToolProblemError:
         return None
 
@@ -90,7 +91,7 @@ async def compared_results(
     if not any(result.picture for result in results):
         return [(result, None) for result in results]
     record, picture = users
-    workbench.doing(f"Comparing your picture with what {source.name} found")
+    workbench.doing(told("comparing-with-source", source=source.name))
     works = [(source, result) for result in results]
     # Near the end of the task, most of the time is for looking and saving.
     seconds = max(0.0, min(SEARCH_SECONDS, workbench.seconds_left() / 4))
@@ -99,7 +100,7 @@ async def compared_results(
             picture, works, workbench.library.courtesy, seconds=seconds
         )
     except UnusablePictureError as error:
-        raise ToolProblemError(DOING, UNREADABLE) from error
+        raise CouldNotError(pictures_not_compared, UNREADABLE) from error
     remember_compared(workbench, record, works, compared)
     close_by_number = {close.number: close for close in compared.closest}
     return [

@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import get_args
 
 from artwall.artworks.record import CurationStatus
+from artwall.catalog.queue.following import NOTHING, Following, read_following
+from artwall.catalog.translating.names.queue import count_names
+from artwall.catalog.translating.queue import count_waiting
+from artwall.catalog.translating.untranslated import Untranslated
 
 
 @dataclass(frozen=True)
@@ -20,6 +25,13 @@ class QueueProgress:
     # Art that is not curated and waits for nothing: all of it before the first
     # run, and later what the user can still add.
     more: int = 0
+    # Works that wait for the Curator to translate them, or that it translates now. They
+    # keep their status, so they are in no other number.
+    to_translate: int = 0
+    # The names of artists and lists that wait for that, or that it translates now.
+    names_to_translate: int = 0
+    # What is told of that beside curating.
+    following: Following = NOTHING
 
     @property
     def waiting(self) -> int:
@@ -35,8 +47,13 @@ class QueueProgress:
         return self.of - self.waiting
 
 
-def read_progress(connection: sqlite3.Connection) -> QueueProgress:
-    """Count the art by status, in one pass, and read how the queue runs."""
+def read_progress(
+    connection: sqlite3.Connection,
+    untranslated: tuple[Untranslated, ...],
+    leave_out: Collection[str] = (),
+) -> QueueProgress:
+    """Count the art by status, in one pass, and read how the queue runs, while some of
+    the works wait for something else."""
     counts: dict[CurationStatus, int] = dict.fromkeys(get_args(CurationStatus), 0)
     for status, count in connection.execute(
         "SELECT curation_status, count(*) FROM artworks WHERE kind = 'art'"
@@ -51,4 +68,7 @@ def read_progress(connection: sqlite3.Connection) -> QueueProgress:
         paused=bool(paused),
         counts=counts,
         more=counts["not-curated"],
+        to_translate=count_waiting(connection),
+        names_to_translate=count_names(connection),
+        following=read_following(connection, untranslated, leave_out),
     )

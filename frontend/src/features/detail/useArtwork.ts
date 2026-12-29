@@ -1,23 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import { errorMessage, type Artwork } from "@/lib/api";
+import { useLanguage } from "@/hooks/useLanguage";
+import { type Artwork } from "@/lib/api";
+import { asError } from "@/lib/requestErrors";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 
 interface LoadedArtwork {
   /** Only what the wall knows until the artwork's own response arrives. */
   artwork: Artwork | CompleteArtwork | null;
-  error: string | null;
+  error: Error | null;
   replace: (artwork: CompleteArtwork) => void;
 }
 
-/** Count the snapshots after the first one, which the page opened with. */
+/**
+ * Count the snapshots after the first one, which the page opened with. Until that is
+ * there, a switch of the language counts: the first snapshot can be from after it, while
+ * the artwork loaded before.
+ */
 function useLaterSnapshots(snapshot: number | null): number {
-  const [seen, setSeen] = useState({ snapshot, later: 0 });
-  if (snapshot === seen.snapshot) {
+  const { served } = useLanguage();
+  const [seen, setSeen] = useState({ snapshot, served, later: 0 });
+  if (snapshot === seen.snapshot && served === seen.served) {
     return seen.later;
   }
-  const later = seen.later + (seen.snapshot === null ? 0 : 1);
-  setSeen({ snapshot, later });
+  const isLater =
+    seen.snapshot === null
+      ? served !== seen.served
+      : snapshot !== seen.snapshot;
+  const later = seen.later + (isLater ? 1 : 0);
+  setSeen({ snapshot, served, later });
   return later;
 }
 
@@ -31,7 +42,7 @@ export function useArtwork(
   snapshot: number | null,
 ): LoadedArtwork {
   const [loaded, setLoaded] = useState<CompleteArtwork | null>(null);
-  const [failure, setFailure] = useState<{ id: string; text: string } | null>(
+  const [failure, setFailure] = useState<{ id: string; error: Error } | null>(
     null,
   );
   const laterSnapshots = useLaterSnapshots(snapshot);
@@ -54,7 +65,7 @@ export function useArtwork(
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setFailure({ id: artworkId, text: errorMessage(error) });
+          setFailure({ id: artworkId, error: asError(error) });
         }
       });
     return () => {
@@ -68,7 +79,7 @@ export function useArtwork(
   return {
     artwork: current ?? known ?? null,
     // What has loaded before stays. Whether the artwork is gone is told elsewhere.
-    error: !current && failure?.id === artworkId ? failure.text : null,
+    error: !current && failure?.id === artworkId ? failure.error : null,
     replace: (updated) => {
       if (updated.id === shownIdRef.current) {
         replacedRef.current += 1;

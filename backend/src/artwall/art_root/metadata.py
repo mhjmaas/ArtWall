@@ -10,6 +10,10 @@ from pathlib import Path
 
 from PIL import Image, IptcImagePlugin
 
+from artwall.artworks.sidecar import Sidecar
+from artwall.languages.codes import language_from
+from artwall.languages.offered import NOT_KNOWN
+
 logger = logging.getLogger(__name__)
 
 EXIF_ORIENTATION = 274
@@ -48,18 +52,6 @@ class ImageMetadata:
     artist: str | None = None
     year: int | None = None
     tags: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class SidecarMetadata:
-    """Validated sidecar values; empty values mean no override."""
-
-    title: str | None = None
-    artist: str | None = None
-    year: int | None = None
-    tags: tuple[str, ...] = ()
-    collections: tuple[str, ...] = ()
-    description: str | None = None
 
 
 def _decode_bytes(value: bytes) -> str:
@@ -182,29 +174,42 @@ def _sidecar_year(value: object) -> int | None:
 def _sidecar_list(value: object, field: str) -> tuple[str, ...]:
     if value is None:
         return ()
-    if not isinstance(value, list) or not all(
-        isinstance(item, str) for item in value
-    ):
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f"{field} must be an array of strings")
     return tuple(item.strip() for item in value if item.strip())
 
 
-def read_sidecar_metadata(path: Path) -> SidecarMetadata:
-    """Read one sidecar, reporting and ignoring invalid JSON or field types."""
+def read_sidecar(path: Path, log_level: int) -> Sidecar | None:
+    """Read one sidecar, reporting and ignoring invalid JSON or field types. A language
+    that is none is ignored by itself. Return None when the file cannot be read, which
+    may pass without a change of the file."""
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        logger.log(log_level, "Ignoring sidecar %s: %s", path, error)
+        return None
+    except ValueError as error:
+        logger.log(log_level, "Ignoring sidecar %s: %s", path, error)
+        return Sidecar()
+    try:
+        value = json.loads(text)
         if not isinstance(value, dict):
             raise ValueError("expected one JSON object")
-        return SidecarMetadata(
+        language = language_from(value.get("language"))
+        if language == NOT_KNOWN and value.get("language") is not None:
+            logger.log(log_level, "Ignoring the language of %s, which is none", path)
+        return Sidecar(
             title=_sidecar_text(value.get("title"), "title"),
             artist=_sidecar_text(value.get("artist"), "artist"),
             year=_sidecar_year(value.get("year")),
             tags=_sidecar_list(value.get("tags"), "tags"),
             collections=_sidecar_list(value.get("collections"), "collections"),
             description=_sidecar_text(value.get("description"), "description"),
+            language=language,
         )
-    except FileNotFoundError:
-        return SidecarMetadata()
-    except (OSError, ValueError) as error:
-        logger.warning("Ignoring sidecar %s: %s", path, error)
-        return SidecarMetadata()
+    # Nested too deeply for the reader of JSON is the last one.
+    except (ValueError, RecursionError) as error:
+        logger.log(log_level, "Ignoring sidecar %s: %s", path, error)
+        return Sidecar()

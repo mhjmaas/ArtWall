@@ -246,16 +246,17 @@ def pinch_in_safari(page: Page, spot: Point, scale: float) -> None:
     )
 
 
-def words_left(page: Shown) -> Locator:
+def words_left(page: Shown, name: str = "Your picture") -> Locator:
     """Return the words for how much of the picture is left."""
-    return label(page).locator("[aria-live=polite]")
+    return label(page, name).locator("[aria-live=polite]")
 
 
 def wait_for_preview(page: Page, height: int) -> None:
-    """Wait until the Frame shows a picture that is this high."""
+    """Wait until the Frame shows a picture that is this high. It shows none until the
+    browser has drawn one, which can be after the server received the file."""
     page.wait_for_function(
         "(height) => document.querySelector('.adding-picture img')"
-        ".naturalHeight === height",
+        "?.naturalHeight === height",
         arg=height,
     )
 

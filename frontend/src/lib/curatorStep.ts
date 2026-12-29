@@ -1,10 +1,10 @@
 /** What the Curator did, one step at a time. */
 
-import { isRecord } from "./api";
+import { isRecord } from "./guards";
+import { isTold, type Told } from "./told";
 
 export interface Step {
-  /** In plain words, such as "Read the lists". */
-  text: string;
+  told: Told;
   /** It did not work, so it is not shown as done. */
   failed: boolean;
 }
@@ -15,7 +15,7 @@ export function isSteps(value: unknown): value is Step[] {
     value.every(
       (step) =>
         isRecord(step) &&
-        typeof step.text === "string" &&
+        isTold(step.told) &&
         typeof step.failed === "boolean",
     )
   );

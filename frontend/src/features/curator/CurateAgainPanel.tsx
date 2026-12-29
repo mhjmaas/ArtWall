@@ -1,7 +1,11 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { useEffect, useRef, useState } from "react";
 import PickRow from "@/components/PickRow";
-import { reasonOf } from "@/lib/api";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import type { FilterState } from "@/lib/wallState";
+import { messages, type QueueWords } from "./language/queue/messages";
+import OnlyTranslate from "@/features/curator/translating/OnlyTranslate";
 import {
   addSelection,
   PARTS,
@@ -9,43 +13,35 @@ import {
   type Part,
   type Selection,
 } from "./queueApi";
-import { count, curateThese, works } from "./queueWords";
 
-const PART_NAMES: Record<Part, { name: string; detail?: string }> = {
-  details: {
-    name: "Details from your sources",
-    detail: "Title, artist, year and description",
-  },
-  style: { name: "Style" },
-  tags: { name: "Tags" },
-  collections: { name: "Collections" },
-};
-
-const worksOfArt = (number: number) =>
-  `${count(number)} ${number === 1 ? "work" : "works"} of art`;
+type Words = QueueWords["again"];
 
 /** What becomes of the works that the user checked. */
-function checkedNote(included: boolean, checked: number): string | undefined {
+function checkedNote(
+  included: boolean,
+  checked: number,
+  { checked: words }: Words,
+): string | undefined {
   if (included) {
-    return "Your own values in them still stay.";
+    return words.included;
   }
-  if (checked === 0) {
-    return undefined;
-  }
-  return `${works(checked)} ${checked === 1 ? "is" : "are"} left out.`;
+  return checked === 0 ? undefined : words.leftOut(checked);
 }
 
 /** What adding the works to the queue will do, before it is done. */
-function whatHappens(curated: number, again: boolean, parts: Part[]): string {
+function whatHappens(
+  curated: number,
+  again: boolean,
+  parts: Part[],
+  words: Words,
+): string {
   if (parts.length === 0) {
-    return "Choose what the Curator should look at.";
+    return words.chooseParts;
   }
   if (curated === 0) {
-    return "There is no art here to curate.";
+    return words.noArt;
   }
-  return again
-    ? `The Curator will look at ${worksOfArt(curated)} again. It replaces what came from your files, your sources, or itself, but only with something better.`
-    : `The Curator will fill in what is missing in ${worksOfArt(curated)}.`;
+  return again ? words.looksAgain(curated) : words.fillsIn(curated);
 }
 
 /** What there is to curate again: the works on the wall, or all art. */
@@ -70,11 +66,16 @@ export default function CurateAgainPanel({
   onClose,
   onAdded,
 }: CurateAgainPanelProps) {
+  const { again: words } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [parts, setParts] = useState<Part[]>([...PARTS]);
   const [again, setAgain] = useState(false);
   const [checked, setChecked] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{
+    failed: "notCounted" | "notAdded";
+    reason: Error;
+  } | null>(null);
   const [adding, setAdding] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
 
@@ -88,7 +89,7 @@ export default function CurateAgainPanel({
       setSelection,
       (reason) => {
         if (!controller.signal.aborted) {
-          setProblem(`The works could not be counted. ${reasonOf(reason)}`);
+          setProblem({ failed: "notCounted", reason: asError(reason) });
         }
       },
     );
@@ -104,7 +105,7 @@ export default function CurateAgainPanel({
     setProblem(null);
     addSelection(filters, { parts, again, checked }).then(onAdded, (reason) => {
       setAdding(false);
-      setProblem(`The works could not be added. ${reasonOf(reason)}`);
+      setProblem({ failed: "notAdded", reason: asError(reason) });
     });
   };
   const toggle = (part: Part, on: boolean) =>
@@ -112,11 +113,11 @@ export default function CurateAgainPanel({
       PARTS.filter((one) => (one === part ? on : chosen.includes(one))),
     );
 
-  let heading = "Curate works";
+  let heading = words.name;
   if (selection) {
     heading = filtered
-      ? curateThese(selection.works)
-      : `Curate all ${worksOfArt(selection.art)}`;
+      ? words.these(selection.works)
+      : words.all(selection.art);
   }
   return (
     <>
@@ -126,7 +127,7 @@ export default function CurateAgainPanel({
         ref={panelRef}
         className="wall-menu label-card curate-again"
         role="dialog"
-        aria-label="Curate works"
+        aria-label={words.name}
         tabIndex={-1}
         data-own-keys
         onKeyDown={(event) => {
@@ -138,18 +139,23 @@ export default function CurateAgainPanel({
         }}
       >
         <h2>{heading}</h2>
-        <p className="curate-again-soft">What should the Curator look at?</p>
-        <div role="group" aria-label="What to look at">
+        <OnlyTranslate
+          filters={filters}
+          isAlone={selection?.works === 1}
+          onAdded={onAdded}
+        />
+        <p className="curate-again-soft">{words.whatToLookAt}</p>
+        <div role="group" aria-label={words.partsName}>
           {PARTS.map((part) => (
             <PickRow
               key={part}
-              {...PART_NAMES[part]}
+              {...words.parts[part]}
               checked={parts.includes(part)}
               onChange={(on) => toggle(part, on)}
             />
           ))}
         </div>
-        <div className="segments" role="radiogroup" aria-label="How">
+        <div className="segments" role="radiogroup" aria-label={words.how}>
           <label>
             <input
               type="radio"
@@ -157,7 +163,7 @@ export default function CurateAgainPanel({
               checked={!again}
               onChange={() => setAgain(false)}
             />
-            Only what is missing
+            {words.onlyMissing}
           </label>
           <label>
             <input
@@ -166,21 +172,20 @@ export default function CurateAgainPanel({
               checked={again}
               onChange={() => setAgain(true)}
             />
-            All of it again
+            {words.everything}
           </label>
         </div>
         <PickRow
-          name="Also works I checked"
-          detail={checkedNote(checked, selection?.checked ?? 0)}
+          name={words.checked.name}
+          detail={checkedNote(checked, selection?.checked ?? 0, words)}
           checked={checked}
           onChange={setChecked}
         />
-        <p className="curate-again-soft">
-          Only art is curated. What you filled in yourself never changes, and a
-          work keeps its details when nothing better is found.
-        </p>
+        <p className="curate-again-soft">{words.stays}</p>
         <p className="curate-again-what" role="status">
-          {problem ?? (selection && whatHappens(curated, again, parts))}
+          {problem
+            ? words[problem.failed](reasonOf(problem.reason, shared))
+            : selection && whatHappens(curated, again, parts, words)}
         </p>
         <div className="curate-again-buttons">
           <button
@@ -194,10 +199,10 @@ export default function CurateAgainPanel({
               }
             }}
           >
-            Add to the queue
+            {words.add}
           </button>
           <button type="button" className="button" onClick={onClose}>
-            Cancel
+            {shared.forms.cancel}
           </button>
         </div>
       </section>

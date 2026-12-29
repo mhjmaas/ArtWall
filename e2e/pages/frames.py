@@ -101,10 +101,15 @@ def connection(page: Page) -> Locator:
     return page.locator(".connection-box").locator("visible=true")
 
 
-def tile(page: Page, name: str) -> Locator:
+def tile(page: Page, name: str, tiles_name: str = "Your Frames") -> Locator:
     """Return a Frame in the row with all of them."""
-    tiles = page.get_by_role("list", name="Your Frames").get_by_role("button")
+    tiles = page.get_by_role("list", name=tiles_name).get_by_role("button")
     return tiles.filter(has_text=name)
+
+
+def question_on_tv(page: Page) -> Locator:
+    """Return the question in the picture of the TV."""
+    return page.locator(".frame-asks")
 
 
 def screen_ratio(place: Locator) -> float:

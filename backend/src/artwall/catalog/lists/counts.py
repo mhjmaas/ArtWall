@@ -1,55 +1,45 @@
-"""How many artworks and saved searches use each name of the lists."""
+"""How many artworks and saved searches have each entry of the lists, by its ID."""
 
 from __future__ import annotations
 
 import sqlite3
 from collections import Counter
-from collections.abc import Iterable
 
-from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName
-from artwall.catalog.codec import string_list
-from artwall.catalog.lists.entries import LIST_NAMES, NameCounts
-from artwall.catalog.saved_searches import SavedSearch
-
-# How saved searches name a collection of the lists.
-COLLECTION_SOURCE = "sidecar:"
+from artwall.catalog.lists.in_searches import ids_in_searches
 
 
-def count_names(connection: sqlite3.Connection) -> NameCounts:
-    """Count the artworks of every style, tag, and collection by its key."""
-    counts: NameCounts = {list_name: Counter() for list_name in LIST_NAMES}
-    for style_key, tags, collections in connection.execute(
-        "SELECT style_key, tags, collections FROM artworks"
-    ):
-        counts["style"][style_key] += 1
-        counts["tag"].update({name_key(name) for name in string_list(tags)})
-        counts["collection"].update(
-            {name_key(name) for name in string_list(collections)}
+def count_works(connection: sqlite3.Connection) -> Counter[int]:
+    """Count the artworks of every style, tag, and collection."""
+    counts = Counter[int](
+        dict(
+            connection.execute(
+                "SELECT style_id, COUNT(*) FROM artworks WHERE style_id IS NOT NULL"
+                " GROUP BY style_id"
+            ).fetchall()
         )
+    )
+    # Of all works, through the index alone, and then without the missing ones, which
+    # are few. Looking up for each row whether its work is there takes much longer.
+    counts.update(
+        dict(
+            connection.execute(
+                "SELECT entry_id, COUNT(*) FROM artwork_entries WHERE NOT taken_off"
+                " GROUP BY entry_id"
+            ).fetchall()
+        )
+    )
+    counts.subtract(
+        dict(
+            connection.execute(
+                "SELECT entry_id, COUNT(*) FROM missing_artworks"
+                " JOIN artwork_entries ON work = number"
+                " WHERE NOT taken_off GROUP BY entry_id"
+            ).fetchall()
+        )
+    )
     return counts
 
 
-def saved_search_names(search: SavedSearch, list_name: ListName) -> list[str]:
-    """Return the names of one list that a saved search filters by."""
-    if list_name == "style":
-        return search["styles"]
-    if list_name == "tag":
-        return search["tags"]
-    values = search["collections"]
-    return [
-        value.removeprefix(COLLECTION_SOURCE)
-        for value in values
-        if value.startswith(COLLECTION_SOURCE)
-    ]
-
-
-def count_searches(searches: Iterable[SavedSearch]) -> NameCounts:
-    """Count the saved searches that use every name of the lists, by its key."""
-    counts: NameCounts = {list_name: Counter() for list_name in LIST_NAMES}
-    for search in searches:
-        for list_name in LIST_NAMES:
-            counts[list_name].update(
-                {name_key(name) for name in saved_search_names(search, list_name)}
-            )
-    return counts
+def count_searches(connection: sqlite3.Connection) -> Counter[int]:
+    """Count the saved searches that filter by each entry."""
+    return Counter(one for ids in ids_in_searches(connection) for one in ids)

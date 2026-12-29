@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from artwall.art_root.scanner import scan_art_root
-from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.missing import Missing, OtherWorksMissingError
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.scanning.lifecycle import ScanManager
@@ -69,10 +69,19 @@ def test_more_or_fewer_works_than_the_user_was_told_stay(
     refused = remove_missing(client, told)
 
     assert refused.status_code == 409
-    assert (
-        refused.json()["detail"] == "2 works are missing now, so nothing was removed."
-    )
+    assert refused.json()["detail"] == {
+        "code": "other-works-missing",
+        "values": {"works": 2, "copies": 0},
+    }
     assert status(client)["missing"] == 2
+
+
+def test_nothing_is_left_to_remove(client: TestClient) -> None:
+    """A drive may be back while the warning is open."""
+    refused = remove_missing(client, 2)
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == {"code": "nothing-missing", "values": {}}
 
 
 def test_both_numbers_that_the_user_was_told_are_needed(client: TestClient) -> None:

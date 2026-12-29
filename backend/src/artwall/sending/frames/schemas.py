@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict
 
+from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 from artwall.sending.frames.address import tidy_address
 
@@ -15,9 +16,9 @@ _NAME_LENGTH = 60
 def _tidy_name(value: object) -> str:
     name = tidy_text(value)
     if not name:
-        raise problem("Give it a name.")
+        raise problem(told("frame-name-missing"))
     if len(name) > _NAME_LENGTH:
-        raise problem(f"Use {_NAME_LENGTH} characters at most.")
+        raise problem(told("frame-name-too-long", most=_NAME_LENGTH))
     return name
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf, RequestError } from "@/lib/api";
+import { asError, RequestError } from "@/lib/requestErrors";
 import {
   completeResult,
   requestConsidered,
@@ -7,60 +7,21 @@ import {
   type FoundResult,
 } from "@/lib/lookupApi";
 import { requestSources } from "./sources/api";
+import { wordsFor, type FilledWords } from "@/lib/wordsToSearch";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { CLOSED, type LookupState, type SourceAnswer } from "./lookupState";
 
 // Longer than the server takes for a source that answers as slowly as it may.
 const TIMEOUT_MS = 45_000;
-
-/** What one source has answered to the last search. */
-export interface SourceAnswer {
-  id: string;
-  name: string;
-  searching: boolean;
-  results: FoundResult[];
-  /** Why it could not be searched. */
-  problem: string | null;
-  /** It asked to wait, and the problem says how long. */
-  busy: boolean;
-}
-
-interface LookupState {
-  open: boolean;
-  words: string;
-  /** Every source that is on, in search order. Null until they are known. */
-  answers: SourceAnswer[] | null;
-  /** The sources themselves are still loading. */
-  starting: boolean;
-  error: string | null;
-  /** The user was at the metadata sources after the last search. */
-  sourcesVisited: boolean;
-  chosen: FoundResult | null;
-  /** What there is to know about its details that are still missing. */
-  chosenNote: string | null;
-  /** The answers are what the Curator considered, not a search. */
-  considered: boolean;
-}
-
-const CLOSED: LookupState = {
-  open: false,
-  words: "",
-  answers: null,
-  starting: false,
-  error: null,
-  sourcesVisited: false,
-  chosen: null,
-  chosenNote: null,
-  considered: false,
-};
 
 export interface Lookup extends LookupState {
   /** There is room for the artwork, the form, and the results beside each other. The
    * form has its buttons at its own foot then. Otherwise the results take its place,
    * and the buttons are on the ledge. */
   beside: boolean;
-  show: (words: string) => void;
+  show: (words: FilledWords) => void;
   /** Open with the results that the Curator considered for an artwork. */
-  showConsidered: (artworkId: string, words: string) => void;
+  showConsidered: (artworkId: string, words: FilledWords) => void;
   close: () => void;
   setWords: (words: string) => void;
   search: () => void;
@@ -104,7 +65,14 @@ export function useLookup(
     }
   }, [atSources]);
 
-  const search = async (words: string, fresh = false) => {
+  const search = async (
+    words: string,
+    filled: FilledWords,
+    fresh = false,
+  ) => {
+    // What the user typed is used as it is, everywhere.
+    const asked =
+      words === filled.words ? filled : { words, inLanguages: [] };
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
@@ -129,7 +97,7 @@ export function useLookup(
       answers: null,
       error: null,
       chosen: null,
-      chosenNote: null,
+      missingDetails: null,
       considered: false,
     };
     if (!words.trim()) {
@@ -143,28 +111,33 @@ export function useLookup(
         ({ enabled }) => enabled,
       );
     } catch (error: unknown) {
-      const reason = `The sources could not be loaded. ${reasonOf(error)}`;
-      updateThis((latest) => ({ ...latest, starting: false, error: reason }));
+      const problem = { what: "sources", reason: asError(error) } as const;
+      updateThis((latest) => ({ ...latest, starting: false, error: problem }));
       return;
     }
+    const searches = sources.map((source) => ({
+      source,
+      given: wordsFor(asked, source.languages),
+    }));
     updateThis((latest) => ({
       ...latest,
       starting: false,
-      answers: sources.map(({ id, name }) => ({
+      answers: searches.map(({ source: { id, name }, given }) => ({
         id,
         name,
+        otherWords: given.words === words ? null : given,
         searching: true,
         results: [],
         problem: null,
         busy: false,
       })),
     }));
-    for (const source of sources) {
-      searchSource(source, words, fresh, limited()).then(
+    for (const { source, given } of searches) {
+      searchSource(source, given.words, fresh, limited()).then(
         (results) => answered(source.id, { results }),
         (error: unknown) =>
           answered(source.id, {
-            problem: reasonOf(error),
+            problem: asError(error),
             busy: error instanceof RequestError && error.status === 503,
           }),
       );
@@ -185,7 +158,7 @@ export function useLookup(
       const full = await completeResult(chosen, signal);
       setState((latest) => ({
         ...latest,
-        ...about(latest, { chosen: full, chosenNote: null }),
+        ...about(latest, { chosen: full, missingDetails: null }),
         answers:
           latest.answers?.map((answer) => ({
             ...answer,
@@ -195,16 +168,27 @@ export function useLookup(
           })) ?? null,
       }));
     } catch (error: unknown) {
-      const chosenNote = `Its style and description could not be loaded. ${reasonOf(error)}`;
-      setState((latest) => ({ ...latest, ...about(latest, { chosenNote }) }));
+      const missingDetails = asError(error);
+      setState((latest) => ({
+        ...latest,
+        ...about(latest, { missingDetails }),
+      }));
     }
   };
 
-  const showConsidered = async (artworkId: string, words: string) => {
+  const showConsidered = async (artworkId: string, filled: FilledWords) => {
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
-    setState({ ...CLOSED, open: true, words, starting: true, considered: true });
+    const { words } = filled;
+    setState({
+      ...CLOSED,
+      open: true,
+      words,
+      filled,
+      starting: true,
+      considered: true,
+    });
     try {
       const sources = await requestConsidered(
         artworkId,
@@ -217,6 +201,7 @@ export function useLookup(
             id,
             name,
             results,
+            otherWords: null,
             searching: false,
             problem: null,
             busy: false,
@@ -227,7 +212,7 @@ export function useLookup(
       if (!request.signal.aborted) {
         update({
           starting: false,
-          error: `What the Curator considered could not be loaded. ${reasonOf(error)}`,
+          error: { what: "considered", reason: asError(error) },
         });
       }
     }
@@ -246,7 +231,7 @@ export function useLookup(
     ...state,
     beside,
     showConsidered: (artworkId, words) => void showConsidered(artworkId, words),
-    show: (words) => {
+    show: (filled) => {
       move(true, () => {
         // The form may have closed first, and must not open with the lookup later.
         if (editingRef.current) {
@@ -255,22 +240,19 @@ export function useLookup(
       });
       // What was typed and found before is still there.
       if (!state.words.trim()) {
-        update({ words });
-        void search(words);
+        update({ words: filled.words, filled });
+        void search(filled.words, filled);
       }
     },
     close,
     setWords: (words) => update({ words }),
-    search: () => void search(state.words),
-    searchAgain: () => void search(state.words, true),
+    search: () => void search(state.words, state.filled),
+    searchAgain: () => void search(state.words, state.filled, true),
     choose: (chosen) => {
-      const chosenNote = chosen.has_more
-        ? "Loading its style and description…"
-        : null;
       if (chosen.has_more) {
         void complete(chosen);
       }
-      update({ chosen, chosenNote });
+      update({ chosen, missingDetails: chosen.has_more ? "loading" : null });
       if (!beside) {
         close();
       }

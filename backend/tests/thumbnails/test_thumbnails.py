@@ -139,9 +139,22 @@ def test_a_picture_too_large_to_open_has_no_thumbnail(
     response = client.get(huge["thumbnail_url"])
 
     assert response.status_code == 422
-    assert response.json() == {"detail": "Thumbnail could not be generated"}
+    assert response.json() == {"detail": {"code": "thumbnail-not-made", "values": {}}}
     assert cache_files(settings) == []
     assert client.get(huge["original_url"]).status_code == 200
+
+
+def test_a_picture_whose_file_is_gone(client: TestClient, art_root: Path) -> None:
+    """A drive can go before the next scan notices."""
+    item = client.get("/api/art").json()["items"][0]
+    art_root.rename(art_root.with_name("away"))
+
+    for url in (item["thumbnail_url"], item["original_url"]):
+        response = client.get(url)
+        assert response.status_code == 404
+        assert response.json() == {
+            "detail": {"code": "picture-file-missing", "values": {}}
+        }
 
 
 def test_metadata_only_changes_do_not_invalidate_image_cache(

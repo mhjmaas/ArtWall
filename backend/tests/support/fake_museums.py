@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from artwall.lookup.source import STARTING_SOURCES, Source
+from artwall.lookup.sources.source import STARTING_SOURCES, Source
 
 CHICAGO, THE_MET, CLEVELAND = STARTING_SOURCES
 CHICAGO_SEARCH = "/api/v1/artworks/search"

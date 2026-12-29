@@ -9,6 +9,7 @@ from playwright.sync_api import Browser, Page, expect
 
 from pages.detail import label_of, opened_artwork
 from pages.edit_form import box, button, form, open_form
+from support.waiting import wait_until
 
 CALM: dict[str, Any] = {"reduced_motion": "reduce"}
 PHONE: dict[str, Any] = {
@@ -39,6 +40,21 @@ def test_a_style_that_is_typed_but_not_chosen_is_no_new_style(
         assert "Tonalism" not in styles(page)
 
 
+def test_a_new_style_that_is_too_long_says_so_at_its_field(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    long = "x" * 101
+    with opened_artwork(browser, art_root, tmp_path / "data", **CALM) as page:
+        open_form(page)
+        box(page, "Style").fill(long)
+        page.get_by_role("option", name=f"Add style “{long}”").click()
+
+        expect(form(page).locator(".edit-problem")).to_have_text(
+            "The style could not be added. Use at most 100 characters."
+        )
+        expect(box(page, "Style")).to_have_value(long)
+
+
 def test_choosing_to_add_a_style_adds_it_to_the_list(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
@@ -50,7 +66,8 @@ def test_choosing_to_add_a_style_adds_it_to_the_list(
 
         expect(box(page, "Style")).to_have_value("tonalism")
         expect(form(page).locator(".edit-problem")).to_have_count(0)
-        assert styles(page)["tonalism"] == 0
+        # The field has it before the list does.
+        wait_until(page, lambda: styles(page).get("tonalism") == 0, "it in the list")
 
         button(page, "Save details").click()
 

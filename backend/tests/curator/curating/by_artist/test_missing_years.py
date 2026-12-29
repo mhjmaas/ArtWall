@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
 from artwall.curator.tools import details as details_tools
-from artwall.lookup.source import Limits
+from artwall.lookup.sources.source import Limits
 from support.asking_again import then
 from support.by_artist import ARTIST, RIGHT, WRONG_TITLE, searching_like
 from support.client import rescan

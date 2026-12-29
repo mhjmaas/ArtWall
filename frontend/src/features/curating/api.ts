@@ -1,7 +1,9 @@
 /** Having the Curator curate one artwork again, first in its queue, and following
 how it goes. */
 
-import { isRecord, isStringArray, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
+import { isTold, type Told } from "@/lib/told";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 
@@ -13,8 +15,7 @@ const RESULTS = ["curated", "unable-to-match", "failed"] as const;
 /** How a task on a work ended. */
 export interface Ended {
   result: (typeof RESULTS)[number];
-  /** In plain words, such as "Unable to match. The notes say why." */
-  message: string;
+  message: Told;
 }
 
 /** How the Curator does with one work. */
@@ -23,7 +24,7 @@ export interface WorkStatus {
   /** It waits in the queue, because a user asked to curate it again. */
   waiting: boolean;
   /** Its latest steps, the last one last. */
-  steps: string[];
+  steps: Told[];
   ended: Ended | null;
 }
 
@@ -31,7 +32,7 @@ function isEnded(value: unknown): value is Ended {
   return (
     isRecord(value) &&
     RESULTS.some((result) => result === value.result) &&
-    typeof value.message === "string"
+    isTold(value.message)
   );
 }
 
@@ -40,7 +41,8 @@ function isWorkStatus(value: unknown): value is WorkStatus {
     isRecord(value) &&
     typeof value.running === "boolean" &&
     typeof value.waiting === "boolean" &&
-    isStringArray(value.steps) &&
+    Array.isArray(value.steps) &&
+    value.steps.every(isTold) &&
     (value.ended === null || isEnded(value.ended))
   );
 }
@@ -72,6 +74,23 @@ export function startCurating(artworkId: string): Promise<WorkStatus> {
       body: JSON.stringify({ id: artworkId }),
     },
     isWorkStatus,
+  );
+}
+
+/** Have the Curator translate what a work lacks in a language, first in its queue. */
+export async function askForTranslation(
+  artworkId: string,
+  language: string,
+): Promise<void> {
+  await requestValidated(
+    "/api/translations/work",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: artworkId, language }),
+    },
+    (value): value is { waits: boolean } =>
+      isRecord(value) && typeof value.waits === "boolean",
   );
 }
 

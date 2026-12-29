@@ -159,7 +159,8 @@
 
   .frame-keep.edit-input {
     flex: none;
-    width: 110px;
+    width: auto;
+    min-width: 110px;
     margin: 0;
     font-size: 1rem;
   }

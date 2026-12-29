@@ -2,14 +2,16 @@ import { useId } from "react";
 import ConnectionBox from "@/components/ConnectionBox";
 import EditField from "@/components/EditField";
 import { ExternalIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
 import {
   ENGINES,
   isStored,
   TAVILY_KEY_PAGE,
   type WebSearch,
 } from "./api";
+import { messages } from "./messages";
 import type { WebConnection } from "./useWebConnection";
-import { connectionWords, SENDS } from "./words";
+import { connectionWords } from "./words";
 
 interface ConnectionFieldsProps {
   web: WebSearch;
@@ -21,16 +23,18 @@ export default function ConnectionFields({
   web,
   connection,
 }: ConnectionFieldsProps) {
+  const allWords = useMessages(messages);
+  const words = allWords.connection;
   const { engine, check, problem } = connection;
   const wordsId = useId();
   const groupName = useId();
   const isTavily = engine === "tavily";
-  const words = connectionWords(web, connection);
+  const state = connectionWords(web, connection, allWords);
   const stored = isStored(web, engine);
   return (
     <div className="key-steps web-connection">
-      <div className="segments" role="radiogroup" aria-label="Which search to use">
-        {ENGINES.map(({ id, name }) => (
+      <div className="segments" role="radiogroup" aria-label={words.choose}>
+        {ENGINES.map((id) => (
           <label key={id}>
             <input
               type="radio"
@@ -38,49 +42,46 @@ export default function ConnectionFields({
               checked={engine === id}
               onChange={() => connection.choose(id)}
             />
-            {name}
+            {words.engines[id]}
           </label>
         ))}
       </div>
       {isTavily ? (
         <ol>
           <li>
-            <span>
-              Sign up at Tavily, which is free and asks for no card, and copy
-              your API key.
-            </span>
+            <span>{words.signUp}</span>
             <a
               href={TAVILY_KEY_PAGE}
               className="button"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Get your key
+              <span>
+                {words.getKey((unseen) => (
+                  <span className="sr-only">{unseen}</span>
+                ))}
+              </span>
               <ExternalIcon className="size-3.5" />
-              <span className="sr-only">, opens in a new tab</span>
             </a>
           </li>
           <li>
-            <span>Paste it here.</span>
+            <span>{words.paste}</span>
           </li>
         </ol>
       ) : (
-        <p className="web-about">
-          SearXNG is a search engine that you run yourself. It costs nothing and
-          needs no key.
-        </p>
+        <p className="web-about">{words.aboutSearxng}</p>
       )}
       <EditField
         // Each service has a field of its own.
         key={engine}
-        label={isTavily ? "API key" : "Address"}
+        label={words.credential[engine]}
         origin={null}
         problem={problem}
       >
         {(control) => (
           <input
             {...control}
-            aria-invalid={control["aria-invalid"] || words.state === "trouble"}
+            aria-invalid={control["aria-invalid"] || state.state === "trouble"}
             aria-describedby={control["aria-describedby"] ?? wordsId}
             className="edit-input"
             // Browsers offer the user's saved passwords for a plain one.
@@ -92,7 +93,7 @@ export default function ConnectionFields({
             placeholder={
               isTavily
                 ? stored
-                  ? "A key is stored"
+                  ? words.keyStored
                   : undefined
                 : "http://192.168.1.20:8080"
             }
@@ -110,16 +111,16 @@ export default function ConnectionFields({
         )}
       </EditField>
       <ConnectionBox
-        {...words}
+        {...state}
         wordsId={wordsId}
         onTryAgain={check.state === "unknown" ? connection.tryAgain : undefined}
       />
       {stored && (
         <button type="button" className="text-link" onClick={connection.remove}>
-          {isTavily ? "Remove the stored key" : "Remove the stored address"}
+          {words.remove[engine]}
         </button>
       )}
-      <p className="edit-note source-note">{SENDS[engine]}</p>
+      <p className="edit-note source-note">{words.sends[engine]}</p>
     </div>
   );
 }

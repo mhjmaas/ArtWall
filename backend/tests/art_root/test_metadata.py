@@ -157,6 +157,7 @@ def test_empty_sidecar_values_fall_back_to_embedded_metadata(
     [
         "{not valid JSON",
         '{"title": 42, "artist": "Sidecar artist", "year": 2024}',
+        pytest.param("[" * 200_000, id="nested too deeply"),
     ],
 )
 def test_invalid_sidecar_is_reported_and_ignored(

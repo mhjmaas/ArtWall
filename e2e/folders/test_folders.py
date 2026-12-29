@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 from playwright.sync_api import Browser, Locator, Page, expect
@@ -10,6 +11,7 @@ from playwright.sync_api import Browser, Locator, Page, expect
 from pages.controls import expect_kind, press_kind
 from pages.detail import opened_artwork
 from pages.edit_form import button, open_form, stored
+from pages.language import speak, words_in
 from pages.setup import folder_row, holds, mark, open_folder, opened_setup, summary
 from support.files import make_image
 from support.folder_walls import PHONE, TABLET
@@ -37,6 +39,7 @@ def test_setup_opens_from_the_menu_with_the_folders(
                 "Your Frames",
                 "Curator’s model",
                 "Curator’s log",
+                "Language",
                 "Start over",
             ]
         )
@@ -187,3 +190,98 @@ def scan_and_reload(page: Page) -> None:
     assert page.request.post("/api/rescan").ok
     page.reload()
     folder_row(page, "Pictures").wait_for()
+
+
+def test_a_folder_that_is_gone_is_told_in_words(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_setup(browser, art_root, tmp_path / "data") as page:
+        shutil.rmtree(art_root / "Albums" / "Nested")
+        open_folder(page, "Albums")
+        assert page.request.post("/api/rescan").ok
+
+        mark(page, "Nested", "Art")
+
+        expect(page.get_by_role("alert")).to_have_text(
+            "The mark could not be saved. This folder is not in your art folder."
+        )
+
+
+def test_in_dutch_no_english_is_left(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """Only the names of the folders stay."""
+    with opened_setup(browser, art_root, tmp_path / "data") as page:
+        in_english = everything_said(page, "Show folders in Albums")
+        speak(page, "nl")
+
+        in_dutch = everything_said(page, "Mappen in Albums tonen")
+
+        assert in_english & in_dutch == {"Albums", "Nested"}
+        assert {
+            "Mappen",
+            "Wat kunst is, en wat niet",
+            "Wat er in elke map zit",
+            "Een map volgt de map eromheen, tot je hem zelf markeert.",
+            f"Alles in {art_root}",
+            "Wat er in Nested zit",
+            "Kunst, zoals de map eromheen",
+            "2 kunstwerken voor de Curator. 1 AI-afbeelding gaat nooit naar een model.",
+            (
+                "0 kunstwerken voor de Curator. 1 AI-afbeelding en 2 overige afbeeldingen"
+                " gaan nooit naar een model."
+            ),
+            (
+                "De markering kon niet worden opgeslagen. Deze map zit niet in je"
+                " kunstmap."
+            ),
+            "De mappen konden niet worden geladen. Het verzoek is mislukt (500).",
+        } <= in_dutch
+
+
+def everything_said(page: Page, show_folders: str) -> set[str]:
+    """Load the page, and return all words of the folders, for each kind and with
+    both errors."""
+    for folder in ("Albums", "Albums/Nested"):
+        unmarked = {"folder": folder, "kind": None}
+        assert page.request.put("/api/folders/mark", data=unmarked).ok
+    page.reload()
+    # Not what other features have in the same card.
+    panel = page.locator(
+        ".setup-title, .setup-hint, .folder-list, .folders-summary, .folders-problem"
+    )
+    pick = page.locator(".setup-pick[aria-current=page]")
+
+    def said() -> set[str]:
+        return set[str]().union(*(words_in(part) for part in (pick, *panel.all())))
+
+    def press(row: int, kind: int) -> None:
+        with page.expect_response("**/api/folders/mark"):
+            page.get_by_role("group").nth(row).get_by_role("button").nth(kind).click()
+        page.locator(".folder-list[aria-busy=false]").wait_for()
+
+    page.get_by_role("button", name=show_folders).click()
+    # The art root, Albums, and Nested, with art, AI images, and other.
+    press(1, 0)
+    found = said()
+    press(2, 1)
+    found |= said()
+    press(1, 2)
+    found |= said()
+    page.route(
+        "**/api/folders/mark",
+        lambda route: route.fulfill(
+            status=404,
+            json={"detail": {"code": "folder-not-there", "values": {"folder": "x"}}},
+        ),
+    )
+    press(1, 0)
+    expect(page.get_by_role("alert")).to_be_visible()
+    found |= said()
+    page.unroute("**/api/folders/mark")
+    page.route("**/api/folders", lambda route: route.fulfill(status=500, body=""))
+    page.reload()
+    expect(page.get_by_role("alert")).to_be_visible()
+    found |= said()
+    page.unroute("**/api/folders")
+    return found

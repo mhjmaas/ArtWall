@@ -5,14 +5,23 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from artwall.artworks.candidates import texts_to_keep
 from artwall.artworks.origins import Origin, OriginField
+from artwall.artworks.reasons import Reason, in_language
 from artwall.artworks.record import Candidate
-from artwall.catalog.curation import Value
-from artwall.curator.curating.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.catalog.saving.new_values import Value
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
+from artwall.curator.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.curator.writing import as_written
+from artwall.lookup.results.in_languages import (
+    artist_told,
+    descriptions_of,
+    titles_of,
+)
+from artwall.lookup.results.recent import FoundResult
 
 NOT_FOUND = (
     "There is no result with this reference in this task. A match must be a result"
@@ -51,8 +60,9 @@ def considered_in(
     workbench: Workbench, given: Iterable[str]
 ) -> tuple[tuple[Candidate, ...], str]:
     """Return the results that the Curator considered, each given as its reference with
-    why it is another work, without those that name none, and what to tell about
-    those."""
+    why it is another work. Those that name none are left out, and the other text tells
+    that."""
+    language = workbench.language
     results, unread = [], 0
     for text in given:
         # The reason can name another result.
@@ -63,16 +73,18 @@ def considered_in(
             unread += 1
             continue
         why = plain(text[:MAX_ACCEPTED].partition(found.reference)[2])
-        results.append(candidate(found, fitted(why.lstrip(" :–—-])"), MAX_REASON)))
+        why = fitted(as_written(why.lstrip(" :–—-])"), language), MAX_REASON)
+        results.append(candidate(found, in_language(why, language)))
     if not unread:
         return tuple(results), ""
     names, them = ("names", "it") if unread == 1 else ("name", "them")
     return tuple(results), LEFT_OUT.format(number=unread, names=names, them=them)
 
 
-def candidate(found: FoundResult, why: str = "") -> Candidate:
+def candidate(found: FoundResult, why: Reason | None = None) -> Candidate:
     """Return a result as the catalog keeps it, with why it is not the same work."""
     result = found.result
+    artist = artist_told(found, is_certain=True)
     return Candidate(
         source_id=found.source.id,
         source=found.source.name,
@@ -84,7 +96,13 @@ def candidate(found: FoundResult, why: str = "") -> Candidate:
         tags=result.tags,
         picture=result.picture,
         link=result.link,
-        why=why,
+        why=why or {},
         details_id=result.details_id,
         picture_not_shared=result.picture_not_shared,
+        titles=texts_to_keep(titles_of(found), found.origin_of("title")),
+        descriptions=texts_to_keep(
+            descriptions_of(found), found.origin_of("description")
+        ),
+        artist_names=texts_to_keep(artist.names, artist.origin) if artist else {},
+        artist_id=result.artist_id,
     )

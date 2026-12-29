@@ -15,8 +15,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
 from artwall.artworks.search_text import name_key
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.web import searxng, tavily
 from artwall.lookup.web.exceptions import (
     CreditsSpentError,
@@ -205,7 +205,7 @@ class WebSearch:
         limits = searxng.LIMITS if engine == "searxng" else tavily.LIMITS
         where = credential if engine == "searxng" else ""
         pacer = self._courtesy.pacer_of(f"web search: {engine} {where}", limits)
-        async with ServiceClient(name, pacer, priority) as client:
+        async with ServiceClient(engine, name, pacer, priority) as client:
             yield client
 
     def _engine(

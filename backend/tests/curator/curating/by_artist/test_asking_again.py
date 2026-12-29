@@ -68,7 +68,7 @@ def test_a_search_that_failed_is_tried_again_and_reaches_the_curator(
     assert (result["title"], result["same_picture"]) == (RIGHT_TITLE, True)
     after = details(client, winter)
     assert after["title"] == RIGHT_TITLE
-    assert "worth curating again" not in after["curators_notes"]
+    assert STILL_SILENT not in after["artwalls_notes"]
     assert museum_only.paths.count("/search") == 2
 
 
@@ -123,7 +123,7 @@ def test_after_a_match_nothing_is_asked_again_or_told(
     assert curated(client, winter)["result"] == "curated"
 
     assert museum.paths.count("/search") == 1
-    assert "did not answer" not in details(client, winter)["curators_notes"]
+    assert STILL_SILENT not in details(client, winter)["artwalls_notes"]
 
 
 def test_a_request_that_the_curator_repeated_itself_is_done(
@@ -223,4 +223,4 @@ def test_a_silent_source_is_asked_again_for_a_work_that_a_scan_gave_another_id(
 
     assert museum_only.paths.count("/search") == 2
     assert script.answers[1]["changed"] == [SILENT_AGAIN]
-    assert details(client, now)["curators_notes"].endswith(STILL_SILENT)
+    assert details(client, now)["artwalls_notes"] == [STILL_SILENT]

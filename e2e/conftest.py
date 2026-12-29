@@ -77,9 +77,15 @@ def searxng() -> Iterator[SearXNG]:
         yield searxng
 
 
-def hold_still(browser: Browser) -> None:
-    """Make the browser's new pages and contexts ask for reduced motion, and wait
-    at most WAIT_MS.
+PAGE_DEFAULTS = {"reduced_motion": "reduce", "locale": "en-GB"}
+
+
+def set_defaults(browser: Browser) -> None:
+    """Make the browser's new pages and contexts speak English, ask for reduced motion,
+    and wait at most WAIT_MS.
+
+    A new Artwall starts in the language of the browser, which would otherwise be that
+    of the computer. A test of that asks for another one with locale="nl-NL".
 
     Then the wall jumps and artworks open at once, and a test need not wait for
     movement. A test of the movement itself asks for it with
@@ -88,13 +94,13 @@ def hold_still(browser: Browser) -> None:
     make_page, make_context = browser.new_page, browser.new_context
 
     def new_page(*args: Any, **options: Any) -> Page:
-        options.setdefault("reduced_motion", "reduce")
+        options = PAGE_DEFAULTS | options
         page = make_page(*args, **options)
         page.context.set_default_timeout(WAIT_MS)
         return page
 
     def new_context(*args: Any, **options: Any) -> BrowserContext:
-        options.setdefault("reduced_motion", "reduce")
+        options = PAGE_DEFAULTS | options
         context = make_context(*args, **options)
         context.set_default_timeout(WAIT_MS)
         return context
@@ -112,7 +118,7 @@ def browser() -> Iterator[Browser]:
         except PlaywrightError as error:
             pytest.skip(f"Chromium is not available: {error}")
         else:
-            hold_still(browser)
+            set_defaults(browser)
             yield browser
             browser.close()
 
