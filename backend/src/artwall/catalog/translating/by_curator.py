@@ -19,7 +19,8 @@ from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.language import has_switched
 from artwall.catalog.texts.works import hold_back
 from artwall.catalog.translating import orders, queue, turns
-from artwall.catalog.translating.lacking import CanAsk, ToAsk, all_to_ask
+from artwall.catalog.translating.can_ask import CanAsk
+from artwall.catalog.translating.lacking import ToAsk, all_to_ask
 from artwall.catalog.translating.named import GivenName, LackingName
 from artwall.catalog.translating.names import (
     entries_known,

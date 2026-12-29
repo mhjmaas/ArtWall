@@ -9,7 +9,8 @@ from dataclasses import dataclass, field, replace
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.catalog.translating.lacking import CanAsk, ToAsk
+from artwall.catalog.translating.can_ask import CanAsk
+from artwall.catalog.translating.lacking import ToAsk
 from artwall.catalog.translating.queue import Translating
 from artwall.catalog.translating.saving import FoundArtist
 from artwall.catalog.translating.store import TranslationStore

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.lacking import CanAsk
+from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.orders import is_only_fetched
 from artwall.core.config import Settings
 from support.language_requests import speak

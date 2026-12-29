@@ -18,10 +18,10 @@ from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.texts.language import has_switched, shown_language
 from artwall.catalog.translating import orders, turns
 from artwall.catalog.translating.by_curator import CuratorsTranslations
+from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
     Among,
-    CanAsk,
     Lacking,
     count_lacking,
     count_works_lacking,

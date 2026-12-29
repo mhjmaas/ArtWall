@@ -9,7 +9,7 @@ from enum import IntEnum
 from typing import NamedTuple
 from urllib.parse import unquote
 
-from artwall.catalog.translating.lacking import CanAsk
+from artwall.catalog.translating.can_ask import CanAsk
 from artwall.lookup.sources.source import (
     RIJKSMUSEUM,
     RIJKSMUSEUM_ID,

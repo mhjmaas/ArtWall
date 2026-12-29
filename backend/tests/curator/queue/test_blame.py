@@ -12,7 +12,7 @@ import pytest
 
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.catalog.queue.store import CuratorQueueStore
-from artwall.catalog.translating.lacking import CanAsk
+from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.named import ListedKey
 from artwall.catalog.translating.names_queue import TranslatingNames, add_names
 from artwall.catalog.translating.orders import order_work

@@ -12,9 +12,9 @@ from typing import Literal
 
 from artwall.catalog.queue.places import CHOSEN, FIRST, next_added
 from artwall.catalog.translating import names_queue
+from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import (
     Among,
-    CanAsk,
     add_lacking_to_queue,
     all_to_ask,
     count_lacking,
