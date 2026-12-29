@@ -128,22 +128,33 @@ class KnownArtists:
         ]
 
 
+_OF_THE_ART = (
+    "SELECT artist_id, COUNT(*) AS works, MAX(origin IS 'user') AS by_a_user,"
+    " MIN(origin IS NULL AND read_from IS NOT NULL) AS only_in_file_names FROM ("
+    "SELECT artist_id, json_extract(origins, '$.fields.artist.type') AS origin,"
+    " json_extract(names_read, '$.artist') AS read_from,"
+    " id FROM artworks"
+    " WHERE kind = 'art' AND artist_id IS NOT NULL AND id != ?) AS artworks"
+    " WHERE origin IS NOT NULL OR read_from IS NULL"
+    f" OR read_from IN ({_FILES_IN_ART_FOLDERS})"
+    " GROUP BY artist_id"
+)
+"""The artists that the Curator may know, by all works of art but for one."""
+
+
+def ids_of_known_artists(connection: sqlite3.Connection) -> set[int]:
+    """Return the IDs of the artists of the art, as far as the Curator may know them."""
+    return {row["artist_id"] for row in connection.execute(_OF_THE_ART, ("",))}
+
+
 def read_known_artists(connection: sqlite3.Connection, without: str) -> KnownArtists:
     """Return the artists of the art but for one work.
 
     Of names that were only read from the names of files, the Curator may only know those
     in folders that count as art."""
     found = connection.execute(
-        "SELECT artist_id, name, works, by_a_user, only_in_file_names FROM ("
-        "SELECT artist_id, COUNT(*) AS works, MAX(origin IS 'user') AS by_a_user,"
-        " MIN(origin IS NULL AND read_from IS NOT NULL) AS only_in_file_names FROM ("
-        "SELECT artist_id, json_extract(origins, '$.fields.artist.type') AS origin,"
-        " json_extract(names_read, '$.artist') AS read_from,"
-        " id FROM artworks"
-        " WHERE kind = 'art' AND artist_id IS NOT NULL AND id != ?) AS artworks"
-        " WHERE origin IS NOT NULL OR read_from IS NULL"
-        f" OR read_from IN ({_FILES_IN_ART_FOLDERS})"
-        " GROUP BY artist_id) JOIN list_entries ON list_entries.id = artist_id"
+        "SELECT artist_id, name, works, by_a_user, only_in_file_names"
+        f" FROM ({_OF_THE_ART}) JOIN list_entries ON list_entries.id = artist_id"
         " ORDER BY works DESC, name",
         (without,),
     ).fetchall()

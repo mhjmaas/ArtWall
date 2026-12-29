@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from artwall.languages.words.parts import LanguageWords
+from artwall.languages.words.parts import LanguageWords, YearWords
 
 WORDS = LanguageWords(
     called="Italian",
@@ -59,10 +59,23 @@ WORDS = LanguageWords(
         "version": "versione",
     },
     numbering="numero, tavola",
+    years=YearWords(
+        decade="anni, decennio",
+        century="secolo, secoli",
+        in_a_year=(
+            "nel, dal, circa, anno, primavera, estate, autunno, inverno,"
+            " gennaio, febbraio, marzo, aprile, maggio, giugno, luglio, agosto,"
+            " settembre, ottobre, novembre, dicembre"
+        ),
+    ),
     without_description=(
         "voci correlate, note, fonti, bibliografia, altri progetti,"
         " collegamenti esterni, collegamento esterno"
     ),
     after_at_the_start="da",
     names_with_it_at_the_start="da Vinci",
+    folders=(
+        "altri, altro, arte, artisti, dipinti, foto, immagini, nuovo, opere,"
+        " privato, quadri, varie, vecchio"
+    ),
 )

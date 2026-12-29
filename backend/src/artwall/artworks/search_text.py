@@ -20,6 +20,8 @@ _PLAIN_LETTERS = str.maketrans(
 
 def searchable(text: str) -> str:
     """Return text without letter case or accents. The frontend has the same rule."""
+    if text.isascii():
+        return text.lower()  # Most are, and nothing else changes in them.
     letters = unicodedata.normalize("NFKD", text)
     if not letters.isascii():
         letters = "".join(

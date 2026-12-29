@@ -13,20 +13,25 @@ from artwall.languages.words.together import WORDS
 from artwall.lookup.results.found_text import shortened
 
 ABOUT_A_WORK = (
-    "Write all that the user reads in {language}, also when what you read is in"
-    " another language: the notes, your reasons, every new entry that you suggest, and a"
-    " description if there is one. A description reads like a label in a museum, {on_a_label}. The"
-    " notes are you talking to the user, {to_the_user}. {marks}"
+    "Write all that the user reads in {language}, also when what you read is in another"
+    " language: the notes, your reasons, every new entry that you suggest, and a"
+    " description if there is one. A description reads like a label in a museum,"
+    " {on_a_label}. The notes are you talking to the user, {to_the_user}. {marks}"
 )
 ABOUT_LISTS = (
     "Write the name of each new entry, the sentences, and the reasons in {language},"
     " also when what you read is in another language. When you talk to the user, do it"
     " {to_the_user}. {marks}"
 )
-TRANSLATE = (
+ONE_TEXT_TO_TRANSLATE = (
     "Translate the text below from {original} into {language}, for a label in a museum."
     " It has to read as if somebody wrote it in {language}, {on_a_label}. Leave nothing"
     " out, and add nothing. {marks}"
+)
+ABOUT_A_TRANSLATED_WORK = (
+    "A description reads like a label in a museum, {on_a_label}, unless the user wrote"
+    " it otherwise. The notes and the reasons are you talking to the user,"
+    " {to_the_user}. {marks}"
 )
 MARKS = "Put titles between {} and {}."
 MAX_SENTENCE = 100

@@ -122,6 +122,10 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
     "Werkt zonder afbeeldingen, omdat “Het kan afbeeldingen zien” niet lukte in de test",
   "pictures-not-tested":
     "Werkt zonder afbeeldingen, omdat het model niet getest kon worden",
+  "texts-translated": "De teksten vertaald",
+  "names-translated": "Namen vertaald",
+  "translation-refused":
+    "De vertaling kwam niet door de controle van Artwall, dus de Curator verbetert die",
   "lists-suggested": ({ styles, tags, collections }) =>
     `${all([
       counted(styles, { one: "stijl", other: "stijlen" }),

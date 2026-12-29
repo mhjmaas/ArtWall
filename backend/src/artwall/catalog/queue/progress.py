@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import get_args
 
 from artwall.artworks.record import CurationStatus
+from artwall.catalog.translating.queue import count_waiting
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,9 @@ class QueueProgress:
     # Art that is not curated and waits for nothing: all of it before the first
     # run, and later what the user can still add.
     more: int = 0
+    # Works that wait for the Curator to translate them, or that it translates now. They
+    # keep their status, so they are in no other number.
+    to_translate: int = 0
 
     @property
     def waiting(self) -> int:
@@ -51,4 +55,5 @@ def read_progress(connection: sqlite3.Connection) -> QueueProgress:
         paused=bool(paused),
         counts=counts,
         more=counts["not-curated"],
+        to_translate=count_waiting(connection),
     )

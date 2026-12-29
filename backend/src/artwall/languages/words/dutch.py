@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from artwall.languages.words.parts import LanguageWords, Writing
+from artwall.languages.words.parts import LanguageWords, Writing, YearWords
 
 WORDS = LanguageWords(
     called="Dutch",
@@ -51,14 +51,34 @@ WORDS = LanguageWords(
         "version": "versie",
     },
     numbering="nr, nummer",
+    years=YearWords(
+        decade="jaren",
+        century="eeuw, eeuwse, eeuwen",
+        in_a_year=(
+            "in, uit, sinds, sedert, circa, ca, anno, jaar, voorjaar, zomer,"
+            " najaar, herfst, winter, januari, februari, maart, april, mei,"
+            " juni, juli, augustus, september, oktober, november, december"
+        ),
+    ),
     without_description=(
         "zie ook, referenties, noten, voetnoten, noten en referenties, bronnen,"
         " bronnen en noten, bronnen en referenties, literatuur, bibliografie,"
         " externe links, externe link, externe koppelingen"
     ),
+    folders=(
+        "afbeelding, afbeeldingen, andere, bestanden, collectie, diversen,"
+        " foto, foto’s, kunst, kunstenaar, kunstenaars, map, muur, nieuw,"
+        " nieuwe, oud, oude, overig, overige, privé, schilderij, schilderijen,"
+        " verzameling, werk, werken"
+    ),
     writing=Writing(
         on_a_label="without “ik” or “je”",
         to_the_user="with “ik” and “je”, never “u”",
         marks=("“", "”"),
+        translating="vertaling, vertalingen, vertaald, vertaalde, vertaal, vertalen",
+        announcing=(
+            "hier is, hier volgt, hieronder, ik heb, ik, sorry,"
+            " helaas, opmerking, zoals gevraagd, natuurlijk, zeker"
+        ),
     ),
 )

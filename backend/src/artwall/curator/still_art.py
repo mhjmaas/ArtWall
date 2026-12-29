@@ -42,6 +42,13 @@ class OnlyArt(WrapperModel):
             raise NoArtworkError(work)
         if art.hides(workbench.told_works, workbench.told_folders):
             raise HiddenSinceError
+        translations = workbench.library.catalog.translations.by_curator
+        if translations.hides_entries(workbench.told_entries):
+            raise HiddenSinceError
+        for work, words in workbench.told_words.items():
+            # Such as notes that name a folder.
+            if art.forgot(work, words):
+                raise HiddenSinceError
         for without, names in workbench.told_artists.items():
             # An artist can be in the art only by a work that is hidden now.
             if not names <= art.artists(without).names:

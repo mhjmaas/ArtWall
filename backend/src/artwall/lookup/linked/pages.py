@@ -18,6 +18,7 @@ from artwall.lookup.sources.source import (
     Source,
     WikidataSites,
 )
+from artwall.lookup.wikidata.numbers import number_at_museum
 
 RIJKSMUSEUM_PAGES = "https://www.rijksmuseum.nl/en/collection/object/"
 
@@ -73,6 +74,16 @@ def item_in(link: str, sites: WikidataSites) -> str | None:
     """Return the item of Wikidata that a page is about by its address, or None."""
     page = re.fullmatch(rf"{re.escape(sites.wikidata)}/wiki/(Q[1-9]\d{{0,9}})", link)
     return page[1] if page else None
+
+
+def step_of(link: str, sites: WikidataSites) -> Step | None:
+    """Return the step in which the page of a match is asked for, or None when it leads
+    to no names."""
+    if item_in(link, sites) or article_in(link, sites):
+        return Step.ITEMS
+    if object_in(link):
+        return Step.RIJKSMUSEUM
+    return Step.NUMBERS if number_at_museum(link) else None
 
 
 class LinkedArticle(NamedTuple):

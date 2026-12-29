@@ -1,10 +1,11 @@
-"""Which years of a text a translation has to keep."""
+"""Which years of a text a translation has to keep. Whole texts are in
+tests/curator/translating/texts/."""
 
 from __future__ import annotations
 
 import pytest
 
-from artwall.languages.years import missing_years
+from artwall.languages.years import wrong_years
 
 
 @pytest.mark.parametrize(
@@ -27,12 +28,23 @@ from artwall.languages.years import missing_years
 def test_a_correct_translation_keeps_every_year(
     original: str, translation: str
 ) -> None:
-    assert missing_years(original, translation) == []
+    assert wrong_years(original, translation, "en", "nl").missing == []
 
 
 def test_a_year_that_was_left_out_or_changed_is_missing() -> None:
     original = "Begun in 1874, and finished in 1879. In 1874 it rained."
-    assert missing_years(original, "Begonnen in 1874.") == [1879]
-    assert missing_years(original, "Van 1847 tot 1879.") == [1874]
-    assert missing_years(original, "Lang geleden.") == [1874, 1879]
-    assert missing_years("In 1642—his best year.", "Zijn beste jaar.") == [1642]
+
+    def missing(translation: str) -> list[int]:
+        return wrong_years(original, translation, "en", "nl").missing
+
+    assert missing("Begonnen in 1874.") == [1879]
+    assert missing("Van 1847 tot 1879.") == [1874]
+    assert missing("Lang geleden.") == [1874, 1879]
+    one = wrong_years("In 1642—his best year.", "Zijn beste jaar.", "en", "nl")
+    assert one.missing == [1642]
+
+
+def test_a_year_that_only_the_translation_has_was_added() -> None:
+    found = wrong_years("Painted in 1642.", "Geschilderd in 1624.", "en", "nl")
+
+    assert found == ([1642], [1624])

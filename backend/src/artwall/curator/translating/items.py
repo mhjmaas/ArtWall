@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TypeVar
 
-from artwall.catalog.translating.orders import Turn
+from artwall.catalog.translating.turns import Turn
 from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.linked.items import (
     AT_ONCE,

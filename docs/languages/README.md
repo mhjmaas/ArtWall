@@ -14,10 +14,11 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger". They are with the small words, the next two, the headings on Wikipedia, and how to talk to the model in one file, such as `backend/src/artwall/languages/words/dutch.py` |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |
 | Words in titles | Articles and other small words that do not count, kinds of work such as "portrait" and "landscape", and what makes it another work, such as "study", "sketch", and "copy" |
-| Decades and centuries | How it writes them, such as "jaren 1880", because the check of the years leaves them out |
+| Decades and centuries | `years` in that file: the words before a number that is a decade, such as "jaren" in "jaren 1880", the word for a century, and what stands right before a single year, such as "in" and the months. The check of the years in a translation leaves decades and centuries out. Try them with sentences in `backend/tests/curator/translating/texts/` |
+| Names of folders | `folders`: what folders are often called, such as "other" and "new", which tells nothing about a hidden one |
 | Headings on Wikipedia | Those of parts without a description, such as "References" and "See also" |
 | Sorting | Its own order of letters, if that differs from English. In Swedish, Åkerman comes after Zorn. `backend/src/artwall/artworks/name_order.py` is the one place for it |
-| How to talk to the model | What the language is called in English, and in a few English words what a description does without, how somebody talks to the user, and the quotation marks: `called` and `writing` in that file. `backend/src/artwall/curator/writing.py` makes the one line for the model of it |
+| How to talk to the model | What the language is called in English, and in a few English words what a description does without, how somebody talks to the user, and the quotation marks, with the words by which a text tells about its own translation, such as "here is" and "translated": `called` and `writing` in that file. `backend/src/artwall/curator/writing.py` makes the one line for the model of it |
 
 Artwall compares titles and artists with the words of all languages together, because it often does not know which language a title is in. So these words are there for German, French, Spanish, and Italian too, although Artwall is not offered in them: files and sources have names in those languages. `languages/words/parts.py` tells what each part of the file is for, and `languages/words/together.py` lists the languages.
 

@@ -6,6 +6,8 @@ const { all, decimal, languageName, plural, timeLimit, titled } = dutch;
 export const curator: WordsOf<"curator"> = {
   "no-model": "Verbind eerst het model van de Curator.",
   "only-art-curated": "Alleen kunst wordt gecureerd.",
+  "only-curated-translated":
+    "Alleen kunst die de Curator of jij hebt bekeken, kan worden vertaald.",
   "curated-already": "De Curator is al bezig met dit werk.",
   "lists-suggested-already": "De Curator maakt al een voorstel voor lijsten.",
   "model-address-not-accepted":

@@ -1,0 +1,235 @@
+"""The works that the Curator translates, in the catalog's database: asking for one,
+what it lacks, and keeping what came of it."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+from typing import get_args
+
+from artwall.artworks.record import ArtworkRecord, WorkPart
+from artwall.artworks.texts import Texts, is_missing
+from artwall.artworks.work_texts import texts_of
+from artwall.catalog.known_art import read_known
+from artwall.catalog.lists.texts import read_texts
+from artwall.catalog.queries import find_row, read_artwork
+from artwall.catalog.schema import initialize_database
+from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.texts.language import has_switched
+from artwall.catalog.texts.works import hold_back
+from artwall.catalog.translating import orders, queue, turns
+from artwall.catalog.translating.lacking import CanAsk, ToAsk, all_to_ask
+from artwall.catalog.translating.names import (
+    GivenName,
+    LackingName,
+    entries_known,
+    entries_of_work,
+    keep_given_names,
+    names_lacking,
+)
+from artwall.catalog.translating.queue import Translating
+from artwall.catalog.translating.translated import (
+    SavedTranslation,
+    Translated,
+    keep_translated,
+)
+from artwall.core.database import connect_database
+from artwall.languages.offered import ENGLISH
+
+CAN_BE_ASKED_FOR = ("curated", "checked-by-you", "unable-to-match", "waiting")
+"""What the Curator or a user looked at. One of those that waits is curated first."""
+
+
+class NotTranslatedError(ValueError):
+    """Only art that was curated is translated."""
+
+
+class CuratorsTranslations:
+    """Reads and keeps the translations of single works."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
+        self.db_path = data_dir / "catalog.sqlite3"
+
+    @contextmanager
+    def _open(self, begin: str = "BEGIN IMMEDIATE") -> Iterator[sqlite3.Connection]:
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute(begin)
+            yield connection
+
+    def ask_for(self, artwork_id: str, language: str, can_ask: CanAsk) -> bool | None:
+        """Have the Curator translate a work, first in line, and return whether it waits
+        for that now: it does not when nothing is missing. None when it is unknown.
+        Raises NotTranslatedError. Open pages follow it with the new snapshot."""
+        with self._open() as connection:
+            row = find_row(connection, artwork_id)
+            if row is None:
+                return None
+            if row["kind"] != "art" or row["curation_status"] not in CAN_BE_ASKED_FOR:
+                raise NotTranslatedError(artwork_id)
+            record = read_artwork(connection, row["id"])
+            if record is None or not _lacks(
+                connection, row["number"], record, language
+            ):
+                return False
+            orders.order_work(connection, row["number"], language, can_ask)
+            advance_snapshot(connection)
+            return True
+
+    def state_of(self, record: ArtworkRecord) -> dict[str, bool]:
+        """Tell whether a work lacks anything in the language in which it shows, whether
+        that is offered to be translated, and whether it waits for that. What waits to
+        be curated gets the language by that.
+
+        Somebody who only ever used English is offered nothing, although a work can have
+        a text in another language alone."""
+        with self._open("BEGIN") as connection:
+            row = find_row(connection, record.id)
+            if (
+                row is None
+                or row["kind"] != "art"
+                or row["curation_status"] not in CAN_BE_ASKED_FOR
+            ):
+                return {"is_missing": False, "is_offered": False, "waits": False}
+            work, language = row["number"], record.shown_in
+            is_missing = row["curation_status"] != "waiting" and _lacks(
+                connection, work, record, language
+            )
+            uses_others = language != ENGLISH or has_switched(connection)
+            return {
+                "is_missing": is_missing,
+                "is_offered": is_missing and uses_others,
+                "waits": queue.waits(connection, work, language),
+            }
+
+    def names_lacking(self, one: Translating) -> list[LackingName]:
+        """Return the names that the entries of a work lack, without that of an artist
+        whom the Curator may not know, or for whom a source did not answer."""
+        with self._open("BEGIN") as connection:
+            record = read_artwork(connection, one.artwork_id)
+            if record is None:
+                return []
+            lacking = _names_lacking(connection, one.work, record, one.language)
+            if _was_silent(connection, one):
+                lacking = [name for name in lacking if name.kind != "artist"]
+            return lacking
+
+    def names_lacking_among(
+        self, language: str, entry_ids: Collection[int]
+    ) -> list[LackingName]:
+        """Return the names in a language that entries lack, whichever works have them,
+        without those that the Curator may not hear of."""
+        with self._open("BEGIN") as connection:
+            known = entries_known(connection, entry_ids)
+            return names_lacking(
+                connection, language, [one for one in entry_ids if one in known]
+            )
+
+    def hides_entries(self, entry_ids: Collection[int]) -> bool:
+        """Tell whether the Curator may not hear of any of these entries any more."""
+        if not entry_ids:
+            return False
+        with self._open("BEGIN") as connection:
+            return not entries_known(connection, entry_ids).issuperset(entry_ids)
+
+    def names_of_entries(self, artwork_id: str) -> list[Texts]:
+        """Return the names in every language of the style, tags, and collections of a
+        work."""
+        with self._open("BEGIN") as connection:
+            row = find_row(connection, artwork_id)
+            if row is None:
+                return []
+            others = [
+                one
+                for one in entries_of_work(connection, row["number"])
+                if one != row["artist_id"]
+            ]
+            return [texts.names for texts in read_texts(connection, others).values()]
+
+    def keep_names(self, one: Translating, given: Sequence[GivenName]) -> bool:
+        """Keep what the Curator calls entries, and return whether anything changed."""
+        with self._open() as connection:
+            return keep_given_names(connection, one.language, given)
+
+    def keep(
+        self, one: Translating, translated: Translated, hidden: Collection[WorkPart]
+    ) -> SavedTranslation:
+        """Save the translations of a work without a new snapshot, and that the Curator
+        may not hear of some of its texts."""
+        with self._open() as connection:
+            saved = keep_translated(connection, one.work, one.language, translated)
+            if saved.is_there:
+                for part in hidden:
+                    hold_back(connection, one.work, part)
+            return saved
+
+    def still_to_ask(self, one: Translating, can_ask: CanAsk) -> list[ToAsk]:
+        """Return what no source answered yet about the names of a work."""
+        with self._open("BEGIN") as connection:
+            return all_to_ask(connection, one.language, can_ask, [one.work])
+
+    def note_silent(self, one: Translating, source: str | None) -> None:
+        """Keep that a source did not answer about a work, or that all did."""
+        with self._open() as connection:
+            if source is not None:
+                turns.note_unanswered(connection, [one.work], one.language, source)
+                return
+            connection.execute(
+                "DELETE FROM names_unanswered WHERE work = ? AND language = ?",
+                (one.work, one.language),
+            )
+
+    def release(self, one: Translating) -> None:
+        """Let a busy work wait again, without counting a try."""
+        with self._open() as connection:
+            queue.release(connection, one)
+
+    def failed(self, one: Translating) -> bool:
+        """Count a failed try of a busy work, and return whether it left the queue."""
+        with self._open() as connection:
+            return queue.note_failed_try(connection, one)
+
+    def done(self, one: Translating) -> None:
+        """Take a work out of the queue that needs nothing more."""
+        with self._open() as connection:
+            queue.leave(connection, one.language, [one.work])
+
+    def leave_without_model(self) -> None:
+        """Take out all that waits for the Curator."""
+        with self._open() as connection:
+            queue.leave_without_model(connection)
+
+
+def _lacks(
+    connection: sqlite3.Connection, work: int, record: ArtworkRecord, language: str
+) -> bool:
+    parts: tuple[WorkPart, ...] = get_args(WorkPart)
+    return any(is_missing(texts_of(record, part), language) for part in parts) or bool(
+        _names_lacking(connection, work, record, language)
+    )
+
+
+def _names_lacking(
+    connection: sqlite3.Connection, work: int, record: ArtworkRecord, language: str
+) -> list[LackingName]:
+    lacking = names_lacking(connection, language, entries_of_work(connection, work))
+    if lacking:
+        known_entries = entries_known(connection, [one.entry_id for one in lacking])
+        lacking = [one for one in lacking if one.entry_id in known_entries]
+    if any(one.kind == "artist" for one in lacking):
+        [known] = read_known(connection, [record.id]) or [record]
+        if known.artist != record.artist:
+            # Only the name of a file that is hidden tells who it is.
+            lacking = [one for one in lacking if one.kind != "artist"]
+    return lacking
+
+
+def _was_silent(connection: sqlite3.Connection, one: Translating) -> bool:
+    row = connection.execute(
+        "SELECT 1 FROM names_unanswered WHERE work = ? AND language = ?",
+        (one.work, one.language),
+    ).fetchone()
+    return row is not None

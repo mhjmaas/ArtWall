@@ -11,11 +11,19 @@ logger = logging.getLogger(__name__)
 
 class LimitedRate:
     """Do the work at once when asked, and then at most once in every period: what
-    is asked for meanwhile is done together at the end of the period."""
+    is asked for meanwhile is done together at the end of the period. Work that is owed
+    is asked for again when it fails."""
 
-    def __init__(self, work: Callable[[], Awaitable[None]], seconds: float) -> None:
+    def __init__(
+        self,
+        work: Callable[[], Awaitable[None]],
+        seconds: float,
+        *,
+        is_owed: bool = False,
+    ) -> None:
         self._work = work
         self._seconds = seconds
+        self._is_owed = is_owed
         self._asked = False
         self._running: asyncio.Task[None] | None = None
 
@@ -33,6 +41,7 @@ class LimitedRate:
                     await self._work()
                 except Exception:  # The next time may work; the log tells why.
                     logger.exception("Work at a limited rate failed")
+                    self._asked |= self._is_owed
                 await asyncio.sleep(self._seconds)
         finally:
             self._running = None

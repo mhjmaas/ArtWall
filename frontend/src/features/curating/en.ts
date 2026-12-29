@@ -1,7 +1,7 @@
 import { english } from "@/lib/language/writing";
 import type { OriginField } from "./originField";
 
-const { counted, number } = english;
+const { counted, languageName, number } = english;
 
 const works = (count: number) =>
   counted(count, { one: "work", other: "works" });
@@ -43,6 +43,12 @@ export const en = {
         ? `The Curator is looking at this work… ${step}`
         : "The Curator is looking at this work…",
     notStarted: (why: string) => `The Curator could not start. ${why}`,
+    /** For a work that lacks something in the language of Artwall, given as a code. */
+    translate: (language: string) => `Translate to ${languageName(language)}`,
+    /** In the place of that, after pressing it. */
+    waitsForTranslation: "Waits for its translation",
+    notAskedFor: (why: string) =>
+      `The translation could not be asked for. ${why}`,
   },
   /** Who gave the values of a work, and which. */
   origins: {

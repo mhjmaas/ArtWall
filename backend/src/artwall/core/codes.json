@@ -173,6 +173,7 @@
   "curator": {
     "no-model": {},
     "only-art-curated": {},
+    "only-curated-translated": {},
     "curated-already": {},
     "lists-suggested-already": {},
     "model-address-not-accepted": {},
@@ -276,6 +277,9 @@
     "pictures-switched-off": {},
     "pictures-missed-in-test": {},
     "pictures-not-tested": {},
+    "texts-translated": {},
+    "names-translated": {},
+    "translation-refused": {},
     "lists-suggested": { "styles": 52, "tags": 96, "collections": 12 }
   },
   "curator-failures": {

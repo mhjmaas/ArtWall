@@ -2,30 +2,34 @@
 
 A work of art can also be in folders with other pictures or without a mark. The Curator
 gets the names of files in folders that count as art alone, and no title, artist, or
-year from the name of another file. Its searches use no more than that either, because
-finding a work by a hidden name confirms that name.
+year from the name of another file. What it wrote itself before is left out when it
+names something that is hidden now (hidden_names.py). Its searches use no more than that
+either, because finding a work by a hidden name confirms that name.
 """
 
 from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.texts import Texts
+from artwall.artworks.work_reasons import curators_words
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition, all_of
 from artwall.catalog.folder_marks import OWN_KIND
+from artwall.catalog.hidden_names import read_hidden_names, without_hidden_names
 from artwall.catalog.known_art import (
     artists_known,
     by_what_it_knows,
     marks_of_folders,
     narrowed_art,
     read_known,
+    read_with_known,
 )
 from artwall.catalog.known_to_curator import files_told_by
 from artwall.catalog.lists.artists.known_names import (
@@ -62,6 +66,7 @@ class CuratorsArt:
         self.db_path = data_dir / "catalog.sqlite3"
         self._saved_searches = saved_searches
         self._narrowed = SnapshotCache(narrowed_art)
+        self._hidden = SnapshotCache(read_hidden_names)
 
     def find(self, artwork_id: str) -> ArtworkRecord | None:
         """Return a work, also by an Artwork ID that it had before, or None when there
@@ -72,7 +77,7 @@ class CuratorsArt:
             row = find_row(connection, artwork_id)
             if row is None or row["kind"] != "art":
                 return None
-            [found] = read_known(connection, [row["id"]])
+            [found] = self._as_told(connection, [row["id"]])
             return with_artist_names(connection, found)
 
     def page(self, limit: int, offset: int, filters: ActiveFilters) -> ArtPage:
@@ -93,9 +98,25 @@ class CuratorsArt:
             )
             rows = select_page(connection, matching, limit, offset)
             return ArtPage(
-                read_known(connection, [row["id"] for row in rows]),
+                self._as_told(connection, [row["id"] for row in rows]),
                 summarize_matches(connection, matching).count,
             )
+
+    def _as_told(
+        self, connection: sqlite3.Connection, ids: Sequence[str]
+    ) -> list[ArtworkRecord]:
+        """Return works of art with only what may be told of them, also in what the
+        Curator wrote about them before."""
+        return [
+            without_hidden_names(record, known, lambda: self._hidden.read(connection))
+            for record, known in read_with_known(connection, ids)
+        ]
+
+    def forgot(self, artwork_id: str, words: Collection[str]) -> bool:
+        """Tell whether the Curator may not hear of some of its own words about a work
+        any more, which were among its notes and reasons before."""
+        known = self.find(artwork_id)
+        return known is None or not curators_words(known).issuperset(words)
 
     def hides(
         self, works: Mapping[str, Collection[str]], folders: Collection[str]
@@ -145,12 +166,13 @@ class CuratorsArt:
 def _kinds(
     connection: sqlite3.Connection, artwork_ids: Iterable[str]
 ) -> dict[str, str]:
-    """Return the kinds of works by their IDs, or by former ones, also of missing ones."""
+    """Return the kinds of works by their IDs, or by former ones, also of missing
+    ones."""
     ids = list(artwork_ids)
     kinds = dict(
         connection.execute(
-            "SELECT id, kind FROM artworks WHERE id IN (SELECT value FROM json_each(:ids))"
-            " UNION ALL SELECT id, kind FROM missing_artworks"
+            "SELECT id, kind FROM artworks WHERE id IN (SELECT value FROM"
+            " json_each(:ids)) UNION ALL SELECT id, kind FROM missing_artworks"
             " WHERE id IN (SELECT value FROM json_each(:ids))",
             {"ids": json.dumps(ids)},
         ).fetchall()

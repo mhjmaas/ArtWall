@@ -40,11 +40,13 @@ Names = Annotated[list[Words], Field(max_length=20)]
 ArtworkId = Annotated[str, Field(max_length=2_000)]
 
 
-def saw(workbench: Workbench, records: Iterable[ArtworkRecord]) -> None:
+def saw(
+    workbench: Workbench, records: Iterable[ArtworkRecord], *, with_notes: bool = False
+) -> None:
     """Keep that the task has seen these works, for a task that has to see most, and that
-    its model hears of them."""
+    its model hears of them, and of the Curator's notes on them when told so."""
     records = list(records)
-    workbench.tells_of(records)
+    workbench.tells_of(records, with_notes=with_notes)
     for record in records:
         workbench.seen[record.id] = art_folders_of(record)
 
@@ -147,7 +149,7 @@ async def _art(workbench: Workbench, artwork_id: str) -> ArtworkRecord:
     record = await run_in_threadpool(find, artwork_id)
     if record is None:
         raise RefusedError(NOT_THERE, NO_ART)
-    workbench.tells_of([record])
+    workbench.tells_of([record], with_notes=False)
     return record
 
 
@@ -184,7 +186,7 @@ async def read_work(workbench: Workbench, artwork_id: str) -> Answer:
     """Read a work of art, as the tool does."""
     workbench.doing(told("reading-details"))
     record = await _art(workbench, artwork_id)
-    saw(workbench, [record])
+    saw(workbench, [record], with_notes=True)
     value = {
         "id": record.id,
         **places_of(record),

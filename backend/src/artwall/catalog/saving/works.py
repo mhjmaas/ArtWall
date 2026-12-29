@@ -35,6 +35,7 @@ from artwall.catalog.saving.edit import (
     spelled_as_listed,
 )
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.texts.works import hold_nothing_back
 from artwall.catalog.translating.asked import note_asked
 from artwall.core.codes import ToldCode
 from artwall.languages.offered import OFFERED
@@ -90,6 +91,8 @@ def save_edit(
     add_to_lists(connection, record)
     update_record(connection, record)
     settled = keep_edited_artist(connection, record, edit)
+    if "kind" in edit.changes:
+        hold_nothing_back(connection)
     advance_snapshot(connection)
     tidy(connection, record.id)
     saved = read_artwork(connection, record.id)

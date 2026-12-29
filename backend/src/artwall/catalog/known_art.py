@@ -32,9 +32,17 @@ def read_known(
     connection: sqlite3.Connection, ids: Sequence[str]
 ) -> list[ArtworkRecord]:
     """Return works of art by their IDs, with only what the Curator may know."""
+    return [known for _, known in read_with_known(connection, ids)]
+
+
+def read_with_known(
+    connection: sqlite3.Connection, ids: Sequence[str]
+) -> list[tuple[ArtworkRecord, ArtworkRecord]]:
+    """Return the same works, each as it is stored and as the Curator may know it."""
     mark_in = marks_of_folders(connection)
     return [
-        known_to_curator(record, mark_in) for record in read_artworks(connection, ids)
+        (record, known_to_curator(record, mark_in))
+        for record in read_artworks(connection, ids)
     ]
 
 

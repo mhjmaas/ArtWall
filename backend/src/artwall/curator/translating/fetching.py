@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.catalog.translating.lacking import CanAsk
-from artwall.catalog.translating.orders import Turn
+from artwall.catalog.translating.lacking import CanAsk, ToAsk
+from artwall.catalog.translating.queue import Translating
 from artwall.catalog.translating.saving import FoundArtist
 from artwall.catalog.translating.store import TranslationStore
+from artwall.catalog.translating.turns import Turn
 from artwall.curator.translating.items import Told, names_of_turn
 from artwall.curator.translating.settling import found_names
 from artwall.lookup.asking.client import BeforeAsking, SourceClient
@@ -21,8 +22,9 @@ from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError
 from artwall.lookup.in_wikidata import artist_in_wikidata
 from artwall.lookup.linked.items import AT_ONCE
-from artwall.lookup.linked.pages import STEPS_OF, Step, can_ask, could_ask
+from artwall.lookup.linked.pages import STEPS_OF, Step, can_ask, could_ask, step_of
 from artwall.lookup.linked.rijksmuseum import work_on_page
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.sources.source import Source
 from artwall.lookup.sources.store import SourceStore, UnreadableSourcesError
 
@@ -53,6 +55,8 @@ class Fetched:
     """The works for which it did not, by their numbers."""
     went_wrong: list[int] = field(default_factory=list)
     """Those with which something else went wrong, which the log tells."""
+    told: Mapping[str, SourceResult] = field(default_factory=dict)
+    """What is on the pages of matches, by their addresses."""
 
     def fail(self, works: Iterable[int], error: Exception) -> None:
         """Keep that something went wrong with some works."""
@@ -62,6 +66,18 @@ class Fetched:
         else:
             logger.error("Fetching the names of a work failed", exc_info=error)
             self.went_wrong += works
+
+
+@dataclass(frozen=True)
+class OnceMore:
+    """What came of asking about a work when the Curator is to translate it."""
+
+    on_pages: Mapping[str, tuple[Source, SourceResult]] = field(default_factory=dict)
+    """What is on the pages of its matches, by their addresses, with who was asked."""
+    silent: str | None = None
+    """The name of a source that did not answer now either."""
+    has_saved: bool = False
+    """Something that was told is saved."""
 
 
 class Fetching:
@@ -138,6 +154,42 @@ class Fetching:
             )
             return await self._keep(turn, source, told)
 
+    async def once_more(self, one: Translating, links: Sequence[str]) -> OnceMore:
+        """Ask for a work what no source answered yet, and what is on the pages of its
+        matches, because those have titles in more languages than a work keeps. Raises
+        one of ENDS_THE_TURN, and UnreadableSourcesError."""
+
+        def to_ask() -> tuple[list[ToAsk], list[Source]]:
+            sites, sources = self._courtesy.wikidata, self._sources.list()
+            left = self._store.by_curator.still_to_ask(one, self.can_ask())
+            asked = {ask.link for ask in left}
+            steps = {link: step_of(link, sites) for link in links if link not in asked}
+            pages = [
+                ToAsk(one.work, step, link)
+                for link, step in steps.items()
+                if step is not None
+            ]
+            return [*left, *pages], [source for source in sources if source.enabled]
+
+        asks, sources = await run_in_threadpool(to_ask)
+        on_pages: dict[str, tuple[Source, SourceResult]] = {}
+        silent = None
+        has_saved = False
+        for ask in asks:
+            source = next(
+                (it for it in sources if ask.step in STEPS_OF.get(it.id, ())), None
+            )
+            if source is None:
+                continue
+            fetched = await self.fetch(Turn(one.language, (ask,)), source)
+            has_saved |= fetched.changed
+            if fetched.unanswered:
+                silent = source.name
+            for link, result in fetched.told.items():
+                on_pages[link] = (source, result)
+        await run_in_threadpool(self._store.by_curator.note_silent, one, silent)
+        return OnceMore(on_pages, silent, has_saved)
+
     async def _alone(
         self, turn: Turn, ask: Callable[[], Awaitable[Fetched]]
     ) -> Fetched:
@@ -161,7 +213,7 @@ class Fetching:
 
     async def _keep(self, turn: Turn, source: Source, told: Told) -> Fetched:
         """Save what was told, and keep what went wrong."""
-        fetched = Fetched(has_answer=told.has_answer)
+        fetched = Fetched(has_answer=told.has_answer, told=told.works)
         found = [
             replace(
                 found_names(

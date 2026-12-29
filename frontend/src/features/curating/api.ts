@@ -77,6 +77,23 @@ export function startCurating(artworkId: string): Promise<WorkStatus> {
   );
 }
 
+/** Have the Curator translate what a work lacks in a language, first in its queue. */
+export async function askForTranslation(
+  artworkId: string,
+  language: string,
+): Promise<void> {
+  await requestValidated(
+    "/api/translations/work",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: artworkId, language }),
+    },
+    (value): value is { waits: boolean } =>
+      isRecord(value) && typeof value.waits === "boolean",
+  );
+}
+
 /** Load everything about a work, as the Curator left it. */
 export function requestWork(
   artworkId: string,

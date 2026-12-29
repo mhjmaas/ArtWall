@@ -56,6 +56,31 @@ An order for translations gets works from before a switch what they lack in one 
 - **Requests keep the pace of the source** and wait for those of a user, as the Curator's do. WikiArt itself is not asked, so its hour stays free.
 - **Open walls follow** at most every 10 seconds, and at the end. Works are saved 50 at a time, which holds up an edit for some 10 to 20 ms.
 
+### Translating a work
+
+**Translate to Dutch** in the notes has the Curator translate one work. The sources are asked for its names first, as above, but only once, and not when they are switched off. Then it waits for its turn in [the Curator's queue](#its-queue), and what it lacks is looked up then (`curator/translating/work.py`).
+
+1. **The sources once more.** What did not answer is asked again. For a missing title, Artwall searches the sources that can have the language. A result counts only when it is by the same artist and Artwall recognizes the picture. A work that is Unable to match is not searched for, because that would be looking for a match again. While a source does not answer, the title and the artist keep showing as they did, and the Curator makes nothing up.
+2. **The names** of its artist, style, tags, and collections that are missing, in one task (`names.py`). An artist never gets a longer name: "Rembrandt" does not become "Rembrandt van Rijn". When somebody else has the name already, the artist keeps the one that they have, because two people never become one by a translation.
+3. **The title, the description, and the notes with their short reasons**, in a task with one tool. The model gets those texts, every title that the source has, and what the artist, the work, and its entries are called in the language. It gets the picture only for a title without a description.
+
+- **It translates from a text that is not outdated:** first one that a user typed, then the English one, then any other. When a language is not known, Artwall tells it by the small words of the text, and otherwise asks the Curator once. A text that is in the language already needs nothing else.
+- **Each text is kept by itself**, so a good title stays when the description fails. The Curator hears what is wrong with a text, and can correct it in the same task. Once nothing is left, the model is not asked again, so most works take one request, and one more when a name is missing.
+- **A title** goes by the rules of [a match](#what-a-work-is-called), and proves nothing about which work it is.
+- **What is there when it is saved decides:** what a user typed or cleared meanwhile stays. When the original is another text by then, the work has another turn, which is no failed try.
+- **It changes nothing else.** The status, the match, and "What it did" stay, because those tell how the match was found.
+- **When it fails** three times, the work leaves the queue as it is, and can be asked for again. While the model does not answer, it waits, and no try counts. Without a model, nothing stays waiting. A work that is marked as an AI image or another picture leaves the queue too.
+- **A note that names something hidden** is not translated, and neither is a title that only the name of a hidden file tells. The catalog keeps that (`held_back` in `artwork_texts`), so that nobody is asked to have it translated. When a folder or a work gets another kind, all of them count again.
+
+**What Artwall checks** of a description, the notes, and each reason (`curator/translating/checking.py`):
+
+- It has letters, and not only a word such as "null". It has no JSON, markup, or Markdown that the original lacks, no name of a language before it, and does not tell about the translation. Other remarks of the model are not found.
+- It is in the language, as a whole and in each longer sentence. Words in a third language that the original has too, such as an inscription, may stay.
+- It is at least half and at most twice as long as the original. A text of a few words can be somewhat longer, but not shorter. A Chinese or Japanese sign counts as several letters.
+- It has the same single years, and no others. A decade, a century, and a range can be written in several ways, so they are left out (`languages/years.py`), and so are a year in a title, sizes, amounts, and a number of things. The words for that are with each language.
+
+`backend/tests/curator/translating/texts/` has translations that are good and that are not, also from languages that Artwall is not offered in. In doubt a text is kept: one that is refused although it is good gets worse by correcting it.
+
 ## Scanning
 
 Artwall scans when it starts, when files change, and on **Rescan art**. A change to only a sidecar file does not start a scan.
@@ -337,6 +362,15 @@ What is the same for every work comes first in the request, and the ID of the wo
 
 A request repeats all that was said before it, so Artwall looks at the art again right before every request (`curator/still_art.py`). When the work that a task is about is no art any more, the task stops, and nothing is saved. When something else is hidden by now that the model was told, such as the folder of a copy that a user marked as AI images, or a work that a suggestion of the lists looked at, the task forgets everything and starts again, within the same time. It starts ten times at most, and then ends with that as the reason. For that, a task notes which works, files, folders, and artists its model hears of (`Workbench.tells_of`). Whatever reads the catalog for the Curator gets it from the library each time (`Library.catalog`), which in a trial is a copy that follows the user's.
 
+**What the Curator wrote itself before is looked at too**, because its notes and its short reasons are about your art: from before you marked a folder, they can name that folder, or an artist who is only in AI images and other pictures by now. `catalog/hidden_names.py` is the one place for that, for every task that reads a work. It looks for these, in any letter case and without accents:
+
+- the names of hidden folders. Numbers alone do not count, and neither do words that folders are often called, such as "other" and "new", which each language brings, nor a folder with the name of an artist of your art, unless the folder around it is named too
+- the artists without a work that the Curator may know, by the whole name in either order, and by the last name when no artist of your art has that word in theirs
+- the titles and file names of hidden pictures, with three words that say something, between quotation marks of any style, or with the ending of the file. A title of one or two words without quotation marks is not found, because an ordinary sentence has those too
+- what the names of the hidden files of the work itself tell
+
+A note or a reason with any of them is not told, and stays with the work as it is. The list is made once for each snapshot, which takes about 0.6 seconds with 35,000 works of art and 15,000 hidden ones. Whatever a task tells of works, folders, entries, and those notes is noted, so that hiding any of it starts the task again.
+
 When web search is on and there are searches left, a task that looks at the details gets three more tools. While it is off, its instructions, its tools, and what they answer are the same as without web search.
 
 - **Search the web**, only after the sources, and after WikiArt when that can be asked. The model is told to begin with the artist and the title. When none of its searches had the name of the artist as Artwall knows it, and Artwall recognized the work in nothing, the answer has the words to search for next, as long as there are searches left. It returns up to 10 leads, those with the same picture first. Artwall compares at most 40 pictures for 20 seconds, and at most 6 of a page. Icons, logos, and SVG and GIF files are left out.
@@ -416,13 +450,14 @@ Before there were codes, the catalog had the English sentences. The upgrade made
 
 ### Its queue
 
-The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose or added, then the rest in the order of the wall. **Works at the same time** says how many run at once.
+The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again or to translate go first, then those that a user chose or added, then the rest in the order of the wall. **Works at the same time** says how many run at once.
 
 - **The model does not answer:** the queue waits, and tries again every minute.
 - **A task fails:** it is tried three times. Then the work is "Unable to match", or keeps the match that it had. Its notes stay, with the reason below them until a run succeeds. When the picture of a work without a match changes, the work waits again, because the Curator may have seen a damaged one.
 - **WikiArt's hour is used up:** the Curator goes on without it, with Wikipedia and the web. A match that Artwall confirmed is saved, unless it is from WikiArt itself and still lacks its details. Otherwise nothing is saved, and the work waits until WikiArt can be asked and is then curated again, while the others go on. That is no failed try. When only WikiArt is on, the model is not even asked. When WikiArt said itself that its limit is reached, one small request finds out for all works that wait whether it answers again. Which works wait is not kept: after a restart, each is tried once more.
 - **The web searches of the month are used up:** the queue goes on without them. Below the notes of a work without a match stands that it is worth curating again.
 - **Curating again** replaces only what came from the file, a source, or the Curator, and only with something better.
+- **Translating** shares all of this, but it has entries of its own (`catalog/translating/queue.py`), because an entry for curating replaces the status of a work. A work is never curated and translated at the same time: `catalog/queue/taking.py` takes the next works of both. One that waits for both is curated first, and then only gets what is still missing.
 
 ### Its log
 

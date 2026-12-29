@@ -17,6 +17,8 @@ Added:
 - After you switch to another language, Artwall offers to fetch the titles and artists that your
   sources know in it, for the works that you had before. That needs no model for the Curator. The
   offer is under "Language" in Settings, and never changes what you typed.
+- **Translate to Dutch** in the Curator's notes on a work has the Curator translate its title,
+  description, and notes, with the names that it lacks. What you typed stays.
 - When Artwall is not in English, **Test the model** also has the Curator's model translate a
   made-up text, and shows both, so that you can tell whether it writes well. It only advises.
 - The first-time setup of a new Artwall asks for the language first. The language of Home
@@ -86,6 +88,8 @@ Changed:
 
 Fixed:
 
+- The Curator's model no longer hears notes from before you marked a folder as AI images or
+  other pictures, when they name that folder or an artist who is only there.
 - A tag or collection that you took off an artwork no longer comes back after you rename it or
   combine it with another one.
 - "Favorites" no longer breaks in the middle of the word in the narrow column of the matches.

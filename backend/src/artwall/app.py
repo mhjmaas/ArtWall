@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from functools import partial
+from typing import Any
 
 import httpx
 from fastapi import FastAPI
@@ -37,7 +38,7 @@ from artwall.curator.lists.router import create_proposing_router
 from artwall.curator.log import CuratorLog
 from artwall.curator.model.connection import Limits
 from artwall.curator.model.settings import environment_connection
-from artwall.curator.model.store import ModelStore
+from artwall.curator.model.store import ModelStore, UnreadableModelError
 from artwall.curator.model.trial import try_model
 from artwall.curator.queue.router import create_queue_router
 from artwall.curator.queue.runner import CuratorQueue
@@ -48,6 +49,7 @@ from artwall.curator.router import (
 from artwall.curator.translating.fetching import Fetching
 from artwall.curator.translating.router import create_translating_router
 from artwall.curator.translating.runner import TranslationOrders
+from artwall.curator.translating.work import Translate
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
 from artwall.deleting.router import create_deleting_router
@@ -189,9 +191,12 @@ def create_app(
         try_out=None if connect else partial(try_model, limits=model_limits),
     )
     proposing = ListProposing(curator)
+    fetching = Fetching(catalog.translations, sources, courtesy)
+    translate = Translate(curator, fetching)
     queue = CuratorQueue(
         catalog,
         partial(curate_work, curator),
+        translate=translate,
         connected=curator.connected,
         at_once=curator.at_once,
         on_changed=follow_edit,
@@ -201,9 +206,28 @@ def create_app(
 
     translating = TranslationOrders(
         catalog,
-        Fetching(catalog.translations, sources, courtesy),
+        fetching,
+        connected=curator.connected,
         on_changed=follow_edit,
+        on_curators_turn=queue.notice,
     )
+
+    def has_model() -> bool:
+        try:
+            return curator.connected()
+        except (OSError, UnreadableModelError):
+            return False  # Settings tells what is wrong.
+
+    def public_detail(record: ArtworkRecord) -> dict[str, Any]:
+        """Serialize a work with what can be translated of it, into the language in
+        which it shows."""
+        state = catalog.translations.by_curator.state_of(record)
+        translation = {
+            **state,
+            # Only the Curator can, so there is nothing to press without its model.
+            "is_offered": state["is_offered"] and has_model(),
+        }
+        return {**public_artwork_detail(record), "translation": translation}
 
     def follow_added(work: ArtworkRecord) -> None:
         """Follow a picture that was added, which the first-time setup tells about."""
@@ -290,12 +314,10 @@ def create_app(
     app.include_router(create_thumbnail_router(catalog, thumbnails))
     app.include_router(create_scan_router(scan_manager, follow_art))
     app.include_router(create_deleting_router(deleter, follow_delete))
-    app.include_router(create_wall_router(catalog))
+    app.include_router(create_wall_router(catalog, public_detail))
+    app.include_router(create_edit_router(catalog, public_detail, follow_edit, recent))
     app.include_router(
-        create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
-    )
-    app.include_router(
-        create_adding_router(pictures_to_add, saving, recognizer, public_artwork_detail)
+        create_adding_router(pictures_to_add, saving, recognizer, public_detail)
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     app.include_router(

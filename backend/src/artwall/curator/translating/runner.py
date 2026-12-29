@@ -17,9 +17,10 @@ from typing import Any
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.orders import Turn
+from artwall.catalog.translating.turns import Turn
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.status_feed import Status, StatusFeed
+from artwall.curator.exceptions import NoArtworkError, NoModelError
 from artwall.curator.translating.fetching import ChangedMeanwhileError, Fetching
 from artwall.curator.translating.schemas import told_about
 from artwall.lookup.sources.source import Source
@@ -43,12 +44,20 @@ class TranslationOrders:
     """One for as long as Artwall runs."""
 
     def __init__(
-        self, catalog: Catalog, fetching: Fetching, *, on_changed: Callable[[], None]
+        self,
+        catalog: Catalog,
+        fetching: Fetching,
+        *,
+        connected: Callable[[], bool],
+        on_changed: Callable[[], None],
+        on_curators_turn: Callable[[], None],
     ) -> None:
         self._catalog = catalog
         self._store = catalog.translations
         self._fetching = fetching
+        self._connected = connected
         self._on_changed = on_changed
+        self._on_curators_turn = on_curators_turn
         self._feed = StatusFeed()
         self._telling = LimitedRate(self._tell, TELL_SECONDS)
         self._wanted = asyncio.Event()
@@ -85,6 +94,24 @@ class TranslationOrders:
         )
         self._wanted.set()
         return await self._told()
+
+    async def order_work(self, artwork_id: str, language: str) -> bool:
+        """Have the Curator translate one work, first in its line, and return whether it
+        waits for that now. Its names come from the sources first. Raises NoModelError,
+        NoArtworkError, and NotTranslatedError."""
+        if not await run_in_threadpool(self._connected):
+            raise NoModelError
+        waits = await run_in_threadpool(
+            lambda: self._store.by_curator.ask_for(
+                artwork_id, language, self._fetching.can_ask()
+            )
+        )
+        if waits is None:
+            raise NoArtworkError(artwork_id)
+        if waits:
+            await run_in_threadpool(self._on_changed)
+            self._wanted.set()
+        return waits
 
     async def stop(self) -> dict[str, Any]:
         """Stop every order, also in the middle of a request. When the catalog cannot
@@ -167,6 +194,7 @@ class TranslationOrders:
         """Take the next turn, or wait until there is one."""
         self._wanted.clear()
         following = await run_in_threadpool(self._fetching.next_turn)
+        self._on_curators_turn()
         if following is not None:
             await self._take_turn(*following)
             self._telling.ask()

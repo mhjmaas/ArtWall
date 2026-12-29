@@ -48,6 +48,26 @@ class Writing:
     """How somebody talks to the user: "with “I” and “you”"."""
     marks: tuple[str, str]
     """The quotation marks before and after a title or somebody's words."""
+    translating: str
+    """The words that a text has when it tells about its own translation."""
+    announcing: str
+    """How a sentence starts that announces something, or says that it cannot be done:
+    "here is", "I cannot"."""
+
+
+@dataclass(frozen=True)
+class YearWords:
+    """The words by which a number of four digits in a text is a single year, or is
+    not."""
+
+    decade: str
+    """Before a year that stands for ten: "jaren", as in "de jaren 1880". Empty when
+    only the end of the number tells it, as in "the 1880s"."""
+    century: str
+    """The word for a hundred years."""
+    in_a_year: str
+    """What stands right before a single year, such as "in" and the months. Not what can
+    stand before a number of things as well, such as "of" and "about"."""
 
 
 @dataclass(frozen=True)
@@ -87,6 +107,7 @@ class LanguageWords:
     versions: Mapping[Version, str]
     numbering: str
     """Before the number of a work, which tells as little as that."""
+    years: YearWords
     without_description: str
     """The headings on Wikipedia of sections that only list pages and books."""
     after_at_the_start: str = ""
@@ -95,5 +116,9 @@ class LanguageWords:
     as "da Cortona", so it only tells an artist from one whose name is without it."""
     names_with_it_at_the_start: str = ""
     """How such a name of a well-known artist starts, who stays himself."""
+    folders: str = ""
+    """What folders are often called, such as "other" and "new", by which a text tells
+    nothing about one. Any other name of a hidden folder in a note keeps that note from
+    the Curator's model."""
     writing: Writing | None = None
     """Only for a language that Artwall is offered in."""

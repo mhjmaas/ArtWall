@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-
-from fastapi.concurrency import run_in_threadpool
+from functools import partial
 
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
+from artwall.core.busy_database import once_free
 from artwall.core.codes import told
 from artwall.curator.curating.work import NOT_THERE, WorkResult
 from artwall.curator.queue.now import Now
@@ -84,21 +84,21 @@ class CuratingWorks:
         else:
             now.wikiart_wait.remove(frozenset({artwork_id}))
         if result.result in ("lost", "no-model", "waits"):
-            await run_in_threadpool(self._queue.release, artwork_id)
+            await once_free(partial(self._queue.release, artwork_id))
             return failed, True
-        record = await run_in_threadpool(self._catalog.find, artwork_id)
+        record = await once_free(partial(self._catalog.find, artwork_id))
         if record is None or result.result == "gone":
-            await run_in_threadpool(self._queue.leave, artwork_id)
+            await once_free(partial(self._queue.leave, artwork_id))
             message = NOT_THERE if record is None else result.message
             return {"result": "failed", "message": message}, False
         reason = None
         if result.result == "failed":
             reason = GAVE_UP[result.failure or "error"]
-            if not await run_in_threadpool(self._queue.failed, artwork_id, reason):
+            if not await once_free(partial(self._queue.failed, artwork_id, reason)):
                 message = told("tries-again", why=result.message)
                 return {"result": "failed", "message": message}, True
             result = WorkResult("unable-to-match", told("no-match-found"))
-            record = await run_in_threadpool(self._catalog.find, artwork_id)
+            record = await once_free(partial(self._catalog.find, artwork_id))
         now.pace.count(artwork_id)
         if record is not None:
             now.finished.appendleft(Finished(record, reason))

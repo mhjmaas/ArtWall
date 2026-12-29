@@ -2,16 +2,19 @@ import { useId, useState } from "react";
 import type { Artwork } from "@/lib/api";
 import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
 import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { inPlainWords, keptWords } from "@/lib/told";
 import { messages, type CuratingWords } from "./messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
+import type { Translating } from "./useTranslating";
 
 interface CuratorNotesProps {
   artwork: Artwork | CompleteArtwork;
   curating: Curating;
+  translating: Translating;
   /** Open the lookup with what the Curator considered. Null while it cannot. */
   onLookItUp: (() => void) | null;
 }
@@ -71,12 +74,15 @@ function NotesBody({
   id,
   artwork,
   curating,
+  translating,
   onLookItUp,
 }: CuratorNotesProps & { id: string; artwork: CompleteArtwork }) {
   const { notes, origins } = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const langOf = useLangOf();
-  const { status, problem } = curating;
+  const { served } = useLanguage();
+  const { status } = curating;
+  const problem = curating.problem ?? translating.problem;
   const unmatched = artwork.curation_status === "unable-to-match";
   const said = artwork.artwalls_notes;
   // Why the Curator gave up says enough where it wrote nothing.
@@ -177,6 +183,20 @@ function NotesBody({
               {notes.curateAgain}
             </button>
           ))}
+        {translating.asking || artwork.translation.waits ? (
+          <span className="curator-waiting">{notes.waitsForTranslation}</span>
+        ) : (
+          artwork.translation.is_offered &&
+          !running && (
+            <button
+              type="button"
+              className="text-link"
+              onClick={translating.start}
+            >
+              {notes.translate(served)}
+            </button>
+          )
+        )}
       </div>
       {/* Always there, so that a new text in it is announced. */}
       <p role="status" className="curator-progress">

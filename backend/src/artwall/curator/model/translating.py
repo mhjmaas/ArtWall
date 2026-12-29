@@ -17,10 +17,10 @@ from artwall.core.codes import ToldCode, told
 from artwall.curator.model.examples import EXAMPLE_TEXT
 from artwall.curator.model.problems import FAILURES
 from artwall.curator.texts import MAX_ACCEPTED, fitted, plain
-from artwall.curator.writing import TRANSLATE, told_about
+from artwall.curator.writing import ONE_TEXT_TO_TRANSLATE, told_about
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 from artwall.languages.telling import stray_in, written_in
-from artwall.languages.years import missing_years
+from artwall.languages.years import wrong_years
 
 # No test needs more than a few requests; a model that keeps asking does not pass.
 FEW_REQUESTS = UsageLimits(request_limit=4)
@@ -86,7 +86,7 @@ async def _translated(model: Model, language: str) -> str:
         saved.append(text)
         return "Saved."
 
-    told_how = told_about(TRANSLATE, language, original=ENGLISH)
+    told_how = told_about(ONE_TEXT_TO_TRANSLATE, language, original=ENGLISH)
     try:
         await agent.run(
             f"{told_how} {_SAVE}\n\n{EXAMPLE_TEXT}", usage_limits=FEW_REQUESTS
@@ -102,6 +102,6 @@ def _wrong_with(text: str, language: str) -> ToldCode | None:
         return told("translation-not-saved")
     if stray := stray_in(text, language):
         return told("translation-in-another-language", language=stray.language)
-    if years := missing_years(EXAMPLE_TEXT, text):
+    if years := wrong_years(EXAMPLE_TEXT, text, ENGLISH, language).missing:
         return told("translation-without-years", years=years)
     return None

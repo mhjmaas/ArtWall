@@ -8,6 +8,7 @@ from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_reasons import curators_words
 from artwall.catalog.known_to_curator import files_told_by
 from artwall.catalog.store import Catalog
 from artwall.core.codes import ToldCode
@@ -37,8 +38,8 @@ class Library:
     """Everything the tools read. They change nothing."""
 
     open_catalog: Callable[[], Catalog]
-    """Returns the catalog as it is now. A trial reads a copy, which is another one after
-    the user changed something."""
+    """Returns the catalog as it is now. A trial reads a copy, which is another one
+    after the user changed something."""
     thumbnails: ThumbnailStore
     sources: SourceStore
     courtesy: Courtesy
@@ -106,6 +107,11 @@ class Workbench:
     # The names of artists that it told as those of the art, by the work without which
     # they were looked for.
     told_artists: dict[str, set[str]] = field(default_factory=dict)
+    # The artists, styles, tags, and collections that it told by themselves, by the IDs
+    # of their entries.
+    told_entries: set[int] = field(default_factory=set)
+    # Its own words from before that it told, about each work.
+    told_words: dict[str, set[str]] = field(default_factory=dict)
     # Whether pictures go to the model.
     sees_pictures: bool = False
     # The pictures that tools gave for the model, by the ID of the work of art or
@@ -137,11 +143,19 @@ class Workbench:
     web: WebTask = field(default_factory=WebTask)
     _tools_running: int = 0
 
-    def tells_of(self, records: Iterable[ArtworkRecord]) -> None:
-        """Note that the model is to hear of these works, as the Curator knows them."""
+    def tells_of(self, records: Iterable[ArtworkRecord], *, with_notes: bool) -> None:
+        """Note that the model is to hear of these works, as the Curator knows them, and
+        whether also of what the Curator wrote about them: its notes and reasons."""
         for record in records:
             files = self.told_works.setdefault(record.id, set())
             files |= files_told_by(record)
+            if with_notes and (words := curators_words(record)):
+                self.told_words[record.id] = words
+
+    def tells_of_entries(self, entry_ids: Iterable[int]) -> None:
+        """Note that the model is to hear of these artists, styles, tags, or
+        collections by themselves, whatever works have them."""
+        self.told_entries.update(entry_ids)
 
     def tells_of_folders(self, folders: Iterable[str]) -> None:
         """Note that the model is to hear of these folders."""

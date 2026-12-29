@@ -6,17 +6,12 @@ import json
 import sqlite3
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
 
 from artwall.artworks.record import CurationStatus
+from artwall.catalog.queue.places import PLACES, REST, Place, next_added
 from artwall.catalog.saving.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
+from artwall.catalog.translating.queue import leave_when_no_art
 
-Place = Literal["first", "chosen", "rest"]
-
-# Where works go in the queue: first the works that a user asked to curate again,
-# then those that a user chose, then the rest in the order of the wall.
-FIRST, CHOSEN, REST = 0, 1, 2
-PLACES: dict[Place, int] = {"first": FIRST, "chosen": CHOSEN, "rest": REST}
 # A work has a value that came from a source. The Curator left none on a work that it did
 # not curate, so there a user took it from a lookup.
 _HAS_FOUND = (
@@ -57,13 +52,7 @@ def add(
     of it is looked at, and only in the first place does a user ask for that again.
     """
     rank = PLACES[place]
-    # The rest goes in the order of the wall alone.
-    added = 0
-    if rank != REST:
-        added = connection.execute(
-            "SELECT coalesce(max(added), 0) + 1 FROM curator_queue WHERE place = ?",
-            (rank,),
-        ).fetchone()[0]
+    added = next_added(connection, rank)
     count = 0
     for artwork_id in artwork_ids:
         art = connection.execute(
@@ -133,36 +122,6 @@ def add_not_curated(connection: sqlite3.Connection) -> int:
         " WHERE id IN (SELECT artwork_id FROM curator_queue)"
     )
     return cursor.rowcount
-
-
-def take(
-    connection: sqlite3.Connection, most: int, leave_out: Collection[str] = ()
-) -> list[Queued]:
-    """Mark the next works that are not busy as busy, and return them in order,
-    without some that wait for something else."""
-    taken = [
-        Queued(
-            artwork_id,
-            EVERYTHING if choices is None else from_words(json.loads(choices)),
-            tries,
-        )
-        for artwork_id, choices, tries in connection.execute(
-            """
-            SELECT q.artwork_id, q.choices, q.tries FROM curator_queue AS q
-            JOIN artworks AS a ON a.id = q.artwork_id
-            WHERE q.busy = 0
-                AND q.artwork_id NOT IN (SELECT value FROM json_each(?))
-            ORDER BY q.place, q.added, a.catalog_order
-            LIMIT ?
-            """,
-            (json.dumps(list(leave_out)), most),
-        )
-    ]
-    connection.executemany(
-        "UPDATE curator_queue SET busy = 1 WHERE artwork_id = ?",
-        [(work.artwork_id,) for work in taken],
-    )
-    return taken
 
 
 def still_waiting(
@@ -271,7 +230,8 @@ def _has_status(
 
 
 def tidy(connection: sqlite3.Connection, artwork_id: str | None = None) -> None:
-    """Keep only art that waits in the queue, of all works or of one.
+    """Keep only art that waits in the queue, of all works or of one, also in that for
+    translations.
 
     Works that are gone, no art any more, or that a user checked leave it, and a
     work that waited and is no art any more is Not curated again, without a match.
@@ -289,3 +249,4 @@ def tidy(connection: sqlite3.Connection, artwork_id: str | None = None) -> None:
         f" AND curation_status = 'waiting'){only}",
         {"id": artwork_id},
     )
+    leave_when_no_art(connection, artwork_id)

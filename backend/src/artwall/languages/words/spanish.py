@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from artwall.languages.words.parts import LanguageWords
+from artwall.languages.words.parts import LanguageWords, YearWords
 
 WORDS = LanguageWords(
     called="Spanish",
@@ -57,9 +57,22 @@ WORDS = LanguageWords(
         "version": "versión",
     },
     numbering="número, lámina",
+    years=YearWords(
+        decade="años, década de, decenio de",
+        century="siglo, siglos",
+        in_a_year=(
+            "en, desde, circa, anno, año, enero de, febrero de, marzo de, abril"
+            " de, mayo de, junio de, julio de, agosto de, septiembre de, octubre"
+            " de, noviembre de, diciembre de"
+        ),
+    ),
     without_description=(
         "véase también, referencias, notas, notas y referencias,"
         " referencias y notas, fuentes, bibliografía, enlaces externos,"
         " enlace externo"
+    ),
+    folders=(
+        "arte, artistas, cuadros, fotos, imágenes, nuevo, obras, otros,"
+        " pinturas, privado, varios, viejo"
     ),
 )

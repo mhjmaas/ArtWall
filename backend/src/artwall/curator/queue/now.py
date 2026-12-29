@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import deque
 
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.queue import Translating
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import Finished
@@ -24,6 +25,8 @@ class Now:
         self.model_wait = ModelWait(retry_seconds)
         self.works = Works()
         self.busy: dict[str, Busy] = {}
+        # The works that it translates, which its page does not tell of yet.
+        self.translating: set[Translating] = set()
         self.finished: deque[Finished] = deque(maxlen=FINISHED_SHOWN)
         self.pace = Pace()
         # The language that the titles of those above are in.

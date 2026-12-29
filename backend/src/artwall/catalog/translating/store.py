@@ -12,14 +12,15 @@ from pathlib import Path
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.texts.language import has_switched, shown_language
-from artwall.catalog.translating import orders
+from artwall.catalog.translating import orders, turns
+from artwall.catalog.translating.by_curator import CuratorsTranslations
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
     CanAsk,
     Lacking,
     count_lacking,
 )
-from artwall.catalog.translating.orders import Order, Turn
+from artwall.catalog.translating.orders import Order
 from artwall.catalog.translating.saving import (
     FoundArtist,
     FoundNames,
@@ -27,6 +28,7 @@ from artwall.catalog.translating.saving import (
     save_found_artist,
     save_found_names,
 )
+from artwall.catalog.translating.turns import Turn
 from artwall.core.database import connect_database
 
 
@@ -48,6 +50,7 @@ class TranslationStore:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
+        self.by_curator = CuratorsTranslations(data_dir)
         self._lock = threading.Lock()
         self._counted: tuple[object, Lacking] | None = None
         # Goes up once an order starts or ends, which changes what can be asked without
@@ -105,7 +108,7 @@ class TranslationStore:
         self._changes += 1
 
     def has_orders(self) -> bool:
-        """Tell whether any order is not done."""
+        """Tell whether any order is not done, or any work waits for a source."""
         with self._reading() as connection:
             return orders.has_orders(connection)
 
@@ -114,7 +117,7 @@ class TranslationStore:
         be asked now. Could_ask is what can be asked with every source on."""
         with self._writing() as connection:
             had_orders = orders.has_orders(connection)
-            turn = orders.next_turn(connection, can_ask, could_ask, most)
+            turn = turns.next_turn(connection, can_ask, could_ask, most)
             has_ended = had_orders and not orders.has_orders(connection)
         if has_ended:
             self._changes += 1
@@ -137,7 +140,7 @@ class TranslationStore:
         """Return the artist of the one work of a turn, by the name that shows in the
         language of the order, or None when they have one in it by now."""
         with self._reading() as connection:
-            return orders.artist_of(connection, turn)
+            return turns.artist_of(connection, turn)
 
     def keep_names(self, found: Sequence[FoundNames]) -> SavedNames:
         """Save what sources tell about works, without a new snapshot."""
@@ -161,7 +164,7 @@ class TranslationStore:
         """Keep that some works were asked for in vain, by the source that did not
         answer, or None when something else went wrong."""
         with self._writing() as connection:
-            orders.note_failed(
+            turns.note_failed(
                 connection,
                 language,
                 works,

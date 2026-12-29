@@ -12,14 +12,19 @@ import sqlite3
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from artwall.artworks.origins import origin_from, origin_text
-from artwall.artworks.record import ArtworkRecord, StoredPart
+from artwall.artworks.record import ArtworkRecord, StoredPart, WorkPart
 from artwall.artworks.texts import Text, Texts
 from artwall.artworks.work_texts import STORED_PARTS, Shown, shown_of, texts_of
 from artwall.catalog.texts.language import shown_language
 
 WorkTexts = Mapping[StoredPart, Texts]
-_COLUMNS = "work, part, language, text, origin, made_from, outdated, kept, from_name"
-_INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_COLUMNS = (
+    "work, part, language, text, origin, made_from, outdated, kept, from_name,"
+    " held_back"
+)
+_INSERT = (
+    f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
 
 
 def read_texts(
@@ -42,9 +47,8 @@ def read_texts(
         " WHERE work IN (SELECT value FROM json_each(?))",
         (json.dumps(list(found)),),
     ):
-        outdated, kept, from_name = map(bool, marks)
         found[work][part][language] = Text(
-            text, origin_from(origin), made_from, outdated, kept, from_name
+            text, origin_from(origin), made_from, *map(bool, marks)
         )
     return found
 
@@ -114,6 +118,21 @@ def replace_texts(
     connection.executemany(_INSERT, _rows_of(number, texts))
 
 
+def hold_back(connection: sqlite3.Connection, number: int, part: WorkPart) -> None:
+    """Keep that the Curator may not hear of what a work has of a detail, so that nobody
+    is asked to have it translated."""
+    connection.execute(
+        "UPDATE artwork_texts SET held_back = 1 WHERE work = ? AND part = ?",
+        (number, part),
+    )
+
+
+def hold_nothing_back(connection: sqlite3.Connection) -> None:
+    """Let the Curator look at every text again, because something else is hidden from
+    it now."""
+    connection.execute("UPDATE artwork_texts SET held_back = 0 WHERE held_back")
+
+
 def copy_texts(
     connection: sqlite3.Connection, copied: Sequence[tuple[int, int]]
 ) -> None:
@@ -140,4 +159,5 @@ def _rows_of(number: int, texts: WorkTexts) -> Iterator[tuple[object, ...]]:
                 one.outdated,
                 one.kept,
                 one.from_name,
+                one.held_back,
             )

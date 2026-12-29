@@ -9,6 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
+from artwall.catalog.store import Catalog
+from artwall.catalog.translating.lacking import CanAsk
 from artwall.core.config import Settings
 from support.language_requests import speak
 from support.recorded_catalog import put_back, recorded
@@ -41,3 +43,17 @@ def test_one_that_was_in_another_language_was_switched_to_it(
     with TestClient(create_app(recorded_settings)) as client:
         told = client.get("/api/translations").json()
         assert (told["language"], told["is_offered"]) == ("nl", True)
+
+
+def test_an_order_that_waited_goes_on_for_the_sources_alone(
+    recorded_settings: Settings,
+) -> None:
+    """Since structure 26, the Curator translates too, for whoever asks for that."""
+    data_dir = recorded_settings.data_dir
+    put_back(25, data_dir)
+    catalog = Catalog(data_dir)
+
+    [waiting] = catalog.translations.read(CanAsk()).orders
+
+    assert (waiting.language, waiting.works, waiting.done) == ("nl", 2, 1)
+    assert catalog.queue.progress().to_translate == 0

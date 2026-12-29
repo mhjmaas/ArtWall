@@ -26,6 +26,9 @@ class Text:
     and did not translate it."""
     from_name: bool = False
     """It is a title that is only the name of a file, for want of a better one."""
+    held_back: bool = False
+    """The Curator may not hear of it, so nobody is asked to have it translated. That is
+    for a text that names something hidden, until something else is hidden."""
 
 
 Texts = Mapping[str, Text]
@@ -59,19 +62,39 @@ def text_to_go_by(texts: Texts, chosen: str) -> str:
 def is_missing(texts: Texts, language: str) -> bool:
     """Tell whether something has a text, but none in this language, or only an outdated
     one. Where a user cleared it, it is not missing, and the name of a file is no text.
-    Neither is an outdated one: nothing good can be made from it. So what is only there
+    Neither is an outdated one: nothing good can be made from it, or one that is held
+    back. So what is only there
     in one language is never missing in it. One whose language is not known counts as
     English, which it nearly always was while Artwall was only in that. The catalog
     counts works by the same rule, in translating/lacking.py."""
     own = texts.get(language)
     if own is not None and not own.outdated:
         return False
-    there = {
-        one
-        for one, text in texts.items()
-        if text.text and not text.from_name and not text.outdated
-    }
+    there = {one for one, text in texts.items() if can_be_translated(text)}
     return bool(there) and not (language == ENGLISH and NOT_KNOWN in there)
+
+
+def can_be_translated(text: Text) -> bool:
+    """Tell whether another text can be made from this one."""
+    is_new = not text.outdated and not text.held_back
+    return bool(text.text) and not text.from_name and is_new
+
+
+def text_to_translate(texts: Texts, language: str) -> tuple[str, Text] | None:
+    """Return the text from which the one that is missing in a language is made, with
+    its own language: first one that a user typed, then the English one, then any
+    other."""
+    if not is_missing(texts, language):
+        return None
+
+    def order(one: str) -> tuple[bool | str, ...]:
+        is_translated = texts[one].made_from is not None
+        by_user = texts[one].origin.type == "user"
+        return not by_user, one != ENGLISH, one == NOT_KNOWN, is_translated, one
+
+    usable = [one for one, text in texts.items() if can_be_translated(text)]
+    first = min(usable, key=order, default=None)
+    return None if first is None else (first, texts[first])
 
 
 def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
@@ -84,9 +107,9 @@ def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
 
 
 def with_language_told(texts: Texts, language: str) -> dict[str, Text]:
-    """Return the texts once somebody told the language of the one for which that was not
-    known, with what was made from it. When there is one in that language already, both
-    stay as they are, unless the Curator made that of this very text."""
+    """Return the texts once somebody told the language of the one for which that was
+    not known, with what was made from it. When there is one in that language already,
+    both stay as they are, unless the Curator made that of this very text."""
     there = texts.get(language)
     is_taken = there is not None and there.text and not _gives_way(there, NOT_KNOWN)
     if NOT_KNOWN not in texts or is_taken:
@@ -104,8 +127,8 @@ def in_languages_of_sidecars(
     texts: Texts, languages_of: Callable[[str], Sequence[str]]
 ) -> dict[str, Text]:
     """Return the texts with those from a file in the language that a sidecar tells of
-    these words. Languages_of returns all that sidecars tell of some words, first the one
-    that goes before the others.
+    these words. Languages_of returns all that sidecars tell of some words, first the
+    one that goes before the others.
 
     A text that has one of them stays there, so that two sidecars that disagree do not
     move it with every scan. So does one whose place somebody else's text has, or a user

@@ -3,6 +3,7 @@ what can filter it, an artwork's place in it, random work, and Favorites."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Annotated, Any
 
@@ -10,6 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.exceptions import AfterNotOnWallError
 from artwall.catalog.filters.active import ActiveFilters
 from artwall.catalog.filters.collections import InvalidCollectionFilter
@@ -22,7 +24,6 @@ from artwall.wall.dependencies import active_filters
 from artwall.wall.pages import (
     options_payload,
     page_payload,
-    public_artwork_detail,
     random_payload,
     titles_payload,
 )
@@ -37,10 +38,12 @@ class FavoriteInput(BaseModel):
     favorite: bool
 
 
-def create_wall_router(catalog: Catalog) -> APIRouter:
-    """Build the routes of the wall. An artwork's details come last, because their
-    address takes any path under /api/art/, so include this router after the others
-    that read one."""
+def create_wall_router(
+    catalog: Catalog, public_detail: Callable[[ArtworkRecord], dict[str, Any]]
+) -> APIRouter:
+    """Build the routes of the wall. Public_detail tells everything about an artwork. An
+    artwork's details come last, because their address takes any path under /api/art/,
+    so include this router after the others that read one."""
     router = APIRouter()
 
     @router.put("/api/art/{artwork_id:path}/favorite")
@@ -48,7 +51,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         record = catalog.set_favorite(artwork_id, payload.favorite)
         if record is None:
             raise refused(404, "artwork-not-found")
-        return public_artwork_detail(record)
+        return public_detail(record)
 
     @router.get("/api/art")
     def list_artwork(
@@ -133,6 +136,6 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         record = catalog.get(artwork_id, language)
         if record is None:
             raise refused(404, "artwork-not-found")
-        return public_artwork_detail(record)
+        return public_detail(record)
 
     return router

@@ -3,6 +3,7 @@ the Curator curate the artwork again."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,6 +11,9 @@ from typing import Any
 
 from playwright.sync_api import Browser, Locator, Page
 
+from artwall.artworks.origins import Origin
+from artwall.catalog.saving.curation import Curation
+from artwall.catalog.store import Catalog
 from pages.curator_model import connect_seeing
 from pages.lookup_panel import use_sources
 from pages.wall import artwork_link, wait_for_artwork
@@ -20,6 +24,7 @@ from support.museum_pictures import PICTURE_PATH, picture
 from support.server import running_server
 
 NOTES = "Curator’s notes"
+NOTES_IN_DUTCH = "Notities van de Curator"
 # Another work of the museum, which is not the same as the sunset.
 BLUE_ROOM = {**BEDROOM, "id": 100, "title": "The Blue Room", "image_id": "100/blue"}
 SEARCH = [("search_sources", {"words": "Sunset One"})]
@@ -80,6 +85,19 @@ NO_MATCH = [
 ]
 
 
+# What an earlier match gave the sunset, while Artwall was in English.
+SUNSET_NOTES = "The museum lists this work."
+SUNSET_DESCRIPTION = "Boats lie in the harbour, and the sun goes down behind them."
+IN_DUTCH = {
+    "title": "Zonsondergang",
+    # The museum does not tell that.
+    "title_language": "en",
+    "description": "Boten liggen in de haven, en achter ze gaat de zon onder.",
+    "notes": "Het museum heeft dit werk in zijn lijst.",
+}
+TRANSLATED = [[("save_translation", IN_DUTCH)]]
+
+
 @contextmanager
 def curator_at_work(
     browser: Browser,
@@ -121,13 +139,15 @@ def curator_at_work(
 
 def open_notes(page: Page) -> Locator:
     """Open the Curator's notes on the label, and return them."""
-    page.get_by_role("button", name=NOTES).click()
+    in_either = re.compile(f"^({NOTES}|Notities)$")
+    page.get_by_role("button", name=in_either).click()
     return notes(page)
 
 
 def notes(page: Page) -> Locator:
     """Return the open notes."""
-    return page.get_by_role("region", name=NOTES)
+    in_either = re.compile(f"^({NOTES}|{NOTES_IN_DUTCH})$")
+    return page.get_by_role("region", name=in_either)
 
 
 def curators_words(page: Page) -> Locator:
@@ -161,6 +181,33 @@ def not_confirmed(page: Page) -> Locator:
 def curate_again(page: Page) -> None:
     """Have the Curator curate the open work now."""
     notes(page).get_by_role("button", name="Curate again").click()
+
+
+def curate_before(page: Page, data_dir: Path, title: str = "Sunset One") -> None:
+    """Give a work a match and texts in English, as from before a switch."""
+    items = page.request.get("/api/art?limit=100").json()["items"]
+    [work] = [one["id"] for one in items if one["title"] == title]
+    found = Origin("source", "Museum", "https://museum.example/works/1")
+    by_curator = Origin("curator", found.name, found.link)
+    fields: dict[Any, Any] = {
+        "title": ("Sunset", found),
+        "description": (SUNSET_DESCRIPTION, by_curator),
+    }
+    Catalog(data_dir).save_curation(work, Curation("curated", SUNSET_NOTES, fields))
+    # The catalog as this process has it told nobody about that.
+    page.request.post("/api/rescan")
+
+
+def translate_button(page: Page, language: str = "nl") -> Locator:
+    """Return the button that has the Curator translate the open work."""
+    words = {"nl": "Vertalen naar het Nederlands", "en": "Translate to English"}
+    return page.get_by_role("button", name=words[language])
+
+
+def waits_for_translation(page: Page, language: str = "nl") -> Locator:
+    """Return what stands in the place of that button, once it was pressed."""
+    words = {"nl": "Wacht op vertaling", "en": "Waits for its translation"}
+    return notes(page).get_by_text(words[language], exact=True)
 
 
 def folds(page: Page) -> Locator:

@@ -7,6 +7,8 @@ const { all, decimal, languageName, plural, timeLimit, titled } = english;
 export const curator: WordsOf<"curator"> = {
   "no-model": "Connect the Curator’s model first.",
   "only-art-curated": "Only art is curated.",
+  "only-curated-translated":
+    "Only art that the Curator or you looked at can be translated.",
   "curated-already": "The Curator is curating this work already.",
   "lists-suggested-already": "The Curator is suggesting lists already.",
   "model-address-not-accepted":

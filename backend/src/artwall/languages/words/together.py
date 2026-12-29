@@ -4,6 +4,7 @@ those languages."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
@@ -29,6 +30,14 @@ def phrases_of(part: str | Mapping[Any, str]) -> tuple[str, ...]:
     if isinstance(part, str):
         return tuple(phrase.strip() for phrase in part.split(",") if phrase.strip())
     return tuple(phrase for phrases in part.values() for phrase in phrases_of(phrases))
+
+
+def any_of(*parts: str | Mapping[Any, str]) -> str:
+    """Return a pattern for any word or phrase of some parts, the longest first, with
+    either apostrophe."""
+    phrases = {phrase for part in parts for phrase in phrases_of(part)}
+    longest_first = sorted(phrases, key=lambda one: (-len(one), one))
+    return "|".join(re.escape(one).replace("’", "['’]") for one in longest_first)
 
 
 def in_all(

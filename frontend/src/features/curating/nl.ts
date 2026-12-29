@@ -3,7 +3,7 @@ import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 import type { OriginField } from "./originField";
 
-const { counted, number } = dutch;
+const { counted, languageName, number } = dutch;
 
 const works = (count: number) =>
   counted(count, { one: "werk", other: "werken" });
@@ -44,6 +44,9 @@ export const nl: typeof en = {
         ? `De Curator bekijkt dit werk… ${step}`
         : "De Curator bekijkt dit werk…",
     notStarted: (why) => `De Curator kon niet beginnen. ${why}`,
+    translate: (language) => `Vertalen naar het ${languageName(language)}`,
+    waitsForTranslation: "Wacht op vertaling",
+    notAskedFor: (why) => `De vertaling kon niet worden gevraagd. ${why}`,
   },
   origins: {
     who: { file: "Je bestand", user: "Jij", curator: "Curator" },

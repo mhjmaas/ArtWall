@@ -109,6 +109,16 @@ export interface ShownTexts extends Record<TextPart, ShownText> {
   description: ShownDetail;
 }
 
+/** What the Curator can translate of an artwork into the language in which it shows. */
+export interface ArtworksTranslation {
+  /** It lacks a text or a name in that language, but has it in another one. */
+  is_missing: boolean;
+  /** The user can ask for that: there is a model too. */
+  is_offered: boolean;
+  /** It was asked for, and the Curator is not done with it. */
+  waits: boolean;
+}
+
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
 export interface CompleteArtwork extends Artwork {
   description: string | null;
@@ -124,6 +134,7 @@ export interface CompleteArtwork extends Artwork {
    * name, where that is more than the name. */
   filter_values: Record<string, Record<string, string>>;
   texts: ShownTexts;
+  translation: ArtworksTranslation;
   curation_status: CurationStatus;
   /** Its details come from a match that no picture confirmed. */
   match_not_confirmed: boolean;
@@ -237,11 +248,18 @@ const isTexts = (value: unknown): value is ShownTexts =>
   isRecord(value.description) &&
   isTextByName(value.description.by_language);
 
+const isTranslation = (value: unknown): value is ArtworksTranslation =>
+  isRecord(value) &&
+  typeof value.is_missing === "boolean" &&
+  typeof value.is_offered === "boolean" &&
+  typeof value.waits === "boolean";
+
 export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
     isStatus(value.curation_status) &&
     typeof value.match_not_confirmed === "boolean" &&
+    isTranslation(value.translation) &&
     isNullableString(value.curators_notes) &&
     Array.isArray(value.artwalls_notes) &&
     value.artwalls_notes.every(isTold) &&

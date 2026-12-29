@@ -14,10 +14,12 @@ from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.queue import Translating
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.steps import Step
+from artwall.curator.translating.work import Outcome
 from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 
@@ -105,12 +107,17 @@ def new_queue(
 ) -> CuratorQueue:
     """A queue with a connected model that does two works at once."""
     settings: dict[str, Any] = {
+        "translate": _translates_nothing,
         "connected": lambda: True,
         "at_once": lambda: 2,
         "on_changed": lambda: None,
         **options,
     }
     return CuratorQueue(catalog, curating, **settings)
+
+
+async def _translates_nothing(work: Translating) -> Outcome:
+    raise AssertionError(f"Nothing was to be translated: {work}")
 
 
 async def settled(check: Callable[[], bool], timeout: float = 5) -> None:

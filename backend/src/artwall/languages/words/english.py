@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from artwall.languages.words.parts import LanguageWords, Writing
+from artwall.languages.words.parts import LanguageWords, Writing, YearWords
 
 WORDS = LanguageWords(
     called="English",
@@ -49,14 +49,34 @@ WORDS = LanguageWords(
         "version": "version",
     },
     numbering="no, number, opus, plate",
+    years=YearWords(
+        decade="",
+        century="century, centuries",
+        in_a_year=(
+            "in, since, circa, ca, c, anno, dated, year, spring, summer,"
+            " autumn, winter, january, february, march, april, may, june, july,"
+            " august, september, october, november, december"
+        ),
+    ),
     without_description=(
         "see also, references, notes, notes and references, references and notes,"
         " footnotes, citations, works cited, sources, bibliography, further reading,"
         " external links, external link"
     ),
+    folders=(
+        "art, artist, artists, collection, download, downloads, file, files,"
+        " folder, frame, image, images, miscellaneous, more, new, old, other,"
+        " others, painting, paintings, photo, photos, picture, pictures,"
+        " private, various, wall, work, works"
+    ),
     writing=Writing(
         on_a_label="without “I” or “you”",
         to_the_user="with “I” and “you”",
         marks=("“", "”"),
+        translating="translation, translations, translated, translate, translating",
+        announcing=(
+            "here is, here’s, here are, below is, i have, i’ve, i,"
+            " sorry, i’m sorry, note, as requested, sure, certainly, of course"
+        ),
     ),
 )

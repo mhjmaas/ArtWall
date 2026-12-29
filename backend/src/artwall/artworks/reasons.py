@@ -49,3 +49,16 @@ def as_told(kept: ToldCode, chosen: str) -> ToldCode:
         code=kept["code"],
         values={**values, _WHY: reason_to_show(values[_WHY], chosen)},
     )
+
+
+def reason_in(kept: ToldCode) -> Reason:
+    """Return the reason in a code as it is kept, which is empty for one without."""
+    if kept["code"] not in _WITH_A_REASON:
+        return {}
+    reason: Reason = kept["values"][_WHY]
+    return reason
+
+
+def with_reason(kept: ToldCode, reason: Reason) -> ToldCode:
+    """Return a code that is kept with another reason in it."""
+    return ToldCode(code=kept["code"], values={**kept["values"], _WHY: reason})

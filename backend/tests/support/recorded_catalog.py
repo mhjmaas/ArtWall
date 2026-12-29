@@ -184,7 +184,8 @@ def _record(folder: Path) -> None:
         page = "https://www.wikidata.org/wiki/Q1"
         for table, row in {
             "translation_orders": ("nl", 1, 2),
-            "translation_queue": (sea, "nl", 0, 0),
+            # Since structure 26 with its place, and that it belongs to that order.
+            "translation_queue": (sea, "nl", 1, 1, 0, 0, 0, 1, 0),
             "names_asked": (sea, page, "nl"),
             "artists_asked": (1, "etienne", "nl"),
             "names_unanswered": (sea, "nl", "Wikidata"),

@@ -130,6 +130,8 @@ CREATE TABLE IF NOT EXISTS artwork_texts (
     kept INTEGER NOT NULL,
     -- It is a title that is only the name of a file, for want of a better one.
     from_name INTEGER NOT NULL,
+    -- It names something that is hidden from the Curator, so it is not translated.
+    held_back INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (work, part, language)
 ) WITHOUT ROWID;
 -- The Artwork IDs from before files were changed, and from before copies were one
@@ -289,8 +291,8 @@ CREATE TABLE IF NOT EXISTS curator_run (
     paused INTEGER NOT NULL
 );
 INSERT OR IGNORE INTO curator_run (one, started, paused) VALUES (1, 0, 0);
--- The orders for translations that are not done, one for each language, until all of
--- their works are, or a user stops them.
+-- The orders for translations of many works that are not done, one for each language,
+-- until all of their works are, or a user stops them. One work alone needs none.
 CREATE TABLE IF NOT EXISTS translation_orders (
     language TEXT PRIMARY KEY,
     -- When it was asked for: the lowest goes first.
@@ -298,19 +300,35 @@ CREATE TABLE IF NOT EXISTS translation_orders (
     -- How many works lacked something in the language then.
     works INTEGER NOT NULL
 );
--- The works of those orders that wait, by their numbers. This changes no status.
+-- The works that wait for a translation, by their numbers and the language. This
+-- changes no status, and a work can wait for the Curator to curate it as well.
 CREATE TABLE IF NOT EXISTS translation_queue (
     work INTEGER NOT NULL,
     language TEXT NOT NULL,
-    -- How often a source did not answer for it in this order.
+    -- As in curator_queue: 0 for a work for which a user asked on its page, 1 for works
+    -- that a user chose, and 2 for the rest.
+    place INTEGER NOT NULL,
+    -- When they were added within their place, counted together with those of
+    -- curator_queue.
+    added INTEGER NOT NULL,
+    -- How often its step failed.
     tries INTEGER NOT NULL DEFAULT 0,
-    -- What is asked first for it, which puts works together that are asked for together.
+    -- What is done next for it: what is asked first of the sources, which puts works
+    -- together that are asked for together, or 10 when it waits for the Curator.
     -- What it still lacks is looked up when it has its turn.
     step INTEGER NOT NULL,
+    -- The Curator translates what the sources do not have.
+    by_curator INTEGER NOT NULL DEFAULT 0,
+    -- It belongs to the order for its language, which counts it.
+    in_order INTEGER NOT NULL DEFAULT 0,
+    -- The Curator is translating it now. Nothing is busy after a restart.
+    busy INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (work, language)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS translation_queue_order
-    ON translation_queue (language, tries, step, work);
+    ON translation_queue (place, language, tries, step, work);
+CREATE INDEX IF NOT EXISTS translation_queue_curator
+    ON translation_queue (step, busy, place, added);
 -- For which language a source was asked what is on the page of a match, by the number of
 -- the work, so that it is not asked again.
 CREATE TABLE IF NOT EXISTS names_asked (

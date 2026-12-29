@@ -189,7 +189,7 @@ class _Saving:
         stored = await run_in_threadpool(library.catalog.find, work)
         if known is None or stored is None or stored.kind != "art":
             raise RefusedError(NOT_ACCEPTED, NO_WORK)
-        workbench.tells_of([known])
+        workbench.tells_of([known], with_notes=False)
         lists = await run_in_threadpool(library.catalog.lists.lists)
         return Work(known, stored, self.choices, lists)
 

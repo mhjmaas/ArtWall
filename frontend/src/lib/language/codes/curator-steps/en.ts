@@ -116,6 +116,10 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
     "Works without pictures, because the model did not pass “It can see pictures”",
   "pictures-not-tested":
     "Works without pictures, because the model could not be tested",
+  "texts-translated": "Translated its texts",
+  "names-translated": "Translated names",
+  "translation-refused":
+    "The translation did not pass Artwall’s check, so the Curator corrects it",
   "lists-suggested": ({ styles, tags, collections }) =>
     `Suggested ${all([
       counted(styles, { one: "style", other: "styles" }),

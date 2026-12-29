@@ -42,6 +42,7 @@ import { ErrorNotice, WallWords } from "@/components/WallMessage";
 import { titleWords } from "@/features/edit/found/searchWords";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
+import { useTranslating } from "@/features/curating/useTranslating";
 import type { SectionId } from "@/lib/wallGroups";
 import { loadProblemText } from "@/lib/wallProblems";
 import { placeLabel } from "@/lib/wallPlaces";
@@ -196,6 +197,7 @@ export default function ArtworkDetail({
     replace(curated);
     onEdited(curated);
   });
+  const translating = useTranslating(artworkId, replace);
   const curateAgain = () => {
     onCurating();
     curating.start();
@@ -390,6 +392,7 @@ export default function ArtworkDetail({
               <CuratorNotes
                 artwork={shown}
                 curating={{ ...curating, start: curateAgain }}
+                translating={translating}
                 onLookItUp={
                   sending.pending || !editing.start
                     ? null

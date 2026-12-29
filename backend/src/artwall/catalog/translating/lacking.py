@@ -28,7 +28,7 @@ CAN_BE_TRANSLATED = (
 )
 """Which works an order for translations takes."""
 
-_IS_THERE = "text <> '' AND NOT from_name AND NOT outdated"
+_IS_THERE = "text <> '' AND NOT from_name AND NOT outdated AND NOT held_back"
 # By the same rule as is_missing. One that was cleared in the language counts as there.
 _MISSING = f"""
     EXISTS (SELECT 1 FROM artwork_texts

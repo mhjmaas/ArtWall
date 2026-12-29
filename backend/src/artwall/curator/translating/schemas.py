@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from artwall.catalog.translating.store import Translations
 from artwall.languages.asked import AskedLanguage
@@ -16,6 +16,15 @@ class OrderInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    language: AskedLanguage
+
+
+class WorkInput(BaseModel):
+    """The artwork to translate, and into which language."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1, max_length=4_000)]
     language: AskedLanguage
 
 

@@ -7,10 +7,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import StreamingResponse
 
+from artwall.catalog.translating.by_curator import NotTranslatedError
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
 from artwall.core.status_feed import EVENT_HEADERS, events
+from artwall.curator.exceptions import NoArtworkError, NoModelError
 from artwall.curator.translating.runner import TranslationOrders
-from artwall.curator.translating.schemas import OrderInput
+from artwall.curator.translating.schemas import OrderInput, WorkInput
 from artwall.lookup.sources.store import UnreadableSourcesError
 
 
@@ -43,9 +46,26 @@ def create_translating_router(orders: TranslationOrders) -> APIRouter:
         except UnreadableSourcesError as error:
             raise HTTPException(500, error.reason) from error
 
+    @router.post("/work", status_code=202)
+    async def order_work(payload: Annotated[Any, Body()]) -> dict[str, bool]:
+        """Have the Curator translate one work, first in its queue, and tell whether it
+        waits for that now."""
+        asked = validated(WorkInput, payload)
+        try:
+            return {"waits": await orders.order_work(asked.id, asked.language)}
+        except NoArtworkError as error:
+            raise refused(404, "artwork-not-found") from error
+        except NotTranslatedError as error:
+            raise refused(422, "only-curated-translated") from error
+        except NoModelError as error:
+            raise refused(409, "no-model") from error
+        except UnreadableSourcesError as error:
+            raise HTTPException(500, error.reason) from error
+
     @router.delete("")
     async def stop() -> dict[str, Any]:
-        """Stop every order. What was found stays."""
+        """Stop every order, and all that waits for a translation. What was found
+        stays."""
         return await orders.stop()
 
     return router
