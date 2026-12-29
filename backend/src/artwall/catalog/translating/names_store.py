@@ -14,6 +14,7 @@ from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating import names_queue
 from artwall.catalog.translating.again import note_entries_made, parts_of_entries
 from artwall.catalog.translating.gained import entries_gained, names_gained
+from artwall.catalog.translating.keeping_names import keep_given_names
 from artwall.catalog.translating.named import (
     EntryKey,
     GivenName,
@@ -22,7 +23,6 @@ from artwall.catalog.translating.named import (
     ProposedKey,
 )
 from artwall.catalog.translating.names import (
-    keep_given_names,
     of_entries,
     of_proposed,
     texts_lacking,
