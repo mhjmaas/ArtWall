@@ -25,7 +25,7 @@ export const nl: typeof en = {
   worksUntil: (language) =>
     `Je ziet ze ${meanwhile(language)}, tot de Curator ze vertaalt. Titels en kunstenaars komen het eerst.`,
   takes: (seconds, language) =>
-    `${seconds === null ? "Het gebeurt op de achtergrond." : `Het duurt ${about(seconds)}, op de achtergrond.`} AI-afbeeldingen en overige afbeeldingen doen niet mee, en nieuwe kunst is meteen in het ${languageName(language)}.`,
+    `${seconds === null ? "Dit gebeurt op de achtergrond." : `Dit duurt ${about(seconds)}, op de achtergrond.`} AI-afbeeldingen en overige afbeeldingen doen niet mee, en nieuwe kunst is meteen in het ${languageName(language)}.`,
   translate: (language) => `Vertalen naar het ${languageName(language)}`,
   sourcesKnow: (language) =>
     `Je bronnen kennen de titels en kunstenaars van veel werken in het ${languageName(language)}. Beschrijvingen blijven ${meanwhile(language)}, want die kan alleen de Curator vertalen.`,
