@@ -135,6 +135,20 @@ def test_it_gets_what_the_names_in_art_folders_tell_instead(
     assert finds(curator, artists=["Paul Klee"], years=["1900s"]) == 1
 
 
+def test_an_artist_that_it_gets_instead_is_known_as_read_from_that_name(
+    client: TestClient, curator: Curator, art_root: Path
+) -> None:
+    """So that it counts as the artist that a file name tells, and not as one that
+    somebody told."""
+    work = hang_beach(client, art_root, GARDEN)
+
+    known = curator.library.catalog.curators_art.find(work)
+
+    assert known is not None
+    assert known.artist == "Paul Klee"
+    assert dict(known.names_read) == dict.fromkeys(("title", "artist", "year"), GARDEN)
+
+
 def test_it_keeps_details_from_an_art_folder_when_the_file_gets_another_name(
     client: TestClient, curator: Curator, art_root: Path
 ) -> None:

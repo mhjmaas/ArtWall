@@ -204,6 +204,39 @@ def test_a_folder_that_is_hidden_during_the_search_is_not_told(
     assert "By Artist/Signac" in str(script.requests)
 
 
+def test_what_was_saved_before_the_task_started_again_is_not_kept(
+    client: TestClient,
+    scripts: list[Script],
+    signac: str,
+    museum: Museum,
+    art_root: Path,
+) -> None:
+    copy_to(art_root, "By Artist/Signac/Paul Signac - La Rochelle.jpg", HIDDEN)
+    rescan(client)
+    mark_folders(client, {"Private": "art"})
+    edit(client, signac, {"kind": "art"})
+
+    script = Script([saving(notes="It also hangs in Private."), searching("Signac")])
+    scripts.append(script)
+
+    def hide(send: Callable[[bytes], object]) -> None:
+        # The search that the model asked for, after what Artwall gathers.
+        if len(script.requests) == 2:
+            mark_folders(client, {"Private": "ai-image"})
+        send(b'{"data": []}')
+
+    museum.answers["/search"] = Answer(stream=hide)
+
+    ended = curated(client, signac)
+
+    # The third request is the first of the new start, and the model saves nothing.
+    assert len(script.requests) == 3
+    assert "Private" in str(script.requests[1])
+    assert "Private" not in str(script.requests[2])
+    assert ended["result"] == "failed"
+    assert details(client, signac)["curators_notes"] is None
+
+
 def test_notes_are_plain_text_and_never_empty(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:

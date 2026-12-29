@@ -41,10 +41,13 @@ def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
     known = replace(
         record, places=tuple(places), relative_path=paths[0] if paths else ""
     )
+    # What takes the place of a hidden detail was read from the name of a file as well.
+    instead = told.read_from if told else {}
     known = replace(
         known,
         names_read={
-            field: path for field, path in record.names_read.items() if may_know(field)
+            **{one: path for one, path in instead.items() if not may_know(one)},
+            **{one: path for one, path in record.names_read.items() if may_know(one)},
         },
     )
     if not may_know("title"):
