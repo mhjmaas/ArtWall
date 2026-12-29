@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.curators_art import CuratorsArt
+from artwall.catalog.for_curator.art import CuratorsArt
 from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.curator import engine

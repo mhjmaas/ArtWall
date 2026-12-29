@@ -16,7 +16,7 @@ from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.conditions import Condition, all_of, any_of
 from artwall.catalog.folder_marks import mark_of, read_marks
-from artwall.catalog.known_to_curator import MarkIn, known_to_curator
+from artwall.catalog.for_curator.known_details import MarkIn, known_to_curator
 from artwall.catalog.lists.ids import find_entries
 from artwall.catalog.lists.on_works import EntriesInRow
 from artwall.catalog.queries import read_artworks

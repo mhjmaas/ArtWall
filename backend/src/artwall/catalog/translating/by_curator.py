@@ -12,7 +12,7 @@ from typing import get_args
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import Texts, is_missing
 from artwall.artworks.work_texts import texts_of
-from artwall.catalog.known_art import read_known
+from artwall.catalog.for_curator.known_art import read_known
 from artwall.catalog.lists.texts import read_texts
 from artwall.catalog.queries import find_row, read_artwork
 from artwall.catalog.schema import initialize_database

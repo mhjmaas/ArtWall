@@ -13,7 +13,6 @@ from artwall.art_root.scanner import ImageFile
 from artwall.art_root.settled import is_settled
 from artwall.art_root.stored_records import StoredRecords
 from artwall.artworks.record import ArtworkRecord, without_path
-from artwall.catalog.curators_art import CuratorsArt
 from artwall.catalog.emptying import empty_database
 from artwall.catalog.exceptions import AfterNotOnWallError
 from artwall.catalog.file_names import FileNameStore
@@ -25,6 +24,7 @@ from artwall.catalog.filters.renamed import names_of_filters
 from artwall.catalog.filters.title_matches import TitleSearch
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks
+from artwall.catalog.for_curator.art import CuratorsArt
 from artwall.catalog.lists.store import ListStore
 from artwall.catalog.matcher import match_files
 from artwall.catalog.missing import Missing, remove_missing

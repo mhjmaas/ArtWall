@@ -22,8 +22,11 @@ from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition, all_of
 from artwall.catalog.folder_marks import OWN_KIND
-from artwall.catalog.hidden_names import read_hidden_names, without_hidden_names
-from artwall.catalog.known_art import (
+from artwall.catalog.for_curator.hidden_names import (
+    read_hidden_names,
+    without_hidden_names,
+)
+from artwall.catalog.for_curator.known_art import (
     artists_known,
     by_what_it_knows,
     marks_of_folders,
@@ -31,7 +34,7 @@ from artwall.catalog.known_art import (
     read_known,
     read_with_known,
 )
-from artwall.catalog.known_to_curator import files_told_by
+from artwall.catalog.for_curator.known_details import files_told_by
 from artwall.catalog.lists.artists.known_names import (
     names_of_artist,
     with_artist_names,

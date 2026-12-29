@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.work_reasons import curators_words
-from artwall.catalog.known_to_curator import files_told_by
+from artwall.catalog.for_curator.known_details import files_told_by
 from artwall.catalog.store import Catalog
 from artwall.core.codes import ToldCode
 from artwall.curator.log import Entry

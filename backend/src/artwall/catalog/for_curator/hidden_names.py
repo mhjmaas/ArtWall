@@ -28,7 +28,7 @@ from artwall.artworks.work_reasons import reasons_of, without_reasons
 from artwall.artworks.work_texts import texts_of, with_texts
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.folder_marks import read_marks
-from artwall.catalog.hidden_words import (
+from artwall.catalog.for_curator.hidden_words import (
     ENOUGH_ALONE,
     ByLastName,
     Names,
