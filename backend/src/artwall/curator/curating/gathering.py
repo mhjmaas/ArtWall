@@ -74,6 +74,7 @@ async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> E
     if record is None or stored is None:
         raise NoArtworkError(artwork_id)
     workbench.artwork_id = record.id  # A scan can have given it another one since.
+    workbench.tells_of([record])
     looks_up = "details" in choices.parts
     gathering = _Gathering(workbench, record)
     await gathering.read()
@@ -83,6 +84,10 @@ async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> E
         await gathering.get_picture()
     if looks_up:
         await gathering.look_up(describe="description" in changing)
+    # That can have taken a minute, in which a user marked it as something else. Then
+    # neither its picture nor its names go to the model.
+    if await run_in_threadpool(catalog.curators_art.find, record.id) is None:
+        raise NoArtworkError(artwork_id)
     return gathering.evidence()
 
 

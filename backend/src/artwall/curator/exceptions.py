@@ -44,5 +44,9 @@ class NoArtworkError(LookupError):
     """There is no such artwork."""
 
 
+class HiddenSinceError(Exception):
+    """A user hid something from the Curator that its model was told already."""
+
+
 class AlreadyCuratingError(Exception):
     """The Curator is curating this artwork already."""

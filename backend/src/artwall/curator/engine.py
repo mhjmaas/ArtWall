@@ -18,7 +18,8 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
-from artwall.curator.exceptions import NoArtworkError
+from artwall.curator.exceptions import HiddenSinceError, NoArtworkError
+from artwall.curator.log import Entry
 from artwall.curator.problems import FAILURES
 from artwall.curator.record import (
     asked_again,
@@ -27,6 +28,7 @@ from artwall.curator.record import (
     why_stopped,
     written,
 )
+from artwall.curator.still_art import OnlyArt
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
 from artwall.curator.tools.answers import SPENT
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
@@ -52,6 +54,11 @@ PROGRAMS = (
 # calls no more tools than a few model requests would.
 _PROGRAM_SECONDS = 60
 _PROGRAM_TOOL_CALLS = 25
+STARTED_AGAIN = Entry(
+    "Artwall started the task again",
+    None,
+    "Something that the model was told is hidden from the Curator now.",
+)
 # How often the model may give a tool what it cannot use, before the task fails.
 _TOOL_RETRIES = 3
 
@@ -78,21 +85,38 @@ async def run_task(
 
     Every step is told as it is taken, and before that what it does now. The works of
     art that it sees are kept in seen, by ID with their folders, for whoever follows
-    how much it has seen.
+    how much it has seen. When a user hides something meanwhile that the model was told,
+    the task starts again, within the same time.
     """
-    workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
+    entries: list[Entry] = []
+    ends_at = time.monotonic() + task.limits.seconds
+    while True:
+        workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
+        workbench.entries, workbench.ends_at = entries, ends_at
+        if seen is not None:
+            workbench.seen = seen
+        try:
+            return await _run_once(task, model, ways, workbench)
+        except HiddenSinceError:
+            entries.append(STARTED_AGAIN)
+            workbench.seen.clear()
+            task.forget()
+
+
+async def _run_once(
+    task: Task, model: Model, ways: Ways, workbench: Workbench
+) -> TaskOutcome:
+    """Run a task from its start. Raises HiddenSinceError when it has to start again."""
     workbench.artwork_id = task.artwork_id
     workbench.advice = task.advice
     workbench.without_wikiart = task.without_wikiart
     workbench.web.offered = "search_web" in task.tools
-    if seen is not None:
-        workbench.seen = seen
     instructions = f"{RULES}{PROGRAMS if ways.code else ''}\n\nGoal: {task.goal}"
     tools = [
         TOOLS[name] for name in task.tools if ways.pictures or name not in PICTURE_TOOLS
     ] + list(task.extra)
     agent = Agent(
-        model,
+        OnlyArt(model, workbench),
         deps_type=Workbench,
         retries=_TOOL_RETRIES,
         instructions=instructions,
@@ -100,6 +124,7 @@ async def run_task(
         capabilities=[_code_mode()] if ways.code else [],
     )
     names = [tool.name for tool in tools]
+    begins_at = len(workbench.entries)
     workbench.entries.append(given(instructions, task.request, names))
 
     def outcome(
@@ -122,13 +147,12 @@ async def run_task(
         workbench.report(Step(ways.without_pictures))
     if task.without_wikiart:
         workbench.report(Step(f"Goes on without WikiArt: {SPENT}"))
-    workbench.ends_at = time.monotonic() + task.limits.seconds
     workbench.most_requests = task.limits.requests
-    limit = asyncio.timeout(task.limits.seconds)
+    limit = asyncio.timeout(workbench.seconds_left())
     try:
         async with limit:
             request = await _whole_request(task, workbench)
-            workbench.entries[0] = given(instructions, request, names)
+            workbench.entries[begins_at] = given(instructions, request, names)
             output = await _converse(agent, task, request, workbench)
     except NoArtworkError:
         return outcome(problem="gone")

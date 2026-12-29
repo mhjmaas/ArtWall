@@ -116,6 +116,8 @@ class Task:
     # Tells whether it needs WikiArt after all, once it is done without it. Then it
     # waits until WikiArt can be asked, and starts over.
     needs_wikiart: Callable[[], bool] = lambda: False
+    # Forgets what its own tools kept, for when the task has to start again.
+    forget: Callable[[], None] = lambda: None
     # The artwork it is about, if it is about one, which keeps the steps of its latest
     # task.
     artwork_id: str | None = None

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 
+from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.curators_art import files_told_by
 from artwall.catalog.store import Catalog
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice, Situation
@@ -93,6 +95,10 @@ class Workbench:
     references: set[str] = field(default_factory=set)
     # The works of art that the task has seen, by ID, with their folders.
     seen: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # What it told the model of the art: works, by ID with the files that their details
+    # came from, and folders.
+    told_works: dict[str, set[str]] = field(default_factory=dict)
+    told_folders: set[str] = field(default_factory=set)
     # Whether pictures go to the model.
     sees_pictures: bool = False
     # The pictures that tools gave for the model, by the ID of the work of art or
@@ -123,6 +129,16 @@ class Workbench:
     # What it found and read on the web.
     web: WebTask = field(default_factory=WebTask)
     _tools_running: int = 0
+
+    def tells_of(self, records: Iterable[ArtworkRecord]) -> None:
+        """Note that the model is to hear of these works, as the Curator knows them."""
+        for record in records:
+            files = self.told_works.setdefault(record.id, set())
+            files |= files_told_by(record)
+
+    def tells_of_folders(self, folders: Iterable[str]) -> None:
+        """Note that the model is to hear of these folders."""
+        self.told_folders.update(folders)
 
     def in_use(self) -> SwitchedOn:
         """Return the sources that the task can ask. Raises UnreadableSourcesError."""

@@ -50,6 +50,8 @@ class Script:
     # The turn before which it waits until the gate opens, as a slow model does.
     hold_before: int | None = None
     gate: threading.Event = field(default_factory=threading.Event)
+    # Set once it was asked for that turn, which is later than when its task began.
+    held: threading.Event = field(default_factory=threading.Event)
 
     def model(self) -> FunctionModel:
         return FunctionModel(self._answer)
@@ -58,6 +60,7 @@ class Script:
         self, messages: list[ModelMessage], info: AgentInfo
     ) -> ModelResponse:
         if self.hold_before == len(self.requests):
+            self.held.set()
             while not self.gate.is_set():
                 await asyncio.sleep(0.01)
         return self._reply(messages, info)

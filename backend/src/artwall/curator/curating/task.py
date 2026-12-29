@@ -114,6 +114,7 @@ async def curating_task(
         limits=LIMITS,
         gather=partial(gathered, artwork_id=artwork_id, choices=asked),
         without_wikiart=without_wikiart,
+        forget=saved.forget,
         needs_wikiart=partial(saved.needs_wikiart, details),
         artwork_id=artwork_id,
         advice=ADVICE,
