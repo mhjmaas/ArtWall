@@ -1,8 +1,11 @@
+import { useRef } from "react";
 import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import CuratorSteps, { doingNow } from "./CuratorSteps";
 import { messages } from "./language/queue/messages";
+import Fading from "./motion/Fading";
+import { useItemsGlide } from "./motion/useItemsGlide";
 import { thumbnailOf, type BusyWork, type QueueStatus } from "./queueApi";
 import { translatingFirst } from "./queueWords";
 import type { TranslatingNow } from "@/features/curator/translating/translatingApi";
@@ -15,6 +18,14 @@ import WorkPicture from "./WorkPicture";
  * last one that it finished.
  */
 export default function NowCurating({ status }: { status: QueueStatus }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const othersRef = useRef<HTMLUListElement>(null);
+  useItemsGlide(sectionRef, { duration: "--duration-part" });
+  useItemsGlide(othersRef, {
+    duration: "--duration-lift",
+    clipped: true,
+    way: "up",
+  });
   const langOf = useLangOf();
   const words = useMessages(messages);
   const { now, translating } = words;
@@ -39,29 +50,42 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
   }
   return (
     <section
+      ref={sectionRef}
+      data-item="now"
       className={`queue-now ${others.length ? "queue-now-many" : ""}`}
       aria-label={now.name}
     >
       <WorkPicture work={shown} className="max-sm:hidden" />
       <article
-        className={`label-card queue-label ${first ? "queue-steps-label" : ""}`}
+        className={`label-card gliding-card queue-label ${first ? "queue-steps-label" : ""}`}
+        data-item="label"
       >
-        <p className="queue-soft queue-head">
-          {first ? above(first) : now.last}
-        </p>
-        <h2 className="queue-title" lang={langOf(shown.title_language)}>{shown.title}</h2>
-        {shown.artist && <p className="queue-artist">{shown.artist}</p>}
-        {first && <CuratorSteps work={first} />}
-        {others.length > 0 && (
-          <p className="queue-soft sm:hidden">{now.others(others.length)}</p>
-        )}
+        <Fading
+          about={`${shown.id} ${first ? "now" : "last"}`}
+          className="queue-words"
+        >
+          <p className="queue-soft queue-head">
+            {first ? above(first) : now.last}
+          </p>
+          <h2 className="queue-title" lang={langOf(shown.title_language)}>
+            {shown.title}
+          </h2>
+          {shown.artist && <p className="queue-artist">{shown.artist}</p>}
+          {first && <CuratorSteps work={first} />}
+          {others.length > 0 && (
+            <p className="queue-soft sm:hidden">{now.others(others.length)}</p>
+          )}
+        </Fading>
       </article>
       {others.length > 0 && (
-        <article className="label-card queue-label queue-also max-sm:hidden">
+        <article
+          className="label-card gliding-card queue-label queue-also max-sm:hidden"
+          data-item="also"
+        >
           <h3>{now.alsoAtWork}</h3>
-          <ul>
+          <ul ref={othersRef}>
             {others.map((work) => (
-              <li key={work.id}>
+              <li key={work.id} data-item={work.id}>
                 <img src={thumbnailOf(work.id)} alt="" />
                 <div>
                   <b lang={langOf(work.title_language)}>{work.title}</b>
@@ -82,8 +106,8 @@ function NowTogether({ now }: { now: TranslatingNow }) {
   const { now: words, translating } = useMessages(messages);
   const isFetching = now.step === "sources";
   return (
-    <section className="queue-now" aria-label={words.name}>
-      <article className="label-card queue-label">
+    <section className="queue-now" data-item="now" aria-label={words.name}>
+      <article className="label-card gliding-card queue-label">
         <p className="queue-soft queue-head">
           {isFetching
             ? translating.now.fetching

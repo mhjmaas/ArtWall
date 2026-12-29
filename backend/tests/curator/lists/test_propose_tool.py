@@ -13,8 +13,8 @@ from artwall.curator.engine import run_task
 from artwall.curator.lists.task import proposing_task
 from artwall.curator.lists.tool import Accepted
 from artwall.curator.task import PLAIN, TaskLimits
-from support.curator_runs import artwork_id
-from support.scripted_model import Script, Turn
+from support.curator_runs import artwork_id, mark_folders
+from support.scripted_model import Calls, Script, Turn
 
 
 def entry(name: str, reason: str = "From the folder Seascapes") -> dict[str, str]:
@@ -52,6 +52,29 @@ def test_a_proposal_is_refused_until_most_of_the_art_was_looked_at(
     assert "1 of 2 folders" in problem
     assert "33%" in problem
     assert "By Artist/Signac (2 works)" in problem
+    assert accepted.proposal is None
+
+
+def test_a_proposal_from_before_a_folder_was_hidden_is_not_kept(
+    client: TestClient, curator: Curator
+) -> None:
+    """Its reasons can name that folder. The task has to look at the art again."""
+
+    def hide(_: Script) -> Calls:
+        mark_folders(client, {"Seascapes": "other"})
+        return [("read_lists", {})]
+
+    reason = "From the folder Seascapes"
+    script, accepted = propose(
+        curator,
+        [("find_art", {})],
+        [("propose_lists", proposal(styles=[entry("Romanticism", reason)]))],
+        hide,
+    )
+
+    assert "Seascapes" in str(script.requests[2])
+    assert "Seascapes" not in str(script.requests[3:])
+    assert len(script.requests) == 4
     assert accepted.proposal is None
 
 

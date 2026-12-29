@@ -142,3 +142,48 @@ def no_model_page(page: Page, status: dict[str, Any]) -> None:
     telling(page, status)
     page.goto("/curator", wait_until="domcontentloaded")
     page.get_by_text("Connect a model", exact=True).wait_for()
+
+
+def an_order(**more: Any) -> dict[str, Any]:
+    """Return how far a large order for Dutch is, at its works unless told otherwise."""
+    return {
+        "leads": "translating",
+        "translating": {
+            "language": "nl",
+            "step": "works",
+            "is_order": True,
+            "works": 73_480,
+            "done": 12_480,
+            "to_do": 61_000,
+            "failed": 3,
+            "without_title": 41,
+            "names": 6_500,
+            "names_done": 6_500,
+            "seconds_left": 5 * 24 * 60 * 60,
+            "after_that": [],
+            **more,
+        },
+    }
+
+
+# Stands in for the events of the queue, so that a test says when each one comes.
+TOLD_BY_THE_TEST = """(() => {
+    const Real = window.EventSource;
+    window.EventSource = function (address, options) {
+        if (!String(address).endsWith("/api/curator/queue/events")) {
+            return new Real(address, options);
+        }
+        const source = { readyState: 1, close() {} };
+        window.tellQueue = (status) =>
+            source.onmessage({ data: JSON.stringify(status) });
+        return source;
+    };
+    window.EventSource.CLOSED = Real.CLOSED;
+})()"""
+
+
+def tell(page: Page, status: dict[str, Any]) -> None:
+    """Have the open page hear this status of the queue now. The page needs
+    TOLD_BY_THE_TEST as an init script."""
+    page.wait_for_function("window.tellQueue !== undefined")
+    page.evaluate("(status) => window.tellQueue(status)", status)

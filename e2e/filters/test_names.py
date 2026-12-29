@@ -16,7 +16,7 @@ from pages.filter_drawer import (
 )
 from pages.wall import artwork_link, wait_for_titles
 from support.described_works import filters_in_address, hang_works
-from support.folder_walls import heading_words, wait_for_headings
+from support.folder_walls import heading_words, wait_for_a_heading
 
 
 def test_headings_and_saved_searches_know_every_kind(
@@ -59,7 +59,7 @@ def test_headings_and_saved_searches_know_every_kind(
             ],
         }.items():
             page.goto(f"/?{query}")
-            wait_for_headings(page)
+            wait_for_a_heading(page)
             assert heading_words(page) == [words]
 
 

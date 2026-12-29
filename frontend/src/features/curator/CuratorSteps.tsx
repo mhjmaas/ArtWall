@@ -1,7 +1,10 @@
+import { useRef } from "react";
 import TakenStep from "@/components/TakenStep";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import { inPlainWords } from "@/lib/told";
+import { useItemsGlide } from "./motion/useItemsGlide";
+import { useStepKeys } from "./motion/useStepKeys";
 import type { BusyWork, Doing } from "./queueApi";
 import { messages, type QueueWords } from "./language/queue/messages";
 
@@ -9,7 +12,7 @@ import { messages, type QueueWords } from "./language/queue/messages";
 function Compared({ done, of }: { done: number; of: number }) {
   const { now } = useMessages(messages);
   return (
-    <div className="queue-compared">
+    <div className="queue-compared appears">
       <div
         className="queue-bar"
         role="img"
@@ -45,14 +48,20 @@ const isCounted = (doing: Doing | null): doing is Doing & { done: number; of: nu
 export default function CuratorSteps({ work }: { work: BusyWork }) {
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
+  const listRef = useRef<HTMLUListElement>(null);
+  const keys = useStepKeys(work.steps);
+  useItemsGlide(listRef, { duration: "--duration-lift" });
   return (
     <div className="queue-steps-room">
-      <ul className="queue-steps" aria-label={words.now.steps}>
+      <ul
+        ref={listRef}
+        className="queue-steps"
+        aria-label={words.now.steps}
+      >
         {work.steps.map((step, index) => (
-          // The same step can be taken twice in a row.
-          <TakenStep key={`${index} ${JSON.stringify(step.told)}`} step={step} />
+          <TakenStep key={keys[index]} item={keys[index]} step={step} />
         ))}
-        <li aria-current="step">
+        <li aria-current="step" data-item="now">
           <span className="connection-ring" aria-hidden="true" />
           {doingNow(work, words, shared)}
         </li>

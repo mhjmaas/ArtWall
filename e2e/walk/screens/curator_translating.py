@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pages.curator_queue import no_model_page, progress, try_again
+from pages.curator_queue import an_order, no_model_page, progress, try_again
 from pages.filter_drawer import open_filters
 from support.told import told
 from walk.place import Place, Visit
@@ -14,28 +14,6 @@ from walk.stages import stage
 CURATOR_TRANSLATES = Place("curator-translating", stage, names=OF_THE_MODEL)
 
 DAY = 24 * 60 * 60
-
-
-def an_order(**more: Any) -> dict[str, Any]:
-    """Return how far a large order for Dutch is, at its works unless told otherwise."""
-    return {
-        "leads": "translating",
-        "translating": {
-            "language": "nl",
-            "step": "works",
-            "is_order": True,
-            "works": 73_480,
-            "done": 12_480,
-            "to_do": 61_000,
-            "failed": 3,
-            "without_title": 41,
-            "names": 6_500,
-            "names_done": 6_500,
-            "seconds_left": 5 * DAY,
-            "after_that": [],
-            **more,
-        },
-    }
 
 
 def missed(

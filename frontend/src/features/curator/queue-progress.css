@@ -31,6 +31,7 @@
     display: block;
     height: 100%;
     background: var(--surface-ink);
+    transition: width var(--duration-lift) var(--ease-settle);
   }
 
   .queue-tally {
@@ -88,6 +89,7 @@
   }
 
   .queue-done {
+    position: relative;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -108,8 +110,10 @@
   }
 
   .queue-done img {
+    display: block;
     width: 72px;
     height: 48px;
+    object-fit: cover;
   }
 
   .queue-done b {
@@ -132,7 +136,7 @@
 
   /* Phones show the three latest. */
   @media (width < 40rem) {
-    .queue-done li:nth-child(n + 4) {
+    .queue-done li:nth-child(n + 4):not([data-leaving]) {
       display: none;
     }
   }
