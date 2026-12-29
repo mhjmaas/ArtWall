@@ -13,7 +13,7 @@ from artwall.core.codes import by_code, is_like, known_codes, told
 from support.recorded_codes import Codes, recorded
 
 # The last release that told everything in sentences.
-WITHOUT_CODES = "0.5.1"
+WITHOUT_CODES = "0.5.2"
 
 
 def broken(released: Codes, now: Codes) -> dict[str, str]:

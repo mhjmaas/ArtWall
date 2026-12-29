@@ -22,7 +22,7 @@ from pages.filter_drawer import (
 from pages.language import speak
 from pages.wall import artwork_link, wait_for_titles
 from support.described_works import filters_in_address, hang_works
-from support.folder_walls import heading_words, wait_for_headings
+from support.folder_walls import heading_words, wait_for_a_heading
 
 LIKE_LABELS: dict[str, dict[str, Any]] = {
     "One": {"title": "Nobody", "tags": ["Favorites"], "collections": ["Favorites"]},
@@ -115,7 +115,7 @@ def test_every_label_has_words_in_another_language(
         expect(page.get_by_text("Niets heet “unknown”")).to_be_visible()
 
         page.goto("/?artist=~none&artist=Anna Ode&style=~none")
-        wait_for_headings(page)
+        wait_for_a_heading(page)
         assert [words[0] for words in heading_words(page)] == [
             "Anna Ode",
             "Kunstenaar onbekend",

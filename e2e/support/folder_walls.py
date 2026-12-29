@@ -70,7 +70,7 @@ def open_folders(
         yield page
 
 
-def wait_for_headings(page: Page) -> None:
+def wait_for_a_heading(page: Page) -> None:
     """Wait until the wall has a heading."""
     page.locator(".hung-heading").first.wait_for()
 
@@ -90,6 +90,19 @@ def heading_words(page: Page) -> list[list[str]]:
 def heading_line(page: Page, words: str) -> Locator:
     """Return a small line of a heading on the wall."""
     return page.locator("#wall .hung-heading p", has_text=words)
+
+
+def wait_for_headings(page: Page, expected: list[list[str]]) -> None:
+    """Wait until the headings have exactly these lines, in document order."""
+    page.wait_for_function(
+        """(expected) => {
+            const headings = [...document.querySelectorAll('.hung-heading')]
+                .map((one) => [...one.children]
+                    .map((line) => line.textContent).join('\\n').split('\\n'));
+            return JSON.stringify(headings) === JSON.stringify(expected);
+        }""",
+        arg=expected,
+    )
 
 
 def slider(page: Page) -> Locator:

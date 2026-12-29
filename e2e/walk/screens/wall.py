@@ -10,7 +10,7 @@ from artwall.core.addresses import to_address
 from pages.filter_drawer import drawer, open_filters, open_tab
 from pages.wall import wait_for_artwork
 from pages.wall_menu import group_choice, open_menu
-from support.folder_walls import wait_for_headings
+from support.folder_walls import wait_for_a_heading
 from walk.place import Place, Visit
 from walk.stages import stage
 
@@ -54,7 +54,7 @@ def _grouped(visit: Visit, by: str) -> None:
     open_menu(page)
     group_choice(page, by).check()
     page.keyboard.press("Escape")
-    wait_for_headings(page)
+    wait_for_a_heading(page)
 
 
 @WALL.screen

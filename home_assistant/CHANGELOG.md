@@ -60,8 +60,6 @@ Changed:
   yet" are last in the filters when those are sorted from A to Z.
 - The titles in the filters are also found by a title and an artist together, such as "Rembrandt
   night watch".
-- Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the
-  wall, and then the art rearranges as it does for filters.
 - When something on the wall, in the filters, or on an artwork's page could not be loaded or
   saved, Artwall says why when it knows, and not only the number of the error. When looking
   through your art folder fails for a reason that only the system knows, it points to its log.
@@ -102,14 +100,28 @@ Fixed:
 - A tag or collection that you took off an artwork no longer comes back after you rename it or
   combine it with another one.
 - "Favorites" no longer breaks in the middle of the word in the narrow column of the matches.
-- Opening an artwork right after scrolling the wall keeps its address, so reloading and
-  going back lead to that artwork again.
-- Going through the first-time setup quickly no longer jumps back to an earlier step.
 - Going to the next or previous artwork quickly after you saved one, or took it out of your
   favorites, no longer opens that one again when it does not match the filters any more. The
   arrow shows a turning ring while it waits for the wall.
 - A picture that you mark as an AI image or Other while the Curator works no longer goes to its
   model from then on, and neither does the name of a folder that you mark so.
+
+## 0.5.2
+
+Changed:
+
+- Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the
+  wall, and then the art rearranges as it does for filters.
+- The Curator's page and "Watch it work" in the first-time setup go on smoothly from one
+  work to the next: pictures fade into each other, and "Also at work" and "Just done" move
+  as queues.
+
+Fixed:
+
+- Opening an artwork right after scrolling the wall keeps its address, so reloading and
+  going back lead to that artwork again.
+- The Curator's page no longer makes room for a moment each time a work is done.
+- Going through the first-time setup quickly no longer jumps back to an earlier step.
 
 ## 0.5.1
 

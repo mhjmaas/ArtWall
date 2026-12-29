@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import Logo from "@/components/Logo";
 import { WallWords } from "@/components/WallMessage";
 import { useMessages } from "@/hooks/useMessages";
@@ -6,6 +7,8 @@ import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
 import { reasonOf } from "@/lib/requestErrors";
 import { messages, type QueueWords } from "./language/queue/messages";
+import { useItemsGlide } from "./motion/useItemsGlide";
+import { useSteadyStatus } from "./motion/useSteadyStatus";
 import NowCurating from "./NowCurating";
 import QueueProgress from "./QueueProgress";
 import type { QueueLinks } from "./queueLinks";
@@ -63,7 +66,10 @@ export default function CuratorPage({
   const { page } = words;
   const { model, error } = useStoredModel();
   const queue = useQueue();
-  const { status } = queue;
+  const status = useSteadyStatus(queue.status);
+  const pageRef = useRef<HTMLDivElement>(null);
+  // Where the works stand below how far it is, they make room for it.
+  useItemsGlide(pageRef, { duration: "--duration-part" });
   usePageKeys({ Escape: onClose });
   // The model is read once, and the queue tells when it is gone since.
   const noModel =
@@ -149,7 +155,7 @@ export default function CuratorPage({
           />
         )}
         {shown && (
-          <div className="queue-page">
+          <div ref={pageRef} className="queue-page">
             <NowCurating status={shown} />
             <QueueProgress
               status={shown}

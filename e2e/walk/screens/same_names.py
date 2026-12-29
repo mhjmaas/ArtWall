@@ -11,7 +11,7 @@ from pages.filter_drawer import drawer, line_below, open_filters
 from pages.lists import emptied_note, list_tab, names
 from pages.setup import part_card
 from pages.wall_menu import group_choice, open_menu
-from support.folder_walls import wait_for_headings
+from support.folder_walls import wait_for_a_heading
 from walk.place import Place, Visit
 from walk.screens.wall import to_wall
 from walk.stages import with_same_names
@@ -36,7 +36,7 @@ def groups_of_one_name(visit: Visit) -> None:
     open_menu(page)
     group_choice(page, "Tag").wait_for()
     page.keyboard.press("Escape")
-    wait_for_headings(page)
+    wait_for_a_heading(page)
 
 
 def _lists(page: Page, name: str | re.Pattern[str]) -> None:

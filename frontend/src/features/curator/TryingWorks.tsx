@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useCardGlide } from "@/hooks/useCardGlide";
 import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import NotesInOneText, { hasNotes } from "@/components/NotesInOneText";
@@ -5,6 +7,9 @@ import ConnectionBox from "@/components/ConnectionBox";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import CuratorSteps from "./CuratorSteps";
 import { messages, type QueueWords } from "./language/queue/messages";
+import Fading from "./motion/Fading";
+import { useItemsGlide } from "./motion/useItemsGlide";
+import { useSteadyStatus } from "./motion/useSteadyStatus";
 import {
   notesOf,
   thumbnailOf,
@@ -87,13 +92,15 @@ function Now({
 }) {
   const { now } = useMessages(messages);
   const langOf = useLangOf();
+  const about = `${work.id} ${busy ? "now" : "still"}`;
   return (
     <section
-      className={`label-card trying-now ${stopped ? "" : "trying-now-steady"}`}
+      data-item="now"
+      className={`label-card gliding-card trying-now ${stopped ? "" : "trying-now-steady"}`}
       aria-label={now.name}
     >
       <WorkPicture work={work} />
-      <div className="trying-now-words">
+      <Fading about={about} className="trying-now-words">
         <p className="queue-soft queue-head trying-head">
           <span>
             {busy
@@ -108,17 +115,22 @@ function Now({
           {work.title}
         </h2>
         {work.artist && <p className="queue-artist">{work.artist}</p>}
-      </div>
-      <div className="trying-now-steps">
+      </Fading>
+      <Fading about={about} className="trying-now-steps">
         {busy && <CuratorSteps work={busy} />}
-      </div>
+      </Fading>
     </section>
   );
 }
 
 /** The Curator at work on the first few works, for a user who meets it now: what it
  * does, how far it is, and why it decided what it did. */
-export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) {
+export default function TryingWorks({
+  works,
+  status: told,
+  onAsk,
+}: TryingWorksProps) {
+  const status = useSteadyStatus(told);
   const words = useMessages(messages);
   const tried = new Set(works.map(({ id }) => id));
   const busy = status.busy.filter(({ id }) => tried.has(id));
@@ -128,14 +140,22 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
   const now = busy[0] ?? waiting[0];
   const stopped = STOPPED[status.state];
   const { action, label } = stopped ?? {};
-  const [latest, ...before] = status.finished
+  const finished = status.finished
     .filter(({ id }) => tried.has(id))
     .slice(0, JUST_DONE);
-  const notes = latest && notesOf(latest);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const wordsRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
+  // Whatever can give the card another height, or another place.
+  const shown = JSON.stringify([status.state, finished.map(({ id }) => id)]);
+  useItemsGlide(pageRef, { duration: "--duration-part" });
+  useCardGlide(cardRef, wordsRef, shown, true);
+  useItemsGlide(doneRef, { duration: "--duration-lift", clipped: true });
   return (
-    <div className="trying">
+    <div ref={pageRef} className="trying">
       {stopped && (
-        <div className="label-card trying-stopped">
+        <div className="label-card trying-stopped" data-item="stopped">
           <ConnectionBox
             state="trouble"
             title={words.headings[status.state]}
@@ -154,56 +174,54 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
         />
       )}
       <section
-        className="label-card queue-label"
+        ref={cardRef}
+        className="label-card gliding-card queue-label"
         aria-label={words.progress.name}
       >
-        <div className="trying-far">
-          <p className="queue-count" role="status">
-            {words.trying.done(done, works.length, (small) => (
-              <span>{small}</span>
-            ))}
-          </p>
-          {!stopped && <p className="queue-soft">{timeLeft(status, words)}</p>}
-        </div>
-        <ul className="trying-strip" aria-label={words.trying.works}>
-          {works.map((work) => {
-            const state = busyIds.has(work.id)
-              ? "now"
-              : isWaiting(work)
-                ? "waiting"
-                : "done";
-            return (
-              <li key={work.id} data-state={state}>
-                <img
-                  src={thumbnailOf(work.id)}
-                  alt={words.trying.work[state](work.title)}
-                />
-              </li>
-            );
-          })}
-        </ul>
-        {latest && (
-          <>
-            <h3 className="queue-subhead">{words.progress.justDone}</h3>
-            <div className="trying-done">
-              <div>
-                <DoneWork work={latest} />
-                {notes && hasNotes(notes) && (
-                  <p className="trying-notes">
-                    <NotesInOneText notes={notes} />
-                  </p>
-                )}
+        <div ref={wordsRef}>
+          <div className="trying-far">
+            <p className="queue-count" role="status">
+              {words.trying.done(done, works.length, (small) => (
+                <span>{small}</span>
+              ))}
+            </p>
+            {!stopped && <p className="queue-soft">{timeLeft(status, words)}</p>}
+          </div>
+          <ul className="trying-strip" aria-label={words.trying.works}>
+            {works.map((work) => {
+              const state = busyIds.has(work.id)
+                ? "now"
+                : isWaiting(work)
+                  ? "waiting"
+                  : "done";
+              return (
+                <li key={work.id} data-state={state}>
+                  <img
+                    src={thumbnailOf(work.id)}
+                    alt={words.trying.work[state](work.title)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          {finished.length > 0 && (
+            <>
+              <h3 className="queue-subhead">{words.progress.justDone}</h3>
+              <div ref={doneRef} className="trying-done">
+                {finished.map((work, index) => (
+                  <div key={work.id} data-item={work.id}>
+                    <DoneWork work={work} />
+                    {index === 0 && hasNotes(notesOf(work)) && (
+                      <p className="trying-notes">
+                        <NotesInOneText notes={notesOf(work)} />
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
-              {before.length > 0 && (
-                <div>
-                  {before.map((work) => (
-                    <DoneWork key={work.id} work={work} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </section>
     </div>
   );
