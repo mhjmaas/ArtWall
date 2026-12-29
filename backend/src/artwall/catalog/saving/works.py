@@ -25,9 +25,14 @@ from artwall.catalog.lists.spelling import in_shown_names
 from artwall.catalog.queries import find_row, read_artwork
 from artwall.catalog.queue.entries import add, earlier_status, leave_queue, tidy
 from artwall.catalog.records import detailed_record, update_record
+from artwall.catalog.saving.another_match import is_another_match, languages_made
 from artwall.catalog.saving.artists import with_known_artist
 from artwall.catalog.saving.choices import Choices
-from artwall.catalog.saving.curation import Curation, apply_curation
+from artwall.catalog.saving.curation import (
+    Curation,
+    apply_curation,
+    fields_to_save,
+)
 from artwall.catalog.saving.edit import (
     ArtworkEdit,
     add_to_lists,
@@ -37,6 +42,7 @@ from artwall.catalog.saving.edit import (
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.works import hold_nothing_back
 from artwall.catalog.translating.asked import note_asked
+from artwall.catalog.translating.by_itself import wait_by_itself
 from artwall.core.codes import ToldCode
 from artwall.languages.offered import OFFERED
 
@@ -153,7 +159,7 @@ def save_curation(
     row = find_row(connection, artwork_id)
     if row is None:
         return None
-    earlier = earlier_status(connection, row["id"])
+    earlier = earlier_status(connection, row["id"]) or row["curation_status"]
     before = detailed_record(connection, row)
     found = in_shown_names(connection, curation)
     record = apply_curation(
@@ -174,6 +180,12 @@ def save_curation(
     if publish:
         advance_snapshot(connection)
     leave_queue(connection, record.id)
+    fields = fields_to_save(before, curation, choices)
+    if earlier != "not-curated" and is_another_match(
+        before, fields, curation.pages_read
+    ):
+        others = languages_made(before) - {curation.language}
+        wait_by_itself(connection, row["number"], others)
     if row["id"] != artwork_id and record.curation_status == "unable-to-match":
         # The Curator saw the picture from before its file changed.
         add(connection, [record.id], "rest", None)

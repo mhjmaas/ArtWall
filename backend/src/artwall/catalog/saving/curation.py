@@ -177,6 +177,17 @@ def _match_not_confirmed(
     )
 
 
+def fields_to_save(
+    record: ArtworkRecord, curation: Curation, choices: Choices
+) -> dict[OriginField, tuple[Value, Origin]]:
+    """Return those of the new values that a work gets."""
+    return {
+        name: value
+        for name, value in curation.fields.items()
+        if why_it_stays(record, name, choices, curation.status) is None
+    }
+
+
 def apply_curation(
     record: ArtworkRecord,
     curation: Curation,
@@ -192,11 +203,7 @@ def apply_curation(
     """
     if record.kind != "art":
         raise NotArtError(record.id)
-    fields = {
-        name: value
-        for name, value in curation.fields.items()
-        if why_it_stays(record, name, choices, curation.status) is None
-    }
+    fields = fields_to_save(record, curation, choices)
     tags = curation.tags if "tags" in choices.parts else {}
     collections = curation.collections if "collections" in choices.parts else {}
     status = _status(earlier or record.curation_status, curation, choices)
@@ -208,6 +215,8 @@ def apply_curation(
             fields,
             written_in(str(description), curation.language),
             curation.titles,
+            asked=curation.language,
+            pages=curation.pages_read,
         ),
         {name: one for name, one in fields.items() if name not in TEXT_FIELDS},
         tags,

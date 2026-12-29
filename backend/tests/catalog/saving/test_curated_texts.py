@@ -310,3 +310,33 @@ def test_it_tells_how_many_works_lack_something(client: TestClient) -> None:
     assert lacking() == {"en": 0, "nl": 1}
     save(client, {"kind": "other"})
     assert lacking() == {"en": 0, "nl": 0}
+
+
+def test_a_text_of_an_earlier_match_does_not_hide_one_of_the_new_match(
+    client: TestClient,
+) -> None:
+    """The Curator was asked for Dutch, and wrote in English after all."""
+    speak(client, "nl")
+    by_curator = Text("Een compagnie trekt uit.", ABOUT_THIS)
+    give_texts(client, "description", nl=by_curator)
+    give_texts(client, "title", nl=Text("De Nachtwacht", THIS))
+    english = "The men stand in the light, and a girl walks between them."
+    found = {"title": ("The Day Watch", OTHER), "description": (english, OTHER)}
+
+    work = curate(client, Curation("curated", "Zo.", fields=found, language="nl"))
+
+    assert (work["title"], work["description"]) == ("The Day Watch", english)
+    assert outdated(client, "title") == {"en": False}
+    assert outdated(client, "description") == {"en": False}
+
+
+def test_the_same_work_in_another_source_outdates_nothing(client: TestClient) -> None:
+    curate(client, matched("The Night Watch", THIS))
+    dutch = Text("Een compagnie.", CURATOR, made_from="en")
+    give_texts(client, "description", en=Text("A company.", CURATOR), nl=dutch)
+    pages = (OWN_SOURCE.link or "", THIS.link or "")
+    found = {"title": ("The Night Watch", OWN_SOURCE)}
+
+    curate(client, Curation("curated", "Again.", fields=found, pages_read=pages))
+
+    assert outdated(client, "description") == {"en": False, "nl": False}

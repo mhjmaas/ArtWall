@@ -121,14 +121,20 @@ def curated(
     found: Mapping[OriginField, tuple[str | int, Origin]],
     language: str,
     titles: Mapping[str, str] | None = None,
+    *,
+    asked: str,
+    pages: Collection[str] = (),
 ) -> ArtworkRecord:
     """Return a work with the texts among what the Curator found, none of which a user
     typed before. The language is that of the description, when the Curator wrote one.
-    Titles has those of the match in every language that its source marks.
+    Titles has those of the match in every language that its source marks, and pages
+    where it was found to be the same work.
 
     After another match, everything else that the work has is outdated, but not what a
-    user typed or a file told: it stays, and is about another work."""
-    is_another = is_another_match(record, found)
+    user typed or a file told: it stays, and is about another work. In the language in
+    which the Curator was asked to write, it goes when the new text came in another one,
+    or it would hide that."""
+    is_another = is_another_match(record, found, pages)
     for part in TEXT_FIELDS:
         texts = texts_of(record, part)
         if part in found:
@@ -139,7 +145,7 @@ def curated(
                 if one != NOT_KNOWN or not _has_already(texts, text, origin):
                     texts = with_text(texts, one, Text(text, origin))
             if is_another:
-                texts = _without_earlier(texts, now.keys())
+                texts = _without_earlier(texts, now.keys(), asked)
         elif is_another and not has_a_users(record, part):
             texts = {one: _of_earlier(text) for one, text in texts.items()}
         record = _with(record, part, texts, comes_back=is_another)
@@ -170,16 +176,19 @@ def _of_earlier(text: Text) -> Text:
     return text if text.origin.type == "file" else replace(text, outdated=True)
 
 
-def _without_earlier(texts: Texts, languages: Collection[str]) -> dict[str, Text]:
+def _without_earlier(
+    texts: Texts, languages: Collection[str], asked: str
+) -> dict[str, Text]:
     """Return the texts with those of another match in its languages.
 
-    A text of an earlier one that goes before them in every language would hide them, so
-    that goes: an English one, and any when the language of the new one is not known.
+    A text of an earlier one that goes before them would hide them, so that goes: an
+    English one, that in the language that was asked for, and any when the language of
+    the new one is not known.
     That of a file stays, because it is about no match, and nothing else has the words of
     a sidecar."""
     kept = {language: texts[language] for language in languages}
     for one, other in texts.items():
-        hides = one == ENGLISH or set(languages) == {NOT_KNOWN}
+        hides = one in (ENGLISH, asked) or set(languages) == {NOT_KNOWN}
         if one not in kept and (other.origin.type == "file" or not hides):
             kept[one] = _of_earlier(other)
     return kept

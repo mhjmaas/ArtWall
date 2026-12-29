@@ -137,14 +137,15 @@ def add_lacking_to_queue(
     their language, each for the first step in which a source can be asked for it. The
     others go to another step.
 
-    A work that waits already keeps its place and its step, and one that was done in the
-    same order waits again."""
+    A work that waits already keeps its place and its step, unless it waited by itself
+    behind all others, and one that was done in the same order waits again."""
     only = "" if among is None else _ONLY
     values = (
         _values(connection, language, can_ask)
         if among is None
         else _values_among(connection, language, can_ask, among)
     )
+    goes_there = f"step = {DONE_STEP} OR place > excluded.place"
     connection.execute(
         f"""INSERT INTO translation_queue
             (work, language, place, added, step, by_curator, in_order)
@@ -157,8 +158,8 @@ def add_lacking_to_queue(
         WHERE true
         ON CONFLICT (work, language) DO UPDATE SET in_order = 1,
             by_curator = max(by_curator, excluded.by_curator),
-            place = iif(step = {DONE_STEP}, excluded.place, place),
-            added = iif(step = {DONE_STEP}, excluded.added, added),
+            place = iif({goes_there}, excluded.place, place),
+            added = iif({goes_there}, excluded.added, added),
             tries = iif(step = {DONE_STEP}, 0, tries),
             put_off = iif(step = {DONE_STEP}, 0, put_off),
             step = iif(step = {DONE_STEP}, excluded.step, step)
