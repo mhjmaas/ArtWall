@@ -72,7 +72,6 @@ class CuratingWorks:
                 result = WorkResult("failed", told("went-wrong"), "error")
                 ended = await self._settle(now, work, busy, result)
             if result.lacks is not None and not ended[1]:
-                busy.is_curated = True
                 await self._translate(now, work, result.lacks, stepped, does)
             label.ended, label.waiting = ended
         finally:

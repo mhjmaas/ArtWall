@@ -83,13 +83,18 @@ class CuratorQueueStore:
                 " WHERE NOT EXISTS (SELECT 1 FROM artworks WHERE kind = 'art')"
             )
 
-    def take(self, most: int, leave_out: Collection[str] = ()) -> list[Taken]:
+    def take(
+        self,
+        most: int,
+        leave_out: Collection[str] = (),
+        running: Collection[str] = (),
+    ) -> list[Taken]:
         """Return the next works to curate or to translate, at most this many and
-        without some that wait for something else, and keep them busy until they are
-        done or released."""
+        without some that wait for something else, or that the Curator is still at, and
+        keep them busy until they are done or released."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            return taking.take(connection, most, leave_out)
+            return taking.take(connection, most, leave_out, running)
 
     def still_waiting(self, artwork_ids: Collection[str]) -> set[str]:
         """Return those of the works that are in the queue."""

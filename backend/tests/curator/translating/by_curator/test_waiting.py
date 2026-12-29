@@ -20,6 +20,7 @@ from support.many_translations import carried_out, tag
 from support.naming import switch_source
 from support.pictures_to_add import mark
 from support.queue_requests import ask as tell_queue
+from support.queue_requests import queue_until
 from support.translating import (
     BRIDGE,
     HARVEST,
@@ -28,6 +29,7 @@ from support.translating import (
     finished,
     order,
     shown,
+    stop,
     translations,
     until,
 )
@@ -251,3 +253,33 @@ def test_a_work_that_waits_to_be_curated_holds_up_no_other(
     until(lambda: shown(dutch_wall, HARVEST)[0] == "De oogst")
 
     until(lambda: translations(dutch_wall)["orders"][0]["step"] == "names")
+
+
+@pytest.mark.parametrize("then", ["ordered", "curated"])
+def test_a_work_that_was_stopped_begins_again_only_after_its_end(
+    dutch_wall: TestClient, translator: Translator, then: str
+) -> None:
+    change = {"address": "http://model.example/v1", "model": "fake", "at_once": 4}
+    dutch_wall.put("/api/curator/model", json=change).raise_for_status()
+    translator.holds = lambda asked: "The Bridge" in asked.text
+    order(dutch_wall)
+    assert translator.held.wait(10)
+    until(lambda: translations(dutch_wall)["orders"][0]["done"] == 2)
+    stop(dutch_wall)
+    translator.asked.clear()
+
+    if then == "ordered":
+        order(dutch_wall)
+    else:
+        asked = {"parts": ["style"], "again": True, "checked": True}
+        address = "/api/curator/queue/selection"
+        answer = dutch_wall.post(address, params={"q": "Bridge"}, json=asked)
+        assert answer.json()["added"] == 1, answer.text
+
+    # Only to see that nothing happens.
+    threading.Event().wait(0.3)
+    assert [one for one in translator.asked if "The Bridge" in one.text] == []
+    translator.gate.set()
+    queue_until(dutch_wall, lambda now: not now["busy"] and now["translating"] is None)
+    if then == "ordered":
+        assert shown(dutch_wall, BRIDGE)[0] == "The Bridgeje"

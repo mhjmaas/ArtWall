@@ -30,9 +30,6 @@ class Busy:
     steps: deque[Step] = field(default_factory=lambda: deque(maxlen=STEPS_SHOWN))
     # None while the model decides what is next.
     doing: Doing | None = None
-    is_curated: bool = False
-    """What it found is kept, and only a text of the work is still translated, so it
-    waits in the queue no more."""
 
     def minutes(self) -> int:
         """Return for how many whole minutes it is busy with the work."""

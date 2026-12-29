@@ -61,9 +61,13 @@ def languages_fetching(connection: sqlite3.Connection) -> set[str]:
 
 
 def next_to_translate(
-    connection: sqlite3.Connection, most: int, not_yet: Collection[str]
+    connection: sqlite3.Connection,
+    most: int,
+    not_yet: Collection[str],
+    leave_out: Collection[str] = (),
 ) -> list[tuple[PlaceInLine, Translating]]:
-    """Return the works that the Curator is to translate next, with their places.
+    """Return the works that the Curator is to translate next, with their places, but
+    for some, by their Artwork IDs.
 
     Those that were added together go by their numbers, which an index has in order: an
     order can hold a hundred thousand. Those about which the model did not answer go
@@ -73,8 +77,14 @@ def next_to_translate(
         for number, (place, added, work, language, artwork_id) in enumerate(
             connection.execute(
                 f"SELECT place, added, work, language, id FROM {READY}"
+                " AND id NOT IN (SELECT value FROM json_each(:leave_out))"
                 " ORDER BY place, added, put_off, work, language LIMIT :most",
-                {**_ready(not_yet), "busy": 0, "most": most},
+                {
+                    **_ready(not_yet),
+                    "busy": 0,
+                    "most": most,
+                    "leave_out": json.dumps(list(leave_out)),
+                },
             ),
             start=1,
         )

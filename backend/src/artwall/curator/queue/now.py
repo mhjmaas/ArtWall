@@ -55,6 +55,12 @@ class Now:
         # The language that the titles of those above are in.
         self._language: str | None = None
 
+    def works_running(self) -> set[str]:
+        """Return the IDs, from when they began, of the works that it curates or
+        translates now, also when they wait for nothing any more."""
+        translated = [one for one in self.translating if isinstance(one, Translating)]
+        return {*self.busy, *(one.artwork_id for one in translated)}
+
     def seconds_to_translate(self) -> float | None:
         """Return how long translating a work takes, by the latest ones. Until it did
         any, that is a quarter of curating one. None without a measurement."""

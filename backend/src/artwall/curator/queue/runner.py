@@ -320,13 +320,12 @@ class CuratorQueue:
         curating, translating = len(self._now.busy), len(self._now.translating)
         free = max(1, await run_in_threadpool(self._at_once)) - curating - translating
         progress = self.telling.progress
-        still_waits = sum(not one.is_curated for one in self._now.busy.values())
-        waiting = progress.waiting > still_waits
         to_translate = progress.to_translate + progress.names_to_translate
-        if free <= 0 or not (waiting or to_translate):
+        if free <= 0 or not (progress.waiting or to_translate):
             return
+        running = self._now.works_running()
         taken = await run_in_threadpool(
-            self._queue.take, free, self._now.wikiart_wait.works
+            self._queue.take, free, self._now.wikiart_wait.works, running
         )
         await self._starting.start(self._now, taken)
         self.telling.send()

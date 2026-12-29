@@ -7,7 +7,7 @@ import json
 import sqlite3
 from collections.abc import Collection
 
-from artwall.catalog.queue.entries import Queued
+from artwall.catalog.queue.entries import Queued, current_id
 from artwall.catalog.saving.choices import EVERYTHING, from_words
 from artwall.catalog.translating.ended import note_curating
 from artwall.catalog.translating.names.queue import (
@@ -31,22 +31,29 @@ Taken = Queued | Translating | TranslatingNames
 
 
 def take(
-    connection: sqlite3.Connection, most: int, leave_out: Collection[str] = ()
+    connection: sqlite3.Connection,
+    most: int,
+    leave_out: Collection[str] = (),
+    running: Collection[str] = (),
 ) -> list[Taken]:
     """Mark the next works that are not busy as busy, and return them in order, without
     some that wait to be curated once something else can be asked.
 
-    A work is never curated and translated at the same time. When it waits for both, it
-    is curated first, because that gives it texts in the chosen language.
+    No work is curated or translated twice at the same time, or both. Running has those
+    that the Curator is at, by the IDs with which they began. One of them can wait again
+    already: after a user stopped, hid, or curated it, nothing in the queue tells that
+    it is still busy. When a work waits for both, it is curated first, because that
+    gives it texts in the chosen language.
 
     An order goes in its steps: once the sources were asked for all of its works, the
     names of artists and lists have their turn, and after those its works. What was
     added after it goes on meanwhile."""
     fetching = languages_fetching(connection)
     with_names = languages_with_names(connection)
+    busy = {current_id(connection, one) for one in running}
     waiting: list[tuple[PlaceInLine, Taken]] = [
-        *_to_curate(connection, most, leave_out),
-        *next_to_translate(connection, most, fetching | with_names),
+        *_to_curate(connection, most, busy.union(leave_out)),
+        *next_to_translate(connection, most, fetching | with_names, busy),
     ]
     for _ in range(most):
         found = next_names(connection, fetching)
