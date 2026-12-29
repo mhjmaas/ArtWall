@@ -1,6 +1,6 @@
-"""The works and names that an order could not make again. They keep the translation that
-they had, so they lack nothing and nobody is told of them once the order is done. In SQL
-that runs in the caller's transaction."""
+"""The works and names that an order could not make again. They keep the translation
+that they had, so they lack nothing, and nobody is told of them once the order is done.
+In SQL that runs in the caller's transaction."""
 
 from __future__ import annotations
 

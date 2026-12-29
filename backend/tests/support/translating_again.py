@@ -1,4 +1,4 @@
-"""Test helpers for translating again what the Curator translated, with a better model."""
+"""Test helpers for translating again what the Curator translated."""
 
 from __future__ import annotations
 

@@ -3,81 +3,30 @@ in, and nothing else does."""
 
 from __future__ import annotations
 
-import time
-from dataclasses import replace
-from typing import Any
-
-import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import CURATOR, USER, Origin
 from artwall.artworks.texts import Text
 from artwall.catalog.saving.curation import Curation
-from artwall.curator.model.store import ModelStore
-from support.curator_runs import mark_folders
+from support.another_match import ABOUT, NOTES, REAPER, another, nothing_happens, waits
 from support.edit_requests import detail, save
 from support.fake_wikidata import Wikidata
 from support.language_requests import speak
-from support.many_translations import carried_out
 from support.queue_requests import ask as tell_queue
-from support.queue_requests import queue_status
 from support.translating import (
-    CHICAGO,
     HARVEST,
     MILL,
     QUAY,
     at_wikidata,
-    finished,
     know,
-    order,
     save_found,
-    stop,
     titles,
     translations,
     until,
 )
-from support.translating_works import NOTITIES, state, words
+from support.translating_works import state, words
 from support.translator import WHOLE, Translator, dutch
 from support.work_texts import give_texts, stored_texts
-
-REAPER = "The Reaper"
-ABOUT = "A man cuts the corn, and the sun is hot behind him on that day."
-NOTES = "This is another painting than the one that I found at first."
-
-
-@pytest.fixture
-def both(dutch_wall: TestClient, translator: Translator) -> TestClient:
-    """All of it in English and in Dutch, while Artwall is in English."""
-    carried_out(dutch_wall)
-    speak(dutch_wall, "en")
-    translator.asked.clear()
-    return dutch_wall
-
-
-def another(origin: Origin, title: str = REAPER, **more: Any) -> Curation:
-    by_curator = Origin("curator", origin.name, origin.link)
-    fields: dict[Any, Any] = {
-        "title": (title, origin),
-        "artist": ("Vincent van Gogh", origin),
-        "description": (ABOUT, by_curator),
-    }
-    return Curation("curated", NOTES, fields=fields, **more)
-
-
-def waits(client: TestClient, path: str = HARVEST) -> bool:
-    """Tell whether a work waits for its Dutch."""
-    speak(client, "nl")
-    try:
-        return state(client, path)[1]
-    finally:
-        speak(client, "en")
-
-
-def nothing_happens(client: TestClient, translator: Translator) -> None:
-    """Look a while whether anything is translated."""
-    time.sleep(0.3)
-    assert translator.asked == []
-    assert queue_status(client)["translating"] is None
 
 
 def test_it_gets_its_other_language_again_about_the_new_match(
@@ -228,100 +177,3 @@ def test_a_title_that_only_a_source_gave_is_no_language_that_it_had(
     save_found(both, MILL, another(at_wikidata(wikidata, "Q20")))
 
     nothing_happens(both, translator)
-
-
-def test_stopping_takes_it_out_and_it_is_offered_again(
-    both: TestClient, translator: Translator, wikidata: Wikidata
-) -> None:
-    tell_queue(both, "pause")
-    save_found(both, HARVEST, another(at_wikidata(wikidata, "Q20")))
-    assert waits(both)
-
-    stop(both)
-    tell_queue(both, "continue")
-
-    nothing_happens(both, translator)
-    assert stored_texts(both, "description", HARVEST)["nl"].outdated
-    speak(both, "nl")
-    told = translations(both)
-    assert (told["is_offered"], told["works_lacking"]) == (True, 1)
-
-
-def test_settings_hears_of_what_waits_by_itself(
-    both: TestClient, wikidata: Wikidata
-) -> None:
-    """Of both languages at the same time, and of no work for which a user asked."""
-    assert translations(both)["can_translate_again"] is False
-    tell_queue(both, "pause")
-    found = another(at_wikidata(wikidata, "Q20"))
-    save_found(both, HARVEST, found)
-    speak(both, "nl")
-
-    told = translations(both)
-
-    waits = {"works": 1, "languages": ["nl"], "curator_waits_for": "paused"}
-    assert told["by_itself"] == waits
-    # The one that lacks its Dutch is the one that waits for it.
-    assert (told["works_lacking"], told["is_offered"]) == (1, False)
-    assert told["can_translate_again"] is False
-    in_dutch = replace(another(CHICAGO), notes=NOTITIES, language="nl")
-    save_found(both, MILL, in_dutch)
-    save_found(both, HARVEST, in_dutch)
-    assert translations(both)["by_itself"] == {
-        **waits,
-        "works": 2,
-        "languages": ["en", "nl"],
-    }
-
-    told = stop(both)
-
-    assert (told["by_itself"], told["orders"]) == (None, [])
-    assert told["is_offered"]
-
-
-def test_an_order_takes_it_along_and_ends(both: TestClient, wikidata: Wikidata) -> None:
-    """It waits after all new art by itself, and an order goes before that."""
-    tell_queue(both, "pause")
-    mark_folders(both, {"Photos": "art"})
-    tell_queue(both, "start")
-    save_found(both, HARVEST, another(at_wikidata(wikidata, "Q20")))
-    speak(both, "nl")
-
-    [now] = order(both)["orders"]
-
-    assert (now["works"], now["done"]) == (1, 0)
-    assert queue_status(both)["leads"] == "translating"
-    stop(both)
-
-
-def test_without_a_model_it_does_not_wait(
-    both: TestClient, translator: Translator, wikidata: Wikidata
-) -> None:
-    tell_queue(both, "pause")
-    save_found(both, HARVEST, another(at_wikidata(wikidata, "Q20")))
-    store = both.app.state.settings.data_dir  # type: ignore[attr-defined]
-    ModelStore(store).remove()
-
-    until(lambda: not waits(both))
-
-    assert stored_texts(both, "description", HARVEST)["nl"].outdated
-    assert translator.asked == []
-
-
-def test_it_is_not_counted_in_the_order_that_runs(
-    both: TestClient, translator: Translator, wikidata: Wikidata
-) -> None:
-    """Unless it is one of its works already."""
-    give_texts(both, "notes", MILL, en=Text(NOTES, CURATOR))
-    translator.holds = lambda _: True
-    order(both, "nl")
-    assert translator.held.wait(10)
-
-    save_found(both, HARVEST, another(at_wikidata(wikidata, "Q20")))
-
-    [now] = translations(both)["orders"]
-    assert (now["works"], now["done"]) == (1, 0)
-    assert waits(both)
-    translator.gate.set()
-    finished(both)
-    until(lambda: words(both)["notes"] == dutch(NOTES))

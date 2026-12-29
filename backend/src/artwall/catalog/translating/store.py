@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import sqlite3
-import threading
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -14,21 +13,19 @@ from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import open_catalog
-from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.texts.language import has_switched, shown_language
 from artwall.catalog.translating import orders, turns
 from artwall.catalog.translating.by_curator import CuratorsTranslations
 from artwall.catalog.translating.by_itself import ByItself, read_by_itself
 from artwall.catalog.translating.can_ask import CanAsk
+from artwall.catalog.translating.counting import LackingCounter
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
     Among,
     Lacking,
-    count_lacking,
     count_works_lacking,
 )
-from artwall.catalog.translating.making_again import has_any_to_make_again
 from artwall.catalog.translating.names.named import LackingName
 from artwall.catalog.translating.names.of_works import among_with_names, names_of_all
 from artwall.catalog.translating.names.store import NamesInOrders
@@ -86,13 +83,7 @@ class TranslationStore:
         self.names = NamesInOrders(data_dir, hidden)
         self._saved_searches = saved_searches
         self._hidden = hidden
-        # What changes in the lists without a new snapshot, such as a sentence.
-        self._list_changes = list_changes
-        self._lock = threading.Lock()
-        self._counted: tuple[object, Lacking] | None = None
-        # Goes up once an order starts or ends, which changes what can be asked without
-        # a new snapshot. What it finds counts once that is published.
-        self._changes = 0
+        self._lacking = LackingCounter(hidden, list_changes)
 
     def _reading(self) -> AbstractContextManager[sqlite3.Connection]:
         return open_catalog(self.data_dir, self.db_path, "BEGIN")
@@ -111,7 +102,9 @@ class TranslationStore:
             lacking = None
             if not is_ordered:
                 waits = language in by_itself.by_language
-                lacking = self._count(connection, language, can_ask, waits=waits)
+                lacking = self._lacking.count(
+                    connection, language, can_ask, waits=waits
+                )
             return Translations(
                 language,
                 waiting,
@@ -121,46 +114,11 @@ class TranslationStore:
                 by_itself,
             )
 
-    def _count(
-        self,
-        connection: sqlite3.Connection,
-        language: str,
-        can_ask: CanAsk,
-        *,
-        waits: bool,
-    ) -> Lacking:
-        """Count what is lacking, once for each snapshot, and once more when no work
-        waits for the language by itself any more. Who asks while somebody counts waits
-        for that."""
-        with self._lock:
-            of = (
-                snapshot_version(connection),
-                self._changes,
-                self._list_changes(),
-                language,
-                can_ask,
-                waits,
-            )
-            if self._counted is None or self._counted[0] != of:
-                works = count_lacking(connection, language, can_ask)
-                # An artist without a name counts with the works.
-                names = [
-                    one
-                    for one in names_of_all(connection, language, self._hidden)
-                    if one.kind != "artist"
-                ]
-                lacking = replace(works, names=len(names))
-                if lacking.is_nothing and has_switched(connection):
-                    again = has_any_to_make_again(connection, language)
-                    lacking = replace(lacking, can_make_again=again)
-                self._counted = of, lacking
-            return self._counted[1]
-
     def order(self, language: str, can_ask: CanAsk) -> None:
         """Order what the works lack in a language, as far as sources can tell."""
         with self._writing() as connection:
             orders.order(connection, language, can_ask)
-        self._changes += 1
+        self._lacking.count_again()
 
     def order_from_curator(
         self, language: str, can_ask: CanAsk, *, again: bool = False
@@ -174,7 +132,7 @@ class TranslationStore:
             has_new = orders.order_from_curator(
                 connection, language, can_ask, names, again=again
             )
-        self._changes += 1
+        self._lacking.count_again()
         return has_new
 
     def retry(
@@ -203,7 +161,7 @@ class TranslationStore:
             has_new = count > 0 and orders.order_from_curator(
                 connection, language, can_ask, names, among
             )
-        self._changes += 1
+        self._lacking.count_again()
         return count, has_new
 
     def count_selection(self, filters: ActiveFilters) -> tuple[str, int]:
@@ -228,7 +186,7 @@ class TranslationStore:
             has_new = count > 0 and orders.order_from_curator(
                 connection, language, can_ask, names, among
             )
-        self._changes += 1
+        self._lacking.count_again()
         return count, has_new
 
     def _selected(
@@ -252,7 +210,7 @@ class TranslationStore:
         snapshot, likewise."""
         with self._writing() as connection:
             has_new = orders.stop(connection)
-        self._changes += 1
+        self._lacking.count_again()
         return has_new
 
     def has_switched(self) -> bool:
@@ -273,7 +231,7 @@ class TranslationStore:
             turn = turns.next_turn(connection, can_ask, could_ask, most)
             has_ended = had_orders and not orders.has_orders(connection)
         if has_ended:
-            self._changes += 1
+            self._lacking.count_again()
         return turn
 
     def may_ask(self, turn: Turn) -> bool:

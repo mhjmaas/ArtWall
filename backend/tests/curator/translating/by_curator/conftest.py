@@ -19,7 +19,7 @@ from support.client import wait_for_initial_scan
 from support.curator_runs import only_sources, stored
 from support.fake_wikidata import Wikidata
 from support.language_requests import speak
-from support.many_translations import texts_from_before
+from support.many_translations import carried_out, texts_from_before
 from support.naming import switch_source
 from support.translating import Opened
 from support.translator import Translator
@@ -66,3 +66,12 @@ def before(client: TestClient, wikidata: Wikidata) -> TestClient:
 def dutch_wall(before: TestClient) -> TestClient:
     speak(before, "nl")
     return before
+
+
+@pytest.fixture
+def both(dutch_wall: TestClient, translator: Translator) -> TestClient:
+    """All of it in English and in Dutch, while Artwall is in English."""
+    carried_out(dutch_wall)
+    speak(dutch_wall, "en")
+    translator.asked.clear()
+    return dutch_wall

@@ -90,8 +90,8 @@ def with_found(record: ArtworkRecord, part: TextField, found: Texts) -> ArtworkR
 def with_match_by_hand(before: ArtworkRecord, record: ArtworkRecord) -> ArtworkRecord:
     """Return a work after a user took over another match from a source, with the texts
     of the earlier one in other languages as outdated. What the user left in the form
-    says what the work is, so that stays, and so do translations of it. What a user typed
-    or a file told is about no match."""
+    says what the work is, so that stays, and so do translations of it. What a user
+    typed or a file told is about no match."""
     for part in TEXT_FIELDS:
         earlier, texts = texts_of(before, part), texts_of(record, part)
         shown = shown_of(part, earlier, record.shown_in)

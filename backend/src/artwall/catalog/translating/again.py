@@ -32,8 +32,8 @@ NOTHING: PartsOfEntries = {}
 
 def can_be_made_again(part: str) -> str:
     """Return the SQL that tells whether the Curator translated a part of the work with
-    a number, and has something to make it from again. A title that the Curator made is no
-    original."""
+    a number, and has something to make it from again. A title that the Curator made is
+    no original."""
     only = f"AND NOT {_BY_CURATOR}" if part == "title" else ""
     of_part = f"SELECT 1 FROM artwork_texts WHERE work = number AND part = '{part}'"
     return f"""(
