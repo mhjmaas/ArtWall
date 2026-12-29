@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import (
     BaseModel,
@@ -13,6 +13,8 @@ from pydantic import (
     field_validator,
 )
 
+from artwall.catalog.lists.proposal import Proposal
+from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
@@ -127,3 +129,31 @@ class ConfirmInput(BaseModel):
     styles: Chosen
     tags: Chosen
     collections: Chosen
+    # The one in which the page had the proposal, which can have changed since.
+    language: AskedLanguage | None = None
+
+
+def proposed_payload(entry: ProposedEntry, first_name: str) -> dict[str, Any]:
+    """Return a proposed entry as the API answers it, as it shows. First_name is what
+    the Curator called it, which stays when it is translated."""
+    payload = {**vars(entry), "first_name": first_name}
+    del payload["translations"]
+    return payload
+
+
+def proposal_payload(shown: Proposal) -> dict[str, Any]:
+    """Return a proposal as the API answers it, as it shows."""
+
+    def entries(lists: ProposedLists) -> dict[str, Any]:
+        return {
+            f"{list_name}s": [proposed_payload(one, one.name) for one in entries]
+            for list_name, entries in lists.items()
+        }
+
+    return {
+        **entries(shown.lists),
+        "left_out": entries(shown.left_out),
+        "folders_seen": shown.folders_seen,
+        "folders": shown.folders,
+        "language": shown.language,
+    }

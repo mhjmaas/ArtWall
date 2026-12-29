@@ -14,9 +14,11 @@ Added:
 - A work that the Curator curates gets its title and the name of its artist in your language:
   from a source, from the title of your file, or translated by the Curator, and the edit form
   tells which.
-- After you switch to another language, Artwall offers to fetch the titles and artists that your
-  sources know in it, for the works that you had before. That needs no model for the Curator. The
-  offer is under "Language" in Settings, and never changes what you typed.
+- After you switch to another language, the Curator can translate the works that you had before,
+  with one press under "Language" in Settings: titles, descriptions, and notes, the names of
+  artists, and your styles, tags, and collections. It goes on in the background, and never changes
+  what you typed. Without a model, Artwall offers to fetch the titles and artists that your sources
+  know. **Curate these** in the menu can do the same for only the works on the wall.
 - **Translate to Dutch** in the Curator's notes on a work has the Curator translate its title,
   description, and notes, with the names that it lacks. What you typed stays.
 - When Artwall is not in English, **Test the model** also has the Curator's model translate a

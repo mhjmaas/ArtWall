@@ -43,6 +43,7 @@ BELOW_TREES: tuple[ToldCode, ...] = (
 )
 
 # What the Curator suggested for the tags, in Dutch and in English, from structure 24 on.
+NONE = (None, None)
 SUGGESTED = {
     "Golven": "De golven van de zee en het strand, als het hard waait.",
     "Waves": "The sea in motion, when there is a lot of wind.",
@@ -183,9 +184,13 @@ def _record(folder: Path) -> None:
         ).fetchone()
         page = "https://www.wikidata.org/wiki/Q1"
         for table, row in {
-            "translation_orders": ("nl", 1, 2),
+            # Since structure 27 the Curator carries it out, first with the names.
+            "translation_orders": ("nl", 1, 2, 1, 1),
+            "only_fetched": ("nl",),
+            "names_to_translate": ("nl", "suggestion", "tag", "waves", 1, 0, 0, 0),
+            "list_suggestion_texts": ("tag", "golven", "en", "Swell", "swell", *NONE),
             # Since structure 26 with its place, and that it belongs to that order.
-            "translation_queue": (sea, "nl", 1, 1, 0, 0, 0, 1, 0),
+            "translation_queue": (sea, "nl", 1, 1, 0, 0, 1, 1, 0, 0),
             "names_asked": (sea, page, "nl"),
             "artists_asked": (1, "etienne", "nl"),
             "names_unanswered": (sea, "nl", "Wikidata"),

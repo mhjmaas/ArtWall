@@ -6,9 +6,10 @@ from typing import Any
 
 from playwright.sync_api import Page
 
-from pages.curate_again import panel
+from pages.curate_again import curate_these, panel, translate_offer
 from pages.curator_model import connect_seeing
 from pages.curator_queue import chip, progress, telling
+from pages.language import language_of
 from pages.lookup_panel import use_sources
 from pages.wall import wait_for_artwork
 from pages.wall_menu import open_menu
@@ -190,3 +191,31 @@ def curating_a_selection(visit: Visit) -> None:
     page = to_wall(visit, "?artist=Paul+Signac")
     open_menu(page).get_by_role("button", name="Curate this work").click()
     panel(page).get_by_role("radio", name="All of it again").check()
+
+
+def _untranslated(visit: Visit, works: int, search: str) -> None:
+    """Open the panel for the works on the wall, of which so many lack something in the
+    language of the page."""
+    connected(visit)
+
+    def show() -> None:
+        told = {"language": language_of(visit.page) or "en", "works": works}
+        visit.page.route(
+            "**/api/translations/selection*", lambda route: route.fulfill(json=told)
+        )
+        page = to_wall(visit, search)
+        curate_these(open_menu(page)).click()
+        translate_offer(page).wait_for()
+
+    visit.again = show
+    show()
+
+
+@CURATOR.screen
+def curating_works_of_which_some_are_not_translated(visit: Visit) -> None:
+    _untranslated(visit, 905, "?kind=art")
+
+
+@CURATOR.screen
+def curating_one_work_that_is_not_translated(visit: Visit) -> None:
+    _untranslated(visit, 1, "?artist=Paul+Signac")

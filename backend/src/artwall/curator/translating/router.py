@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from artwall.catalog.filters.active import ActiveFilters
 from artwall.catalog.translating.by_curator import NotTranslatedError
 from artwall.core.codes import refused
 from artwall.core.form_input import validated
@@ -15,6 +16,7 @@ from artwall.curator.exceptions import NoArtworkError, NoModelError
 from artwall.curator.translating.runner import TranslationOrders
 from artwall.curator.translating.schemas import OrderInput, WorkInput
 from artwall.lookup.sources.store import UnreadableSourcesError
+from artwall.wall.dependencies import active_filters
 
 
 def create_translating_router(orders: TranslationOrders) -> APIRouter:
@@ -38,11 +40,34 @@ def create_translating_router(orders: TranslationOrders) -> APIRouter:
 
     @router.post("", status_code=202)
     async def order(payload: Annotated[Any, Body()]) -> dict[str, Any]:
-        """Fetch the titles and artists in a language that the sources have, for all
-        works that lack something in it."""
+        """Order all that lacks something in a language: from the sources, and from the
+        Curator when it has a model."""
         language = validated(OrderInput, payload).language
         try:
             return await orders.order(language)
+        except UnreadableSourcesError as error:
+            raise HTTPException(500, error.reason) from error
+
+    @router.get("/selection")
+    async def read_selection(
+        filters: Annotated[ActiveFilters, Depends(active_filters)],
+    ) -> dict[str, Any]:
+        """Tell how many of the works that the search and filters choose lack something
+        in the language of Artwall. That is none for who never switched."""
+        return await orders.selection(filters)
+
+    @router.post("/selection", status_code=202)
+    async def order_selection(
+        payload: Annotated[Any, Body()],
+        filters: Annotated[ActiveFilters, Depends(active_filters)],
+    ) -> dict[str, int]:
+        """Have the Curator translate the works that the search and filters choose now,
+        and tell how many of them lack something."""
+        language = validated(OrderInput, payload).language
+        try:
+            return await orders.order_selection(language, filters)
+        except NoModelError as error:
+            raise refused(409, "no-model") from error
         except UnreadableSourcesError as error:
             raise HTTPException(500, error.reason) from error
 

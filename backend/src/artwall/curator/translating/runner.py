@@ -8,40 +8,30 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.catalog.filters.active import ActiveFilters
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.turns import Turn
-from artwall.core.busy_database import can_pass
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.repeated_failure import RepeatedFailure
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.curator.exceptions import NoArtworkError, NoModelError
+from artwall.curator.queue.now import TranslatingState
+from artwall.curator.translating import turns
 from artwall.curator.translating.fetching import (
-    ChangedMeanwhileError,
-    Fetched,
     Fetching,
 )
 from artwall.curator.translating.schemas import told_about
-from artwall.lookup.sources.source import Source
+from artwall.curator.translating.turns import Turns
 
 logger = logging.getLogger(__name__)
 
-FOLLOW_SECONDS = 10.0
-"""Open walls and the filter counts follow what is found at most this often: an order
-for the works of museums can take hours."""
 TELL_SECONDS = 1.0
 """How far it is gets told at most this often."""
-RETRY_SECONDS = (10.0, 60.0)
-"""How long it waits each time that a source did not answer, before it asks again."""
-MOST_IN_A_ROW = len(RETRY_SECONDS) + 1
-"""After this many times, nothing that is left for the source would get an answer."""
 LOOK_SECONDS = 5.0
 """How often it looks whether a source is on again."""
 
@@ -55,6 +45,7 @@ class TranslationOrders:
         fetching: Fetching,
         *,
         connected: Callable[[], bool],
+        curator: Callable[[], TranslatingState],
         on_changed: Callable[[], None],
         on_curators_turn: Callable[[], None],
     ) -> None:
@@ -62,6 +53,8 @@ class TranslationOrders:
         self._store = catalog.translations
         self._fetching = fetching
         self._connected = connected
+        self._curator = curator
+        self._turns = Turns(catalog, fetching, on_changed)
         self._on_changed = on_changed
         self._on_curators_turn = on_curators_turn
         self._feed = StatusFeed()
@@ -71,14 +64,11 @@ class TranslationOrders:
         self._running: asyncio.Task[None] | None = None
         # Held while nothing may run, so that only one task ever does.
         self._halting = asyncio.Lock()
-        self._silent: Counter[str] = Counter()
-        self._is_unpublished = False
-        self._published_at = 0.0
 
     async def start(self) -> None:
         """Go on with the orders as they were stored."""
         self._loop = asyncio.get_running_loop()
-        self._silent.clear()
+        self._turns.begin()
         self._wanted.set()
         self._running = asyncio.create_task(self._run())
 
@@ -93,13 +83,43 @@ class TranslationOrders:
             self._loop.call_soon_threadsafe(self._telling.ask)
 
     async def order(self, language: str) -> dict[str, Any]:
-        """Order what the works lack in a language, after the orders that are there. It
-        goes on in that language after a switch."""
-        await run_in_threadpool(
-            lambda: self._store.order(language, self._fetching.can_ask())
-        )
+        """Order all that lacks something in a language, after what a user chose before.
+        It goes on in that language after a switch. With a model, the Curator translates
+        what the sources do not have, and without one, only those are asked."""
+
+        def order() -> None:
+            can_ask = self._fetching.can_ask()
+            if self._connected():
+                self._store.order_from_curator(language, can_ask)
+            else:
+                self._store.order(language, can_ask)
+
+        await run_in_threadpool(order)
         self._wanted.set()
         return await self._told()
+
+    async def selection(self, filters: ActiveFilters) -> dict[str, Any]:
+        """Count the works that a search and filters choose and that lack something in
+        the language of Artwall."""
+        language, works = await run_in_threadpool(self._store.count_selection, filters)
+        return {"language": language, "works": works}
+
+    async def order_selection(
+        self, language: str, filters: ActiveFilters
+    ) -> dict[str, int]:
+        """Have the Curator translate the works that a search and filters choose now, as
+        far as they lack something. Return how many those are. Raises NoModelError."""
+        if not await run_in_threadpool(self._connected):
+            raise NoModelError
+        works = await run_in_threadpool(
+            lambda: self._store.order_selection(
+                language, filters, self._fetching.can_ask()
+            )
+        )
+        if works:
+            self._wanted.set()
+            await self._told()
+        return {"works": works}
 
     async def order_work(self, artwork_id: str, language: str) -> bool:
         """Have the Curator translate one work, first in its line, and return whether it
@@ -135,7 +155,12 @@ class TranslationOrders:
 
         def read() -> dict[str, Any]:
             now = self._store.read(self._fetching.can_ask_or_unknown())
-            return told_about(now, self._fetching.names_of)
+            return told_about(
+                now,
+                self._fetching.names_of,
+                self._curator(),
+                has_model=self._connected(),
+            )
 
         return await run_in_threadpool(read)
 
@@ -159,7 +184,7 @@ class TranslationOrders:
         async with self._halting:
             await self._halt()
         try:
-            await self._publish()
+            await self._turns.publish()
             await self._telling.flush()
         except Exception:  # The first scan of the next start publishes it.
             logger.exception("What was fetched could not be published")
@@ -193,7 +218,7 @@ class TranslationOrders:
             except Exception as error:  # noqa: BLE001
                 failure.tell(error)
                 await asyncio.sleep(
-                    RETRY_SECONDS[min(failures, len(RETRY_SECONDS) - 1)]
+                    turns.RETRY_SECONDS[min(failures, len(turns.RETRY_SECONDS) - 1)]
                 )
                 failures += 1
 
@@ -203,84 +228,13 @@ class TranslationOrders:
         following = await run_in_threadpool(self._fetching.next_turn)
         self._on_curators_turn()
         if following is not None:
-            await self._take_turn(*following)
+            await self._turns.take(*following)
             self._telling.ask()
             return
-        await self._publish()
+        await self._turns.publish()
         self._telling.ask()
         # Nobody tells when a source is switched on that the works left wait for.
         has_orders = await run_in_threadpool(self._store.has_orders)
         with suppress(TimeoutError):
             async with asyncio.timeout(LOOK_SECONDS if has_orders else None):
                 await self._wanted.wait()
-
-    async def _take_turn(self, turn: Turn, source: Source) -> None:
-        """Ask for some works, and keep what came of that."""
-        try:
-            fetched = await self._fetching.fetch(turn, source)
-        except asyncio.CancelledError:
-            # What a thread is saving is saved all the same.
-            self._is_unpublished = True
-            raise
-        except ChangedMeanwhileError:
-            return  # The next turn is without it.
-        except Exception as error:
-            if can_pass(error):
-                raise
-            # Or the same turn would come back for ever.
-            fetched = Fetched()
-            fetched.fail([one.work for one in turn.to_ask], error)
-        self._is_unpublished |= fetched.changed
-        if fetched.went_wrong:
-            await self._failed(turn, fetched.went_wrong, None)
-        if fetched.has_answer:
-            del self._silent[source.id]
-            if fetched.unanswered:
-                await self._failed(turn, fetched.unanswered, source.name)
-        else:
-            await self._wait_for(source, turn, fetched.unanswered)
-        if time.monotonic() - self._published_at >= FOLLOW_SECONDS:
-            await self._publish()
-
-    async def _failed(
-        self,
-        turn: Turn,
-        works: list[int],
-        source: str | None,
-        *,
-        all_of_step: bool = False,
-    ) -> None:
-        await run_in_threadpool(
-            lambda: self._store.note_failed(
-                turn.language,
-                works,
-                source,
-                self._fetching.could_ask(),
-                all_of_step=all_of_step,
-            )
-        )
-
-    async def _wait_for(self, source: Source, turn: Turn, works: list[int]) -> None:
-        """Let the works without an answer wait, and give the source some time."""
-        self._silent[source.id] += 1
-        times = self._silent[source.id]
-        gives_up = times >= MOST_IN_A_ROW
-        await self._failed(turn, works, source.name, all_of_step=gives_up)
-        if gives_up:
-            del self._silent[source.id]
-            return
-        await self._publish()
-        await asyncio.sleep(RETRY_SECONDS[times - 1])
-
-    async def _publish(self) -> None:
-        """Let open walls follow what was found. It is owed until that worked."""
-        if not self._is_unpublished:
-            return
-        self._is_unpublished = False
-        try:
-            await run_in_threadpool(self._catalog.publish)
-            await run_in_threadpool(self._on_changed)
-        except BaseException:
-            self._is_unpublished = True
-            raise
-        self._published_at = time.monotonic()

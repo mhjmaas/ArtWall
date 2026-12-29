@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from pages.language import language_of
-from pages.translations import tell_translations, translations_box
+from pages.translations import an_order, tell_translations, translations_box
 from walk.place import Place, Visit
 from walk.screens.settings import to_settings
 from walk.stages import stage
@@ -19,7 +19,7 @@ def _shows(visit: Visit, **told: Any) -> None:
     def show() -> None:
         language = language_of(visit.page) or "en"
         orders = [
-            {"language": language, "waits_for": [], **order}
+            an_order(**{"language": language, "by_curator": False, **order})
             for order in told.get("orders", ())
         ]
         tell_translations(
@@ -107,6 +107,91 @@ def _press_fetch(visit: Visit) -> None:
     box = translations_box(visit.page)
     box.get_by_role("button").first.click()
     box.get_by_role("alert").wait_for()
+
+
+WORKS = {"is_offered": True, "works_lacking": 73_480, "has_model": True}
+SIX_DAYS = 6 * 24 * 60 * 60
+
+
+@TRANSLATIONS.screen
+def offered_with_a_model(visit: Visit) -> None:
+    _shows(visit, **WORKS, seconds=SIX_DAYS)
+
+
+@TRANSLATIONS.screen
+def offered_with_a_model_for_one_work(visit: Visit) -> None:
+    """Which takes less than a minute."""
+    _shows(visit, **{**WORKS, "works_lacking": 1}, seconds=20)
+
+
+@TRANSLATIONS.screen
+def offered_without_a_measurement(visit: Visit) -> None:
+    unanswered = [{"source": "Wikidata", "works": 212}]
+    _shows(visit, **WORKS, unanswered=unanswered)
+
+
+@TRANSLATIONS.screen
+def only_names_are_lacking(visit: Visit) -> None:
+    lacking = {**WORKS, "works_lacking": 0, "names_lacking": 12}
+    _shows(visit, **lacking, seconds=0)
+
+
+@TRANSLATIONS.screen
+def only_names_are_lacking_without_a_model(visit: Visit) -> None:
+    _shows(visit, is_offered=True, works_lacking=0, names_lacking=12)
+
+
+CURATORS = {"works": 73_480, "done": 12_480, "by_curator": True}
+
+
+@TRANSLATIONS.screen
+def translating(visit: Visit) -> None:
+    _shows(visit, has_model=True, orders=[CURATORS])
+
+
+@TRANSLATIONS.screen
+def translating_only_names(visit: Visit) -> None:
+    names = {"works": 0, "done": 0, "names": 12, "names_done": 1, "by_curator": True}
+    _shows(visit, has_model=True, orders=[names])
+
+
+@TRANSLATIONS.screen
+def still_translating_after_switching_back(visit: Visit) -> None:
+    """To a language that is none of the page, with another order after it."""
+    orders = [{**CURATORS, "language": "de"}, {**CURATORS, "language": "fr"}]
+    _shows(visit, has_model=True, orders=orders)
+
+
+@TRANSLATIONS.screen
+def translating_waits_for_a_model(visit: Visit) -> None:
+    _shows(visit, orders=[{**CURATORS, "curator_waits_for": "no-model"}])
+
+
+@TRANSLATIONS.screen
+def translating_waits_for_an_answer(visit: Visit) -> None:
+    order = {**CURATORS, "curator_waits_for": "no-answer"}
+    _shows(visit, has_model=True, orders=[order])
+
+
+@TRANSLATIONS.screen
+def translating_is_paused(visit: Visit) -> None:
+    order = {**CURATORS, "curator_waits_for": "paused"}
+    _shows(visit, has_model=True, orders=[order])
+
+
+@TRANSLATIONS.screen
+def translating_not_started(visit: Visit) -> None:
+    visit.page.route("**/api/translations", lambda route: route.fulfill(status=500))
+    offered_with_a_model(visit)
+    show = visit.again
+    assert show is not None
+
+    def again() -> None:
+        show()
+        _press_fetch(visit)
+
+    visit.again = again
+    _press_fetch(visit)
 
 
 @TRANSLATIONS.screen

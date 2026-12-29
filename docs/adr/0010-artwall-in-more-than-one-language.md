@@ -172,6 +172,13 @@ The price is that a model that sees no pictures misses a work whose title is onl
 - **The title or file name of a hidden picture counts when it says enough:** with three words that say something, with the ending of the file, or between quotation marks. Otherwise a photo "Sunset" would hold back what a folder "Sunset" does, and people have thousands of photos. So a title of one or two words that a note has without quotation marks still reaches the model.
 - **In doubt a translation is kept.** A refused text costs a request, and correcting a good one made it worse when that was tried. So the checks only refuse what is certainly wrong. A sentence that was added or turned around, a remark of the model, and a decade that lost its century are for a reader to find.
 
+## Translating many works
+
+- **The names go before the works, in a queue of their own.** One name is on hundreds of works, so asking with each work would ask hundreds of times, and in different words. The works wait for that, so a description can use the names.
+- **An order waits for a model, and does not end without one.** Whoever connects another model removes the first one, and would lose days of waiting without a word. The spec had it end. The price is an order that can wait for ever, which Settings shows with the way to stop it.
+- **What the model breaks on is told from a model that is gone** by asking about something else first. A server refuses a text that is too long, and looks the same as one that does not work. Counting each time as a failed try would empty an order during a night without the server.
+- **A suggestion keeps its first name as what it is known by**, with the translations beside it. So a page that was open meanwhile can still add it.
+
 ## Considered options
 
 - **Working out in every query which name shows**, in place of storing it with the entry. Every place that reads, sorts, or counts names would need the rule, to save a switch 2 ms.

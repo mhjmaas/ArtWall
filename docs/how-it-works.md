@@ -42,10 +42,10 @@ One language is for the whole Artwall (`language_choice/`). The catalog has it t
 
 ### Fetching titles and artists
 
-An order for translations gets works from before a switch what they lack in one language. Its first step needs no model: reading the names from the pages of the matches (`curator/translating/`, `lookup/linked/`). The works that wait are in the catalog (`catalog/translating/`), so an order goes on after a restart.
+An order for translations gets works from before a switch what they lack in one language. Its first step, which is all that it does without a model, needs none: reading the names from the pages of the matches (`curator/translating/`, `lookup/linked/`). The works that wait are in the catalog (`catalog/translating/`), so an order goes on after a restart.
 
 - **Who is offered it:** whoever switched the language while there were works that an order takes, which the catalog keeps (`note_switch`). Works can lack a text in the only language that somebody ever used, such as with Dutch titles in sidecars, or when Artwall started in Dutch and a source only had an English title. Nobody lost anything then. So a switch before anything was curated or checked leads to no offer either, also not when a work that is curated after it lacks a text.
-- **Which works:** art that is Curated, Checked by you, or Unable to match. Curating gives the others the language. One query finds what they lack and what can still be asked (`lacking.py`). With 50,000 works it takes about 0.3 seconds, only when somebody looks at that part of Settings, and once for each snapshot. How far an order is needs only the works that wait, and takes 1 ms.
+- **Which works:** art that is Curated, Checked by you, or Unable to match. Curating gives the others the language. One query finds what they lack and what can still be asked (`lacking.py`). With 50,000 works it takes about 0.7 seconds with the names in the lists, only when somebody looks at that part of Settings, and once for each snapshot. How far an order is needs only the works that wait, and takes 1 ms.
 - **What is asked:** links to Wikidata and Wikipedia lead to their items, for up to 50 works in a request. For Chicago, The Met, and WikiArt, Artwall first searches Wikidata for the items with their numbers, up to 50 in one search, and tells the items apart by the numbers that they have (`lookup/linked/numbers.py`). A number that two items have leads to neither. Wikidata answered such a search of 2,991 characters on 2026-12-29, and Artwall keeps to 2,500. The Rijksmuseum tells about a work in two requests: which one has the number on its page, and what it is called. Without a match, Wikidata is asked for the artist by name, and that only counts when exactly one with that name has works there. The works that can be asked for together have their turn together.
 - **At its turn** each work is looked at again, just before the request is sent, and once more while the names are saved. So one that was marked as an AI image is not asked for or changed, a name that a user typed stays, and a work with another match waits for a turn of its own.
 - **What is saved** goes by the rules of a match (`curator/translating/settling.py`): in every language that Artwall offers, only where a name is missing, outdated, or made by the Curator alone. A title that a user typed only gets others beside it when the source has that very title. One from before Artwall had languages goes on to show in English.
@@ -56,6 +56,23 @@ An order for translations gets works from before a switch what they lack in one 
 - **A disk that is full, read-only, or gone** is waited for in the same way as a busy catalog, also by the Curator's queue: what came of a work is kept as soon as that works again, after at most a minute. The log tells the same failure once an hour. A fault in Artwall itself is not tried for ever, but counts as a failed try of the work.
 - **Requests keep the pace of the source** and wait for those of a user, as the Curator's do. WikiArt itself is not asked, so its hour stays free.
 - **Open walls follow** at most every 10 seconds, and at the end. Works are saved 50 at a time, which holds up an edit for some 10 to 20 ms.
+
+### Translating everything, or a selection
+
+With a model, an order goes on after the sources. It goes in three steps, and each waits until the one before is done for all of its works (`catalog/queue/taking.py`):
+
+1. **The names from the matches**, as above. A work about which a source is silent or switched off waits for nothing.
+2. **The names of artists, styles, tags, and collections, with their sentences** (`curator/translating/many_names.py`). They have a queue of their own (`names_to_translate`), and go many at once: 50 artists, 20 entries, or 15 of what the Curator proposes. An order for everything takes all of them, and also the suggestions and the proposal that wait, with their reasons. One for a selection takes those on its works.
+3. **Each work**, [as below](#translating-a-work).
+
+- **What was added after an order** goes on while that waits for its sources. Otherwise an order has its place among what a user chose. A work for which a user asks on its page goes before all of it.
+- **One name that never works** costs the others nothing. It is tried three times, with five times fewer names each time. After that the works of the order do not ask for it again.
+- **What the Curator never hears of:** artists and entries that only AI images and other pictures have, what was dismissed, a suggestion for hidden works alone, and any part of a suggestion or a proposal that names something hidden, by the rule of [its notes](#translating-a-work). That is looked up when the names have their turn, and once more before each request.
+- **Suggestions and proposals** keep the text that the Curator wrote, with the translations beside it (`list_suggestion_texts`, and in the proposal itself). Adding one gives its works the entry, with its names in every language. Two proposed names that would be the same in the language stay apart: the second one keeps its first name.
+- **Without a model** the order waits, and says so. An order can be days of work, and somebody who removes a model often connects another one. Only stopping ends it. A single work that somebody asked for on its page leaves the queue, as nobody would think of it later.
+- **A model that does not answer** is waited for, and that is no try. What it did not answer about goes behind the others of the order. When it answers about those and not about that one again, or its server refuses the same request again, that is a failed try. So one text that is too long for a model does not hold up thousands of others.
+- **How long it takes** is how long the latest translations took, for each work. Before there are any, it is a quarter of what curating took, and without that nobody knows.
+- **With 50,000 works and 6,500 names**, making the order takes 0.7 seconds, taking the next work 2 ms, and telling how far it is 10 to 15 ms. An edit meanwhile takes as long as without an order.
 
 ### Translating a work
 
@@ -70,7 +87,7 @@ An order for translations gets works from before a switch what they lack in one 
 - **A title** goes by the rules of [a match](#what-a-work-is-called), and proves nothing about which work it is.
 - **What is there when it is saved decides:** what a user typed or cleared meanwhile stays. When the original is another text by then, the work has another turn, which is no failed try.
 - **It changes nothing else.** The status, the match, and "What it did" stay, because those tell how the match was found.
-- **When it fails** three times, the work leaves the queue as it is, and can be asked for again. While the model does not answer, it waits, and no try counts. Without a model, nothing stays waiting. A work that is marked as an AI image or another picture leaves the queue too.
+- **When it fails** three times, the work leaves the queue as it is, and can be asked for again. While the model does not answer, it waits, and no try counts. Without a model, only the works of an order stay waiting. A work that is marked as an AI image or another picture leaves the queue too.
 - **A note that names something hidden** is not translated, and neither is a title that only the name of a hidden file tells. The catalog keeps that (`held_back` in `artwork_texts`), so that nobody is asked to have it translated. When a folder or a work gets another kind, all of them count again.
 
 **What Artwall checks** of a description, the notes, and each reason (`curator/translating/checking.py`):

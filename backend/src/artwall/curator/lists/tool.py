@@ -19,7 +19,7 @@ from artwall.artworks.starter_lists import (
 )
 from artwall.catalog.lists.entries import LIST_NAMES
 from artwall.catalog.lists.proposal import Proposal
-from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists
 from artwall.core.codes import told
 from artwall.core.text import tidy_name
 from artwall.curator.exceptions import RefusedError

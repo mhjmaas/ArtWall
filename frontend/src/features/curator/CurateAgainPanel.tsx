@@ -5,6 +5,7 @@ import PickRow from "@/components/PickRow";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import type { FilterState } from "@/lib/wallState";
 import { messages, type QueueWords } from "./language/queue/messages";
+import OnlyTranslate from "./OnlyTranslate";
 import {
   addSelection,
   PARTS,
@@ -138,6 +139,11 @@ export default function CurateAgainPanel({
         }}
       >
         <h2>{heading}</h2>
+        <OnlyTranslate
+          filters={filters}
+          isAlone={selection?.works === 1}
+          onAdded={onAdded}
+        />
         <p className="curate-again-soft">{words.whatToLookAt}</p>
         <div role="group" aria-label={words.partsName}>
           {PARTS.map((part) => (

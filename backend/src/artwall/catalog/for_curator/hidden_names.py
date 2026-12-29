@@ -51,6 +51,10 @@ class HiddenNames:
     quoted: frozenset[Words]
     """Those that only count between quotation marks."""
 
+    def are_in(self, text: str) -> bool:
+        """Tell whether a text about no work in particular has any of them."""
+        return HiddenForWork(self, Names(()), frozenset()).are_in(text)
+
     def of_work(self, record: ArtworkRecord, known: ArtworkRecord) -> HiddenForWork:
         """Return them for the notes on one work."""
         return HiddenForWork(

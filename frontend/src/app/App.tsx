@@ -128,6 +128,10 @@ export default function App() {
               href: detailPath(artworkId, filters),
             }
       }
+      onOpenCurator={
+        // What waits behind Settings would be gone.
+        artworkId === null && !adding ? navigation.openCuratorInPlace : null
+      }
       onStartedOver={() => {
         forgetEveryDraft();
         forgetKept();
@@ -149,7 +153,7 @@ export default function App() {
         setup={firstTime}
         frames={frames}
         onLater={navigation.closePage}
-        onCurating={navigation.openCuratorFromFirstSetup}
+        onCurating={navigation.openCuratorInPlace}
         addInStep={addPictureFrom(navigation.openAddingInSetup)}
         addAtEnd={addPictureFrom(
           navigation.openAddingAfterSetup,

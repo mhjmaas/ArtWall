@@ -69,7 +69,7 @@ class CuratorsArt:
         self.db_path = data_dir / "catalog.sqlite3"
         self._saved_searches = saved_searches
         self._narrowed = SnapshotCache(narrowed_art)
-        self._hidden = SnapshotCache(read_hidden_names)
+        self.hidden_names = SnapshotCache(read_hidden_names)
 
     def find(self, artwork_id: str) -> ArtworkRecord | None:
         """Return a work, also by an Artwork ID that it had before, or None when there
@@ -111,7 +111,9 @@ class CuratorsArt:
         """Return works of art with only what may be told of them, also in what the
         Curator wrote about them before."""
         return [
-            without_hidden_names(record, known, lambda: self._hidden.read(connection))
+            without_hidden_names(
+                record, known, lambda: self.hidden_names.read(connection)
+            )
             for record, known in read_with_known(connection, ids)
         ]
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from collections.abc import Hashable
 
 # The latest works that tell the pace.
 LATEST = 20
@@ -16,26 +17,26 @@ class Pace:
 
     def __init__(self) -> None:
         self._works: deque[tuple[float, float]] = deque(maxlen=LATEST)
-        self._busy: dict[str, float] = {}
+        self._busy: dict[Hashable, float] = {}
         """When each busy work started, by the clock."""
         self._before = 0.0
         """What the clock told when it last stood still."""
         self._going_since = 0.0
 
-    def start(self, artwork_id: str) -> None:
+    def start(self, work: Hashable) -> None:
         """A work is busy from now on, until it is stopped."""
         if not self._busy:
             self._going_since = time.monotonic()
-        self._busy[artwork_id] = self._clock()
+        self._busy[work] = self._clock()
 
-    def count(self, artwork_id: str) -> None:
+    def count(self, work: Hashable) -> None:
         """Count a busy work, which is done now."""
-        self._works.append((self._busy[artwork_id], self._clock()))
+        self._works.append((self._busy[work], self._clock()))
 
-    def stop(self, artwork_id: str) -> None:
+    def stop(self, work: Hashable) -> None:
         """A work is no longer busy, whether it is done or has to be tried again."""
         now = self._clock()
-        del self._busy[artwork_id]
+        del self._busy[work]
         if not self._busy:
             self._before = now
 

@@ -14,6 +14,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Above the other choices, because it leaves out all of them. */
+  .curate-again-translate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 18px;
+    margin: 6px 0 14px;
+    padding: 4px 14px;
+    background: var(--color-note);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .curate-again-translate p {
+    margin: 6px 0;
+  }
+
   .curate-again-soft {
     margin: 0 0 12px;
     color: var(--surface-soft);

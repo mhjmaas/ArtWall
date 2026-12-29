@@ -1,27 +1,14 @@
 import { dutch } from "@/lib/language/writing";
-import { roughTime, type RoughTime } from "@/lib/roughTime";
+import { about } from "@/lib/language/time/nl";
 import type { en } from "./en";
 
-const { clockTime, counted, dayAndMonth, number } = dutch;
+const { clockTime, counted, dayAndMonth, languageName, number, plural } =
+  dutch;
 
 const works = (count: number) =>
   counted(count, { one: "werk", other: "werken" });
 const worksOfArt = (count: number) =>
   counted(count, { one: "kunstwerk", other: "kunstwerken" });
-
-const UNITS: Record<RoughTime["unit"], { one: string; other: string }> = {
-  minute: { one: "minuut", other: "minuten" },
-  // Dutch has no plural for hours that pass.
-  hour: { one: "uur", other: "uur" },
-  day: { one: "dag", other: "dagen" },
-};
-
-function about(seconds: number): string {
-  const { count, unit } = roughTime(seconds);
-  return count === 1
-    ? "ongeveer een minuut"
-    : `ongeveer ${counted(count, UNITS[unit])}`;
-}
 
 const left = (seconds: number) =>
   seconds < 60 ? "minder dan een minuut" : about(seconds);
@@ -168,6 +155,16 @@ export const nl: typeof en = {
     },
     stays:
       "Alleen kunst wordt gecureerd. Wat je zelf invulde, verandert nooit, en een werk houdt zijn gegevens als er niets beters is.",
+    translate: {
+      lacking: (works, language) =>
+        `${number(works)} hiervan ${plural(works, { one: "is", other: "zijn" })} nog niet in het ${languageName(language)}.`,
+      only: "Alleen vertalen",
+      lackingAlone: (language) =>
+        `Dit werk is nog niet in het ${languageName(language)}.`,
+      onlyIt: "Alleen vertalen",
+      nothingLeft: "Hiervan hoeft niets meer te worden vertaald.",
+      notOrdered: (why) => `De werken konden niet worden vertaald. ${why}`,
+    },
     chooseParts: "Kies waar de Curator naar moet kijken.",
     noArt: "Hier is geen kunst om te cureren.",
     looksAgain: (art) =>

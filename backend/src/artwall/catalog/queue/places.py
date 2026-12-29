@@ -22,7 +22,10 @@ def next_added(connection: sqlite3.Connection, place: int) -> int:
     added: int = connection.execute(
         "SELECT 1 + max("
         " (SELECT coalesce(max(added), 0) FROM curator_queue WHERE place = :rank),"
-        " (SELECT coalesce(max(added), 0) FROM translation_queue WHERE place = :rank))",
-        {"rank": place},
+        " (SELECT coalesce(max(added), 0) FROM translation_queue WHERE place = :rank),"
+        # Names only wait for what a user chose.
+        " (SELECT coalesce(max(added), 0) FROM names_to_translate"
+        " WHERE :rank = :chosen))",
+        {"rank": place, "chosen": CHOSEN},
     ).fetchone()[0]
     return added

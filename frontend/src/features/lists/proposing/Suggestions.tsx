@@ -27,7 +27,7 @@ export default function Suggestions({
   return (
     <ul className="proposal-suggestions" aria-label={words.name}>
       {suggestions.map((entry) => (
-        <li key={nameKey(entry.name)} className="list-note">
+        <li key={nameKey(entry.first_name)} className="list-note">
           <p>
             <b>
               {words.suggests[list](entry.name, (name) => (

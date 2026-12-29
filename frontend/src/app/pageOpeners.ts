@@ -169,8 +169,8 @@ export function pageOpeners({
     }
   };
 
-  /** Open the Curator's page in the place of the first-time setup. */
-  const openCuratorFromFirstSetup = () => {
+  /** Open the Curator's page in the place of Settings or the first-time setup. */
+  const openCuratorInPlace = () => {
     replaceEntry({ openedFromWall: wasOpenedFromWall() }, curatorPath(filters));
     setView({ ...WALL, curator: true });
   };
@@ -215,7 +215,7 @@ export function pageOpeners({
     uncover,
     startFirstSetup,
     returnToFirstSetup,
-    openCuratorFromFirstSetup,
+    openCuratorInPlace,
     openSetupFromCurator,
     openSetupFromArtwork,
     openSetupFromAdding,

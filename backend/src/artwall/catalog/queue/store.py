@@ -18,11 +18,17 @@ from artwall.catalog.queue.selection import (
     count_selection,
     selected_art,
 )
+from artwall.catalog.queue.taking import Taken
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
-from artwall.catalog.translating.queue import Translating, release, release_all
+from artwall.catalog.translating.names_queue import (
+    TranslatingNames,
+    release_all_names,
+    release_names,
+)
+from artwall.catalog.translating.queue import release, release_all
 from artwall.core.codes import ToldCode
 from artwall.core.database import connect_database
 
@@ -61,9 +67,7 @@ class CuratorQueueStore:
                 " WHERE NOT EXISTS (SELECT 1 FROM artworks WHERE kind = 'art')"
             )
 
-    def take(
-        self, most: int, leave_out: Collection[str] = ()
-    ) -> list[Queued | Translating]:
+    def take(self, most: int, leave_out: Collection[str] = ()) -> list[Taken]:
         """Return the next works to curate or to translate, at most this many and
         without some that wait for something else, and keep them busy until they are
         done or released."""
@@ -130,15 +134,17 @@ class CuratorQueueStore:
             connection.execute("BEGIN IMMEDIATE")
             entries.release(connection, artwork_id)
 
-    def release_these(self, taken: Sequence[Queued | Translating]) -> None:
+    def release_these(self, taken: Sequence[Taken]) -> None:
         """Let works that were just taken wait again, as they were."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             for work in taken:
-                if isinstance(work, Translating):
-                    release(connection, work)
-                else:
+                if isinstance(work, Queued):
                     entries.release(connection, work.artwork_id)
+                elif isinstance(work, TranslatingNames):
+                    release_names(connection, work)
+                else:
+                    release(connection, work)
 
     def failed(self, artwork_id: str, reason: ToldCode) -> bool:
         """Count a failed try of a busy work. After three, it is Unable to match,
@@ -156,6 +162,7 @@ class CuratorQueueStore:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute("UPDATE curator_queue SET busy = 0 WHERE busy = 1")
             release_all(connection)
+            release_all_names(connection)
 
     def add_more(self) -> int:
         """Queue the art that is not curated and waits for nothing, such as works

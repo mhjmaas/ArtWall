@@ -12,4 +12,6 @@ The label keeps one height while the Curator works, so that nothing around it mo
 
 ## Translating works
 
-The Curator translates a work in its queue, with the same pause and as one of the works at the same time. The page does not tell of it: its counts, the works that are busy, and the time left are those of curating. Only that the model does not answer shows, whichever of the two found that. Asking for one work is in [its notes](artwork.md#label).
+The Curator translates a work in its queue, or many names at once for an order, with the same pause and as one of the works at the same time. The page does not tell of it: its counts, the works that are busy, and the time left are those of curating. Only that the model does not answer shows, whichever of the two found that. Asking for one work is in [its notes](artwork.md#label), and for everything in [Settings](settings.md).
+
+**Curating a selection** (`CurateAgainPanel`) has a `note` box above its choices when any of the works lacks something in the language of Artwall (`OnlyTranslate`): "905 of these are not in Dutch yet." in bold with the link "Only translate them", which stands beside it where there is room. For one work, that is "This work is not in Dutch yet." and "Only translate it". It leaves out all choices below it, so it comes first. Pressing it closes the panel and opens the Curator's page, as "Add to the queue" does. When the wall changed since and nothing is left to translate, the box says so and the panel stays. The box comes a moment after the panel, and never for who did not switch.

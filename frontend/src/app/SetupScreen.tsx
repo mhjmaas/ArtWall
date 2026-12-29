@@ -61,6 +61,9 @@ interface SetupScreenProps {
   frames: Frames;
   /** The way back to the page that it was opened from. */
   back: { label: string; href: string };
+  /** Opens the Curator's page in place of this one. Null while something waits behind
+   * this page. */
+  onOpenCurator: (() => void) | null;
   /** Artwall is empty now, so nothing that this page has loaded holds any more. */
   onStartedOver: () => void;
   onClose: () => void;
@@ -103,6 +106,7 @@ export default function SetupScreen({
   arrived,
   frames,
   back,
+  onOpenCurator,
   onStartedOver,
   onClose,
 }: SetupScreenProps) {
@@ -187,7 +191,20 @@ export default function SetupScreen({
             : "",
           title: curatorWords.model.title,
           hint: curatorWords.model.hint,
-          content: <ModelPanel state={curatorModel} />,
+          content: (
+            <ModelPanel
+              state={curatorModel}
+              rest={
+                model?.connected && (
+                  <TranslationsBox
+                    only="the-rest"
+                    onConnect={null}
+                    onOpenCurator={onOpenCurator}
+                  />
+                )
+              }
+            />
+          ),
         },
         {
           id: "log",
@@ -210,6 +227,7 @@ export default function SetupScreen({
                     ? () => ways.instead({ part: MODEL_PART, level: null })
                     : null
                 }
+                onOpenCurator={onOpenCurator}
               />
             </>
           ),

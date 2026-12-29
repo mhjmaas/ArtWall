@@ -29,6 +29,7 @@ from artwall.catalog.translating.names import (
     keep_given_names,
     names_lacking,
 )
+from artwall.catalog.translating.names_queue import given_up
 from artwall.catalog.translating.queue import Translating
 from artwall.catalog.translating.translated import (
     SavedTranslation,
@@ -113,20 +114,13 @@ class CuratorsTranslations:
             if record is None:
                 return []
             lacking = _names_lacking(connection, one.work, record, one.language)
+            if queue.goes_with_its_order(connection, one):
+                # Asked for with the names of the order, as often as that may be.
+                without = given_up(connection, one.language)
+                lacking = [name for name in lacking if name.key not in without]
             if _was_silent(connection, one):
                 lacking = [name for name in lacking if name.kind != "artist"]
             return lacking
-
-    def names_lacking_among(
-        self, language: str, entry_ids: Collection[int]
-    ) -> list[LackingName]:
-        """Return the names in a language that entries lack, whichever works have them,
-        without those that the Curator may not hear of."""
-        with self._open("BEGIN") as connection:
-            known = entries_known(connection, entry_ids)
-            return names_lacking(
-                connection, language, [one for one in entry_ids if one in known]
-            )
 
     def hides_entries(self, entry_ids: Collection[int]) -> bool:
         """Tell whether the Curator may not hear of any of these entries any more."""
@@ -182,10 +176,11 @@ class CuratorsTranslations:
                 (one.work, one.language),
             )
 
-    def release(self, one: Translating) -> None:
-        """Let a busy work wait again, without counting a try."""
+    def release(self, one: Translating, *, put_off: bool = False) -> None:
+        """Let a busy work wait again, without counting a try. Put off, it goes after
+        the others of its order."""
         with self._open() as connection:
-            queue.release(connection, one)
+            queue.release(connection, one, put_off=put_off)
 
     def failed(self, one: Translating) -> bool:
         """Count a failed try of a busy work, and return whether it left the queue."""
@@ -197,10 +192,11 @@ class CuratorsTranslations:
         with self._open() as connection:
             queue.leave(connection, one.language, [one.work])
 
-    def leave_without_model(self) -> None:
-        """Take out all that waits for the Curator."""
+    def leave_without_model(self) -> int:
+        """Take out the works that wait for the Curator but belong to no order, and
+        return how many."""
         with self._open() as connection:
-            queue.leave_without_model(connection)
+            return queue.leave_without_model(connection)
 
 
 def _lacks(
@@ -217,8 +213,10 @@ def _names_lacking(
 ) -> list[LackingName]:
     lacking = names_lacking(connection, language, entries_of_work(connection, work))
     if lacking:
-        known_entries = entries_known(connection, [one.entry_id for one in lacking])
-        lacking = [one for one in lacking if one.entry_id in known_entries]
+        known_entries = entries_known(
+            connection, [one.key for one in lacking if isinstance(one.key, int)]
+        )
+        lacking = [one for one in lacking if one.key in known_entries]
     if any(one.kind == "artist" for one in lacking):
         [known] = read_known(connection, [record.id]) or [record]
         if known.artist != record.artist:

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { Part, QueueState } from "@/features/curator/queueApi";
-import { roughTime } from "@/lib/roughTime";
+import { about } from "@/lib/language/time/en";
 
-const { clockTime, counted, dayAndMonth, number } = english;
+const { clockTime, counted, dayAndMonth, languageName, number, plural } =
+  english;
 
 const WORKS = { one: "work", other: "works" };
 const works = (count: number) => counted(count, WORKS);
@@ -29,14 +30,6 @@ const parts: Record<Part, { name: string; detail?: string }> = {
   tags: { name: "Tags" },
   collections: { name: "Collections" },
 };
-
-/** As in "about 4 days" and "about a minute", for what is left. */
-function about(seconds: number): string {
-  const { count, unit } = roughTime(seconds);
-  return count === 1
-    ? "about a minute"
-    : `about ${counted(count, { one: unit, other: `${unit}s` })}`;
-}
 
 const isShort = (seconds: number) => seconds < 60;
 
@@ -189,6 +182,19 @@ export const en = {
     },
     stays:
       "Only art is curated. What you filled in yourself never changes, and a work keeps its details when nothing better is found.",
+    /** Above the choices, when some of the works lack something in the language of
+     * Artwall. */
+    translate: {
+      lacking: (works: number, language: string) =>
+        `${number(works)} of these ${plural(works, { one: "is", other: "are" })} not in ${languageName(language)} yet.`,
+      only: "Only translate them",
+      /** For the only work that is there. */
+      lackingAlone: (language: string) =>
+        `This work is not in ${languageName(language)} yet.`,
+      onlyIt: "Only translate it",
+      nothingLeft: "Nothing of these is left to translate.",
+      notOrdered: (why: string) => `The works could not be translated. ${why}`,
+    },
     chooseParts: "Choose what the Curator should look at.",
     noArt: "There is no art here to curate.",
     looksAgain: (art: number) =>

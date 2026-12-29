@@ -20,10 +20,12 @@ from pages.curator_model import (
     result,
 )
 from pages.curator_notes import SEARCH, curate_again, open_notes, saving
+from pages.language import language_of
 from pages.lists import names
 from pages.lookup_panel import use_sources
 from pages.proposal import ASK, suggested
 from pages.setup import summary
+from pages.translations import tell_translations, translations_box
 from support.fake_model import DUTCH_TRANSLATION
 from support.waiting import wait_until
 from walk.place import Place, Stage, Visit
@@ -279,3 +281,19 @@ def more_art_to_curate(visit: Visit) -> None:
         "button", name="Art", exact=True
     ).click()
     page.get_by_role("button", name="Not now").wait_for()
+
+
+@CURATOR_SETTINGS.screen
+def model_that_can_translate_the_rest(visit: Visit) -> None:
+    """After an order that only asked the sources."""
+    connected(visit)
+
+    def show() -> None:
+        language = language_of(visit.page) or "en"
+        rest = {"has_model": True, "can_do_the_rest": True, "works_lacking": 61_000}
+        tell_translations(visit.page, language=language, is_offered=True, **rest)
+        to_settings(visit, "/setup/model")
+        translations_box(visit.page).wait_for()
+
+    visit.again = show
+    show()

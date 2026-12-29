@@ -45,6 +45,8 @@ class OnlyArt(WrapperModel):
         translations = workbench.library.catalog.translations.by_curator
         if translations.hides_entries(workbench.told_entries):
             raise HiddenSinceError
+        if workbench.library.catalog.translations.names.hides(workbench.told_proposed):
+            raise HiddenSinceError
         for work, words in workbench.told_words.items():
             # Such as notes that name a folder.
             if art.forgot(work, words):

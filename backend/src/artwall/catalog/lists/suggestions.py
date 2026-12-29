@@ -13,35 +13,21 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, find_starter
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry
+from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists
 from artwall.catalog.lists.starters import add_starter_again
+from artwall.catalog.lists.suggestion_texts import (
+    forget_suggestion_texts,
+    read_suggestion_texts,
+)
+from artwall.catalog.lists.translated import give_translations
 from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.saving.curation import Suggested, with_suggested
 from artwall.languages.offered import ENGLISH
 from artwall.languages.telling import written_in
 
-ProposedLists = dict[ListName, tuple["ProposedEntry", ...]]
 MOST_TOLD = 100
 """How many of the latest names of a list the Curator is told of at most, of those that
 wait and of those that were dismissed."""
-
-
-@dataclass(frozen=True)
-class ProposedEntry:
-    """A style, tag, or collection that the Curator proposes."""
-
-    name: str
-    # What belongs here, in a sentence.
-    description: str
-    # Why it fits the art, such as "From the folder By Style / Impressionism".
-    reason: str
-    # It is one of the starter lists'.
-    starter: bool
-    # The works for which the Curator suggested it while curating.
-    works: int = 0
-    # That of the name and the description. A starter entry has its name in the one in
-    # which the Curator was asked to write, whatever it wrote about it.
-    language: str = ENGLISH
-    reason_language: str = ENGLISH
 
 
 @dataclass(frozen=True)
@@ -82,16 +68,19 @@ def _key_of(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> str | None:
     """Return the key by which a suggestion waits or was dismissed, or None without one.
-    A starter entry is the same one by its name in any language. Of any other, nobody
-    knows what it is called elsewhere."""
+    A starter entry is the same one by its name in any language, and any other by what
+    the Curator called it in another one since."""
     starter = find_starter(list_name, name)
     names = [name, *starter.names.values()] if starter else [name]
     keys = [name_key(one) for one in names]
+    marks = ", ".join("?" * len(keys))
     row = connection.execute(
-        "SELECT name_key FROM list_suggestions WHERE list_name = ?"
-        f" AND name_key IN ({', '.join('?' * len(keys))})"
-        " ORDER BY dismissed DESC LIMIT 1",
-        (list_name, *keys),
+        "SELECT name_key FROM list_suggestions AS one WHERE list_name = ?"
+        f" AND (name_key IN ({marks}) OR EXISTS (SELECT 1"
+        " FROM list_suggestion_texts AS other WHERE other.list_name = one.list_name"
+        f" AND other.name_key = one.name_key AND shown_key IN ({marks})))"
+        " ORDER BY dismissed DESC, name_key = ? DESC LIMIT 1",
+        (list_name, *keys, *keys, name_key(name)),
     ).fetchone()
     return None if row is None else row["name_key"]
 
@@ -168,17 +157,27 @@ def follow_new_ids(connection: sqlite3.Connection) -> None:
 def add_suggestion(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> bool:
-    """Add a suggestion to its list, or tell that there is no such suggestion."""
+    """Add a suggestion to its list, by its first name or by the one that it shows, or
+    tell that there is no such suggestion. It comes with its texts in every language,
+    also when another entry is called the same in one of them: then there are two."""
+    key = _key_of(connection, list_name, name)
     row = connection.execute(
-        "DELETE FROM list_suggestions WHERE list_name = ? AND name_key = ?"
-        " AND NOT dismissed RETURNING name, description, language",
-        (list_name, name_key(name)),
+        "SELECT * FROM list_suggestions WHERE list_name = ? AND name_key = ?"
+        " AND NOT dismissed",
+        (list_name, key),
     ).fetchone()
-    if row is None:
+    if row is None or key is None:
         return False
+    translations = read_suggestion_texts(connection)[list_name, key]
+    connection.execute(
+        "DELETE FROM list_suggestions WHERE list_name = ? AND name_key = ?",
+        (list_name, key),
+    )
+    forget_suggestion_texts(connection, list_name, key)
+    is_new = find_entry(connection, list_name, row["name"]) is None
     starter = find_starter(list_name, row["name"])
     if starter is None:
-        add_entry(
+        is_new = add_entry(
             connection,
             list_name,
             row["name"],
@@ -188,7 +187,7 @@ def add_suggestion(
             by_user=True,
             beside_hidden=True,
         )
-    elif find_entry(connection, list_name, row["name"]) is None:
+    elif is_new:
         # It comes with its names in every language.
         add_starter_again(
             connection,
@@ -200,38 +199,45 @@ def add_suggestion(
         )
     entry = find_entry(connection, list_name, row["name"])
     if entry is not None:
-        _give(connection, list_name, name_key(name), entry.name)
+        # First to its works, because a translated name can be that of another entry.
+        _give(connection, list_name, key, entry.name)
+        if is_new:
+            give_translations(connection, entry.id, row["language"], translations)
     return True
 
 
 def dismiss_suggestion(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> bool:
-    """Dismiss a suggestion for good, or tell that there is no such suggestion."""
+    """Dismiss a suggestion for good, or tell that there is no such suggestion. It is
+    known by its names in every language from then on."""
+    key = _key_of(connection, list_name, name)
     connection.execute(
         "DELETE FROM list_suggestion_works WHERE list_name = ? AND name_key = ?",
-        (list_name, name_key(name)),
+        (list_name, key),
     )
     return bool(
         connection.execute(
             "UPDATE list_suggestions SET dismissed = 1"
             " WHERE list_name = ? AND name_key = ? AND NOT dismissed",
-            (list_name, name_key(name)),
+            (list_name, key),
         ).rowcount
     )
 
 
 def waiting_suggestions(connection: sqlite3.Connection) -> ProposedLists:
-    """Return the suggestions that wait for the user, in the order of their names."""
+    """Return the suggestions that wait for the user, as the Curator made them, with
+    what they are in other languages."""
+    translations = read_suggestion_texts(connection)
     found: dict[ListName, list[ProposedEntry]] = {name: [] for name in LIST_NAMES}
     rows = connection.execute(
         "SELECT *, (SELECT count(*) FROM list_suggestion_works AS one"
         " JOIN artworks ON artworks.id = one.artwork_id"
         " WHERE one.list_name = suggested.list_name"
         " AND one.name_key = suggested.name_key) AS works"
-        " FROM list_suggestions AS suggested WHERE NOT dismissed"
+        " FROM list_suggestions AS suggested WHERE NOT dismissed ORDER BY name_key"
     )
-    for row in sorted(rows, key=lambda one: name_order(one["name"])):
+    for row in rows:
         found[row["list_name"]].append(
             ProposedEntry(
                 row["name"],
@@ -241,9 +247,29 @@ def waiting_suggestions(connection: sqlite3.Connection) -> ProposedLists:
                 row["works"],
                 row["language"],
                 row["reason_language"],
+                translations[row["list_name"], row["name_key"]],
             )
         )
     return {name: tuple(entries) for name, entries in found.items()}
+
+
+ShownSuggestions = dict[ListName, list[tuple[ProposedEntry, str]]]
+"""By list, each with the name that the Curator gave it first."""
+
+
+def shown_suggestions(
+    connection: sqlite3.Connection, language: str
+) -> ShownSuggestions:
+    """Return the suggestions that wait as they show in a language, in the order of
+    their names, each with the name that the Curator gave it first, by which it is
+    known."""
+    return {
+        list_name: sorted(
+            ((one.shown_in(list_name, language), one.name) for one in entries),
+            key=lambda one: name_order(one[0].name),
+        )
+        for list_name, entries in waiting_suggestions(connection).items()
+    }
 
 
 def suggested_before(connection: sqlite3.Connection, language: str) -> SuggestedBefore:
@@ -253,8 +279,12 @@ def suggested_before(connection: sqlite3.Connection, language: str) -> Suggested
     That is nothing while everything is in English: it then goes on as it did when
     Artwall spoke only that."""
     rows = connection.execute(
-        "SELECT list_name, name, dismissed, language FROM list_suggestions"
-        " ORDER BY rowid DESC"
+        "SELECT one.list_name, coalesce(other.name, one.name) AS name, dismissed,"
+        " one.language FROM list_suggestions AS one"
+        " LEFT JOIN list_suggestion_texts AS other ON (other.list_name, other.name_key,"
+        " other.language) = (one.list_name, one.name_key, :language)"
+        " ORDER BY one.rowid DESC",
+        {"language": language},
     ).fetchall()
     found = SuggestedBefore()
     if {language, *(row["language"] for row in rows)} == {ENGLISH}:

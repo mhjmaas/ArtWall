@@ -289,12 +289,12 @@ export default function ListsEditor({
       <Suggestions
         list={list}
         suggestions={proposing.waiting?.suggestions[list] ?? []}
-        onAdd={({ name }) =>
+        onAdd={({ first_name: name }) =>
           void change(() => addSuggestion(list, name), {
             then: () => proposing.added(list, name),
           })
         }
-        onDismiss={({ name }) => proposing.dismissSuggestion(list, name)}
+        onDismiss={({ first_name: name }) => proposing.dismissSuggestion(list, name)}
       />
       {asked && (
         <ListQuestion

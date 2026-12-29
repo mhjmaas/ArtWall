@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from support.fake_translator import asks_for_translation, translation
+
 # What a model that sees the test picture says about it.
 PICTURE_ANSWER = "It is red."
 # How it translates the text of the test into Dutch.
@@ -64,6 +66,8 @@ class FakeModel:
     # result that its searches found, and the value THIS_WORK for the ID of the artwork
     # that it is asked about.
     script: list[list[tuple[str, dict[str, Any]]]] | None = None
+    # Whether it translates what the Curator asks for, whatever its script is.
+    translates: bool = False
     # The turn before which it waits until the gate opens, as a slow model does.
     hold_before: int | None = None
     gate: threading.Event = field(default_factory=threading.Event)
@@ -88,6 +92,10 @@ class FakeModel:
         kept = text[-self.context :]
         tools = [tool["function"]["name"] for tool in request.get("tools", [])]
         last = messages[-1] if messages else {}
+        if self.translates and asks_for_translation(tools, text):
+            if self.hold_before is not None:
+                self.gate.wait(10)
+            return 200, _called(tools[0], translation(tools[0], text))
         if self.script is None and _has_picture(messages):
             if not self.sees:
                 return 400, _error("Image input is not supported")

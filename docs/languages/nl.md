@@ -106,6 +106,8 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Remove for good, This cannot be undone | "**Definitief verwijderen**", "Je kunt dit niet ongedaan maken." |
 | Language, Local gallery | "**Taal**", and in the tab of the browser "**Lokale galerij**" |
 | translation | "**Vertaling**", "Stoppen met vertalen", "Vertalen naar het Nederlands", "Wacht op vertaling" |
+| Only translate them | "Alleen vertalen", because "ze" is not needed |
+| the names in your lists | "Sommige **namen in je lijsten**" |
 | to fetch, from the sources | "Titels en kunstenaars **ophalen**", and "**Stoppen**" for Stop |
 | the texts of a work | "De teksten **bij** 12 werken", because "van" would say that the works wrote them |
 | Settings, Start over | "**Instellingen**", "Opnieuw beginnen" |

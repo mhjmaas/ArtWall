@@ -19,6 +19,7 @@ from artwall.catalog.upgrades.note_codes import split_notes
 from artwall.catalog.upgrades.search_languages import search_every_title
 from artwall.catalog.upgrades.step_codes import make_steps_codes
 from artwall.catalog.upgrades.translation_orders import (
+    add_names_to_translate,
     add_translation_orders,
     let_the_curator_translate,
 )
@@ -141,6 +142,7 @@ STEPS: Mapping[int, Step] = {
     23: _add_language_of_suggestions,
     24: add_translation_orders,
     25: let_the_curator_translate,
+    26: add_names_to_translate,
 }
 """The step away from each structure since the oldest."""
 

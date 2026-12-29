@@ -27,6 +27,8 @@ export interface ProposingStatus {
 /** A style, tag, or collection that the Curator suggests. */
 export interface ProposedEntry {
   name: string;
+  /** What the Curator called it first, which stays when it is translated. */
+  first_name: string;
   description: string;
   /** Why it suits the art. */
   reason: string;
@@ -93,6 +95,7 @@ function isProposedEntry(value: unknown): value is ProposedEntry {
   return (
     isRecord(value) &&
     typeof value.name === "string" &&
+    typeof value.first_name === "string" &&
     typeof value.description === "string" &&
     typeof value.reason === "string" &&
     typeof value.starter === "boolean" &&
@@ -167,10 +170,14 @@ export function requestWaiting(signal: AbortSignal): Promise<Waiting> {
   return requestValidated(`${WAITING}/proposal`, { signal }, isWaiting);
 }
 
+/** What the user keeps, with the language in which the page had the suggestion. It can
+ * have been translated since. */
+export type ChosenEntries = Record<ListName, ChosenEntry[]> & {
+  language: string;
+};
+
 /** What using these entries of the suggestion would change. */
-export function requestReplacement(
-  chosen: Record<ListName, ChosenEntry[]>,
-): Promise<Replacement> {
+export function requestReplacement(chosen: ChosenEntries): Promise<Replacement> {
   return requestValidated(
     `${WAITING}/proposal/changes`,
     json("POST", chosen),
@@ -179,9 +186,7 @@ export function requestReplacement(
 }
 
 /** Replace the lists with these entries of the suggestion. */
-export function confirmProposal(
-  chosen: Record<ListName, ChosenEntry[]>,
-): Promise<Lists> {
+export function confirmProposal(chosen: ChosenEntries): Promise<Lists> {
   return requestValidated(
     `${WAITING}/proposal/confirm`,
     json("POST", chosen),

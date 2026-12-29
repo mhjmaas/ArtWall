@@ -33,6 +33,8 @@ from support.translating import (
 )
 from support.work_texts import give_texts
 
+WITHOUT_MODEL = {"has_model": False, "seconds": None, "can_do_the_rest": False}
+
 
 def offered(client: TestClient) -> int:
     """Return how many works are offered to be translated, 0 without an offer."""
@@ -54,6 +56,8 @@ def test_who_switches_is_offered_what_the_works_from_before_lack(
         "language": "en",
         "is_offered": False,
         "works_lacking": 0,
+        "names_lacking": 0,
+        **WITHOUT_MODEL,
         "can_fetch": False,
         "unanswered": [],
         "orders": [],
@@ -65,6 +69,8 @@ def test_who_switches_is_offered_what_the_works_from_before_lack(
         "language": "nl",
         "is_offered": True,
         "works_lacking": 2,
+        "names_lacking": 0,
+        **WITHOUT_MODEL,
         "can_fetch": True,
         "unanswered": [],
         "orders": [],

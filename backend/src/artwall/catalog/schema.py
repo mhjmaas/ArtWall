@@ -17,7 +17,7 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the first
 # release on, each change needs a step in upgrades/steps.py and a recorded catalog.
-STRUCTURE_VERSION = 26
+STRUCTURE_VERSION = 27
 
 
 def create_tables(connection: sqlite3.Connection, first: str = "") -> None:

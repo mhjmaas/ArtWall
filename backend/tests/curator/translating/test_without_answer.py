@@ -124,7 +124,7 @@ def test_stopping_does_not_wait_for_the_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "artwall.curator.translating.runner.RETRY_SECONDS", (3_600.0, 3_600.0)
+        "artwall.curator.translating.turns.RETRY_SECONDS", (3_600.0, 3_600.0)
     )
     wikidata.broken = True
     order(client)

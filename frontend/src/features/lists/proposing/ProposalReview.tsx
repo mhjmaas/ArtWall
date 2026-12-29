@@ -10,19 +10,17 @@ import ListQuestion from "@/features/lists/ListQuestion";
 import ProposalRow, { type ReviewedEntry } from "./ProposalRow";
 import {
   requestReplacement,
-  type ChosenEntry,
+  type ChosenEntries,
   type Proposal,
   type ProposedEntry,
   type Replacement,
 } from "./api";
 import { messages } from "@/features/lists/messages";
 
-type Chosen = Record<ListName, ChosenEntry[]>;
-
 interface ProposalReviewProps {
   proposal: Proposal;
   /** Use what the user kept, once they said yes to what it changes. */
-  onUse: (chosen: Chosen) => void;
+  onUse: (chosen: ChosenEntries) => void;
   /** What the button says that puts the suggestion aside. */
   keepLabel: string;
   onKeep: () => void;
@@ -36,7 +34,7 @@ function reviewed(
   isPutBack = false,
 ): ReviewedEntry[] {
   return entries.map((proposed) => ({
-    id: `${list} ${nameKey(proposed.name)}`,
+    id: `${list} ${nameKey(proposed.first_name)}`,
     proposed,
     name: proposed.name,
     description: proposed.description,
@@ -69,7 +67,7 @@ export default function ProposalReview({
   const [editing, setEditing] = useState<string | null>(null);
   const [asked, setAsked] = useState<{
     replacement: Replacement;
-    chosen: Chosen;
+    chosen: ChosenEntries;
   } | null>(null);
   const [notCompared, setNotCompared] = useState(false);
   // Counts how often an entry was not right, to go to the first field of it.
@@ -86,12 +84,15 @@ export default function ProposalReview({
   const askedRef = useRef(0);
 
   const kept = (name: ListName) => rows[name].filter(({ keep }) => keep);
-  const chosen: Chosen = byList((name) =>
-    kept(name).map((entry) => ({
-      name: tidyName(entry.name) || entry.proposed.name,
-      description: entry.description,
-    })),
-  );
+  const chosen: ChosenEntries = {
+    ...byList((name) =>
+      kept(name).map((entry) => ({
+        name: tidyName(entry.name) || entry.proposed.name,
+        description: entry.description,
+      })),
+    ),
+    language: proposal.language,
+  };
   const sizes = byList((name) => kept(name).length);
   const change = (id: string, changed: Partial<ReviewedEntry>) =>
     setRows((latest) => ({

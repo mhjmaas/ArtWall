@@ -157,7 +157,7 @@ A translation that was made from a text that has changed since, or that belongs 
 _Avoid_: stale, invalid
 
 **Order for translations**:
-What a user asks for to get what is missing or outdated in the chosen language: for everything, the works on the wall, or one work. It takes art that was curated or checked, also without a match. First Artwall reads the names from the pages of the matches, which needs no model and is all that an order does without one. Then the Curator translates the names of artists and in the lists, and then the texts of each work. An order for everything also takes the suggestions for the lists that wait, and a proposal that is not decided on. It never looks for another match. It keeps its own language after a switch, until it is done or the user stops it.
+What a user asks for to get what is missing or outdated in the chosen language: for everything, the works on the wall, or one work. It takes art that was curated or checked, also without a match. First Artwall reads the names from the pages of the matches, which needs no model and is all that an order does without one. Then the Curator translates the names of artists and in the lists, and then the texts of each work. An order for everything also takes the suggestions for the lists that wait, and a proposal that is not decided on. It never looks for another match. It keeps its own language after a switch, until it is done or the user stops it. When the model is taken away, it waits for another one.
 _Avoid_: translation job, batch, retranslation
 
 **Language not known**:

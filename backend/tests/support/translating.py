@@ -110,6 +110,12 @@ def translations(client: TestClient) -> dict[str, Any]:
     return told
 
 
+def orders_in(told: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return how far the orders are, as far as the works go."""
+    names = ("language", "works", "done", "waits_for")
+    return [{name: one[name] for name in names} for one in told["orders"]]
+
+
 def order(client: TestClient, language: str = "nl") -> dict[str, Any]:
     answer = client.post("/api/translations", json={"language": language})
     assert answer.status_code == 202, answer.text
@@ -140,6 +146,18 @@ def fetched(client: TestClient, language: str = "nl") -> dict[str, Any]:
 
 def finished(client: TestClient) -> dict[str, Any]:
     until(lambda: not translations(client)["orders"])
+    return translations(client)
+
+
+def done_without_minutes(client: TestClient) -> dict[str, Any]:
+    """Wait until nothing is ordered any more, and try the model again at once each time
+    that it did not answer."""
+
+    def done() -> bool:
+        client.post("/api/curator/queue/try-again").raise_for_status()
+        return not translations(client)["orders"]
+
+    until(done, timeout=30)
     return translations(client)
 
 

@@ -6,21 +6,30 @@ import sqlite3
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from artwall.catalog.filters.active import ActiveFilters, filter_condition
+from artwall.catalog.for_curator.hidden_names import HiddenNames
+from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import snapshot_version
+from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.texts.language import has_switched, shown_language
 from artwall.catalog.translating import orders, turns
 from artwall.catalog.translating.by_curator import CuratorsTranslations
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
+    Among,
     CanAsk,
     Lacking,
     count_lacking,
+    count_works_lacking,
 )
-from artwall.catalog.translating.orders import Order
+from artwall.catalog.translating.names import LackingName
+from artwall.catalog.translating.names_of import names_of_all, names_of_works
+from artwall.catalog.translating.names_store import NamesInOrders
+from artwall.catalog.translating.orders import Order, is_only_fetched
 from artwall.catalog.translating.saving import (
     FoundArtist,
     FoundNames,
@@ -39,6 +48,9 @@ class Translations:
     language: str
     orders: tuple[Order, ...]
     has_switched: bool
+    is_only_fetched: bool
+    """The sources were asked for all works, and the Curator did not translate the rest
+    since."""
     lacking: Lacking | None
     """None while an order for this language is not done, because then it changes all
     the time, and counting goes through all works."""
@@ -47,10 +59,18 @@ class Translations:
 class TranslationStore:
     """Keeps the orders beside the works, so that they survive restarts."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(
+        self,
+        data_dir: Path,
+        saved_searches: SavedSearchStore,
+        hidden: SnapshotCache[HiddenNames],
+    ) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
         self.by_curator = CuratorsTranslations(data_dir)
+        self.names = NamesInOrders(data_dir, hidden)
+        self._saved_searches = saved_searches
+        self._hidden = hidden
         self._lock = threading.Lock()
         self._counted: tuple[object, Lacking] | None = None
         # Goes up once an order starts or ends, which changes what can be asked without
@@ -82,6 +102,7 @@ class TranslationStore:
                 language,
                 waiting,
                 has_switched(connection),
+                is_only_fetched(connection, language),
                 None if is_ordered else self._count(connection, language, can_ask),
             )
 
@@ -92,7 +113,14 @@ class TranslationStore:
         with self._lock:
             of = (snapshot_version(connection), self._changes, language, can_ask)
             if self._counted is None or self._counted[0] != of:
-                self._counted = (of, count_lacking(connection, language, can_ask))
+                works = count_lacking(connection, language, can_ask)
+                # An artist without a name counts with the works.
+                names = [
+                    one
+                    for one in names_of_all(connection, language, self._hidden)
+                    if one.kind != "artist"
+                ]
+                self._counted = of, replace(works, names=len(names))
             return self._counted[1]
 
     def order(self, language: str, can_ask: CanAsk) -> None:
@@ -100,6 +128,60 @@ class TranslationStore:
         with self._writing() as connection:
             orders.order(connection, language, can_ask)
         self._changes += 1
+
+    def order_from_curator(self, language: str, can_ask: CanAsk) -> None:
+        """Have the Curator translate all that lacks something in a language: the works,
+        and the artists, the lists, and what it proposes for those."""
+        with self._writing() as connection:
+            names = names_of_all(connection, language, self._hidden)
+            orders.order_from_curator(connection, language, can_ask, names)
+        self._changes += 1
+
+    def count_selection(self, filters: ActiveFilters) -> tuple[str, int]:
+        """Return the language of Artwall, and how many of the works that a search and
+        filters choose lack something in it. That is none for who never switched."""
+        with self._reading() as connection:
+            language = shown_language(connection)
+            if not has_switched(connection):
+                return language, 0
+            among, _ = self._selected(connection, language, filters)
+            return language, count_works_lacking(connection, language, among)
+
+    def order_selection(
+        self, language: str, filters: ActiveFilters, can_ask: CanAsk
+    ) -> int:
+        """Have the Curator translate the works that a search and filters choose now, as
+        far as they lack something, with the names on them. Return how many works that
+        are."""
+        with self._writing() as connection:
+            among, names = self._selected(connection, language, filters)
+            count = count_works_lacking(connection, language, among)
+            if count:
+                orders.order_from_curator(connection, language, can_ask, names, among)
+        self._changes += 1
+        return count
+
+    def _selected(
+        self, connection: sqlite3.Connection, language: str, filters: ActiveFilters
+    ) -> tuple[Among, list[LackingName]]:
+        """Return the works that can be translated among those that match, and the names
+        on them that are lacking."""
+        matching = filter_condition(connection, filters, self._saved_searches)
+        works = [
+            number
+            for (number,) in connection.execute(
+                f"SELECT number FROM artworks WHERE {CAN_BE_TRANSLATED}"
+                f" AND ({matching.sql})",
+                matching.values,
+            )
+        ]
+        names = names_of_works(connection, language, works)
+        lacking = [
+            one.key
+            for one in names
+            if one.lacks_name and one.kind != "artist" and isinstance(one.key, int)
+        ]
+        return Among(works, lacking), names
 
     def stop(self) -> None:
         """Forget every order. What was found stays."""

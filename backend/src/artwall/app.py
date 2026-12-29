@@ -47,6 +47,7 @@ from artwall.curator.router import (
     create_curator_model_router,
 )
 from artwall.curator.translating.fetching import Fetching
+from artwall.curator.translating.many_names import TranslateNames
 from artwall.curator.translating.router import create_translating_router
 from artwall.curator.translating.runner import TranslationOrders
 from artwall.curator.translating.work import Translate
@@ -197,19 +198,13 @@ def create_app(
         catalog,
         partial(curate_work, curator),
         translate=translate,
+        translate_names=TranslateNames(curator),
         connected=curator.connected,
         at_once=curator.at_once,
         on_changed=follow_edit,
+        on_state=lambda: translating.notice(),
         wikiart=WikiArtHour(curator.library),
         web_spent_until=web.spent_until,
-    )
-
-    translating = TranslationOrders(
-        catalog,
-        fetching,
-        connected=curator.connected,
-        on_changed=follow_edit,
-        on_curators_turn=queue.notice,
     )
 
     def has_model() -> bool:
@@ -217,6 +212,15 @@ def create_app(
             return curator.connected()
         except (OSError, UnreadableModelError):
             return False  # Settings tells what is wrong.
+
+    translating = TranslationOrders(
+        catalog,
+        fetching,
+        connected=has_model,
+        curator=queue.translating,
+        on_changed=follow_edit,
+        on_curators_turn=queue.notice,
+    )
 
     def public_detail(record: ArtworkRecord) -> dict[str, Any]:
         """Serialize a work with what can be translated of it, into the language in

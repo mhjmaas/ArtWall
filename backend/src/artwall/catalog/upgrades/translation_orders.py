@@ -1,5 +1,5 @@
-"""The steps to orders for translations, and to what sources were asked for them, and to
-a queue in which the Curator translates too."""
+"""The steps to orders for translations, and to what sources were asked for them, to a
+queue in which the Curator translates too, and to orders that it carries out."""
 
 from __future__ import annotations
 
@@ -67,3 +67,35 @@ def let_the_curator_translate(connection: sqlite3.Connection) -> None:
     connection.execute(
         "ALTER TABLE artwork_texts ADD COLUMN held_back INTEGER NOT NULL DEFAULT 0"
     )
+
+
+_NAMES = """
+CREATE TABLE only_fetched (language TEXT PRIMARY KEY) WITHOUT ROWID;
+INSERT INTO only_fetched SELECT language FROM translation_orders;
+CREATE TABLE names_to_translate (
+    language TEXT NOT NULL, source TEXT NOT NULL, list_name TEXT NOT NULL,
+    name TEXT NOT NULL, added INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+    busy INTEGER NOT NULL DEFAULT 0, put_off INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (language, source, list_name, name)
+) WITHOUT ROWID;
+ALTER TABLE translation_queue ADD COLUMN put_off INTEGER NOT NULL DEFAULT 0;
+DROP INDEX translation_queue_curator;
+CREATE INDEX translation_queue_curator
+    ON translation_queue (step, busy, place, added, put_off);
+CREATE TABLE list_suggestion_texts (
+    list_name TEXT NOT NULL, name_key TEXT NOT NULL, language TEXT NOT NULL,
+    name TEXT, shown_key TEXT, description TEXT, reason TEXT,
+    PRIMARY KEY (list_name, name_key, language)
+) WITHOUT ROWID"""
+
+
+def add_names_to_translate(connection: sqlite3.Connection) -> None:
+    """The orders that wait only ask the sources, as before. A proposal that waits has
+    no translations yet, which reading it allows for."""
+    for column in ("by_curator", "names"):
+        connection.execute(
+            f"ALTER TABLE translation_orders ADD COLUMN {column}"
+            " INTEGER NOT NULL DEFAULT 0"
+        )
+    for statement in _NAMES.split(";"):
+        connection.execute(statement)

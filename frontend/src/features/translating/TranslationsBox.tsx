@@ -1,28 +1,38 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
-import type { Translations } from "./api";
+import { offeredWords, runningWords, type PartWords } from "./boxWords";
 import { messages } from "./messages";
 import { useTranslations } from "./useTranslations";
 
 interface TranslationsBoxProps {
+  /** Beside the model, only what is left of an order without one is offered. */
+  only?: "the-rest";
   /** Opens the part of Settings with the Curator's model. Null when it has one, or when
    * that is not known yet. */
   onConnect: (() => void) | null;
+  /** Opens the Curator's page, or null when it cannot be opened from here. */
+  onOpenCurator: (() => void) | null;
 }
 
 /**
- * Offers to fetch the titles and artists that works from before a switch lack in the
- * language of Artwall, tells how far that is, and what is lacking afterwards. It is not
- * there when nothing is, and for who never switched.
+ * Offers to translate what works from before a switch lack in the language of Artwall,
+ * or without a model, to fetch what the sources have. It tells how far that is, and what
+ * is lacking afterwards. It is not there when nothing is, and for who never switched.
  */
-export default function TranslationsBox({ onConnect }: TranslationsBoxProps) {
+export default function TranslationsBox({
+  only,
+  onConnect,
+  onOpenCurator,
+}: TranslationsBoxProps) {
   const { language } = useLanguage();
   const { status, problem, asking, order, stop } = useTranslations();
   const words = useMessages(messages);
   const boxRef = useRef<HTMLDivElement>(null);
   const pressedRef = useRef(false);
-  const isRunning = status !== null && status.orders.length > 0;
+  const [isOrderedHere, setOrderedHere] = useState(false);
+  const isRunning =
+    status !== null && status.orders.length > 0 && (!only || isOrderedHere);
 
   // The button that was pressed is gone by now, and the focus with it.
   useLayoutEffect(() => {
@@ -33,10 +43,14 @@ export default function TranslationsBox({ onConnect }: TranslationsBoxProps) {
   }, [isRunning]);
 
   // Right after a choice, the server still tells of the language before.
-  const isOffered = status?.is_offered && status.language === language;
+  const isOffered =
+    status?.language === language &&
+    (only ? status.can_do_the_rest : status.is_offered);
   if (status === null || !(isRunning || isOffered)) {
     return null;
   }
+  const canOrder = status.has_model || status.can_fetch;
+  const isByCurator = status.orders.some((one) => one.by_curator);
   const press = (action: () => Promise<boolean>) => async () => {
     if (asking) {
       return;
@@ -47,37 +61,55 @@ export default function TranslationsBox({ onConnect }: TranslationsBoxProps) {
       pressedRef.current = false;
     }
   };
+  const connect = onConnect && !status.has_model && (
+    <button type="button" className="text-link" onClick={onConnect}>
+      {words.connect}
+    </button>
+  );
+  const offer = only
+    ? { title: words.rest.title(language), lines: [words.rest.canDo] }
+    : offeredWords(status, words);
+  const orderWords = only
+    ? words.rest.translate(language)
+    : status.has_model
+      ? words.translate(language)
+      : words.fetch;
   return (
     <div ref={boxRef} className="translations" tabIndex={-1}>
       {isRunning && (
-        <Part {...runningWords(status, words)}>
+        <Part {...runningWords(status, language, words)}>
+          {isByCurator && onOpenCurator && (
+            <button type="button" className="text-link" onClick={onOpenCurator}>
+              {words.openCurator}
+            </button>
+          )}
+          {isByCurator && !isOffered && connect}
           <button
             type="button"
             className="text-link"
             aria-disabled={asking}
             onClick={press(stop)}
           >
-            {words.stop}
+            {isByCurator ? words.stopTranslating : words.stop}
           </button>
         </Part>
       )}
       {isOffered && (
-        <Part {...offeredWords(status, words)}>
-          {status.can_fetch && (
+        <Part {...offer}>
+          {canOrder && (
             <button
               type="button"
               className="button button-filled"
               aria-disabled={asking}
-              onClick={press(() => order(language))}
+              onClick={press(() => {
+                setOrderedHere(true);
+                return order(language);
+              })}
             >
-              {words.fetch}
+              {orderWords}
             </button>
           )}
-          {onConnect && (
-            <button type="button" className="text-link" onClick={onConnect}>
-              {words.connect}
-            </button>
-          )}
+          {connect}
         </Part>
       )}
       {problem && (
@@ -87,36 +119,6 @@ export default function TranslationsBox({ onConnect }: TranslationsBoxProps) {
       )}
     </div>
   );
-}
-
-type Words = (typeof messages)["en"];
-
-interface PartWords {
-  title: string;
-  lines: string[];
-}
-
-function runningWords({ orders }: Translations, words: Words): PartWords {
-  const [first, ...others] = orders;
-  return {
-    title: words.fetching(first.language),
-    lines: [
-      words.done(first.done, first.works),
-      ...(first.waits_for.length ? [words.waits(first.waits_for)] : []),
-      ...others.map((one) => words.next(one.language)),
-    ],
-  };
-}
-
-function offeredWords(status: Translations, words: Words): PartWords {
-  const { language, can_fetch, unanswered } = status;
-  return {
-    title: words.lacking(status.works_lacking ?? 0, language),
-    lines: [
-      can_fetch ? words.sourcesKnow(language) : words.sourcesTold(language),
-      ...unanswered.map((one) => words.unanswered(one.works, one.source)),
-    ],
-  };
 }
 
 /** One of the two: what runs, or what is offered. */

@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.exceptions import (
+    ModelHTTPError,
     ToolRetriesExceeded,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
@@ -55,6 +56,8 @@ PROGRAMS = (
 # calls no more tools than a few model requests would.
 _PROGRAM_SECONDS = 60
 _PROGRAM_TOOL_CALLS = 25
+_REFUSED = (400, 413, 422)
+"""What a server answers about a request that it cannot read, or that is too long."""
 STARTED_AGAIN = Entry(
     "Artwall started the task again",
     None,
@@ -181,8 +184,9 @@ async def _run_once(
         return outcome(problem="misused tools")
     except UnexpectedModelBehavior:
         return outcome(problem="unusable answers")
-    except FAILURES:
-        return outcome(problem="unreachable")
+    except FAILURES as error:
+        refused = isinstance(error, ModelHTTPError) and error.status_code in _REFUSED
+        return replace(outcome(problem="unreachable"), was_refused=refused)
     return outcome(output)
 
 

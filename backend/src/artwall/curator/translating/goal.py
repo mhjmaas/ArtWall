@@ -59,6 +59,16 @@ STYLES = (
     " what belongs in it. A name that is the same in {language} is repeated."
 )
 SAVE_NAMES = "Then save all of them at once with save_names, each by its number."
+TEXTS_OF_NAMES = (
+    "Where one has a “sentence”, which tells what belongs in it, or a “reason”, which"
+    " tells the user why you proposed it, translate that too. Each translation says"
+    " exactly the same as its original, in words that sound natural in {language}, and"
+    " holds nothing else. Leave nothing out, and add nothing. The names of folders and"
+    " files stay as they are. One that is “called” something has its name already."
+)
+SAVE_NAMES_AND_TEXTS = (
+    "Then save all of it at once with save_names_and_texts, each by its number."
+)
 
 
 def goal_for_work(language: str) -> str:
@@ -73,7 +83,8 @@ def goal_for_work(language: str) -> str:
     )
 
 
-def goal_for_names(language: str) -> str:
-    """Return the goal of translating names."""
-    lines = (ENTRIES, ARTISTS, STYLES, LANGUAGES_OF_NAMES, SAVE_NAMES)
+def goal_for_names(language: str, *, with_texts: bool = False) -> str:
+    """Return the goal of translating names, and what is told about them."""
+    save = (TEXTS_OF_NAMES, SAVE_NAMES_AND_TEXTS) if with_texts else (SAVE_NAMES,)
+    lines = (ENTRIES, ARTISTS, STYLES, LANGUAGES_OF_NAMES, *save)
     return "\n\n".join(line.format(language=called(language)) for line in lines)

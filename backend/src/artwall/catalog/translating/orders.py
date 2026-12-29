@@ -1,60 +1,143 @@
-"""The orders for translations and the works that wait for what the sources tell, in SQL
-that runs in the caller's transaction. What waits for the Curator is in queue.py."""
+"""The orders for translations, and how far they are, in SQL that runs in the caller's
+transaction. The works that wait for the Curator are in queue.py, and the names that go
+before them in names_queue.py."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
+from typing import Literal
 
 from artwall.catalog.queue.places import CHOSEN, FIRST, next_added
 from artwall.catalog.translating.lacking import (
+    Among,
     CanAsk,
+    add_lacking_to_queue,
     all_to_ask,
     count_lacking,
 )
-from artwall.catalog.translating.queue import CURATORS_STEP
+from artwall.catalog.translating.names import LackingName
+from artwall.catalog.translating.names_queue import add_names, count_names
+from artwall.catalog.translating.queue import CURATORS_STEP, languages_fetching
 
 
 @dataclass(frozen=True)
 class Order:
-    """An order for the translations of all works in a language, and how far it is."""
+    """An order for translations in a language, and how far it is."""
 
     language: str
     works: int
     done: int
+    by_curator: bool = False
+    """The Curator translates what the sources do not have."""
+    names: int = 0
+    """The artists, styles, tags, collections, and suggestions of it, which go before
+    the works."""
+    names_done: int = 0
+    step: Literal["sources", "names", "works"] = "sources"
     waits_for: tuple[int, ...] = ()
     """The steps of the works that are left, when all of their sources are off."""
 
 
 def order(connection: sqlite3.Connection, language: str, can_ask: CanAsk) -> None:
-    """Order what the works lack in a language, after the orders that are there. Of one
-    in this language, the works that lack something since join it.
+    """Order what the works lack in a language, as far as the sources can tell it, after
+    the orders that are there. Of one in this language, the works that lack something
+    since join it.
 
     Works that sources can tell nothing new about are done at once."""
     lacking = count_lacking(connection, language, can_ask)
     if not lacking.can_fetch:
         return
-    added = connection.execute(
-        "SELECT coalesce(max(added), 0) + 1 FROM translation_orders"
-    ).fetchone()[0]
+    added = next_added(connection, CHOSEN)
     connection.execute(
         "INSERT INTO translation_orders (language, added, works) VALUES (?, ?, ?)"
         " ON CONFLICT (language) DO UPDATE SET works = max(works, excluded.works)",
         (language, added, lacking.works),
     )
-    # The first step of a work comes first, and the others are left out. A work that
-    # waits already keeps its place and its step.
-    first: dict[int, int] = {}
-    for one in all_to_ask(connection, language, can_ask):
-        first.setdefault(one.work, one.step)
-    since = next_added(connection, CHOSEN)
-    connection.executemany(
-        "INSERT INTO translation_queue (work, language, place, added, step, in_order)"
-        " VALUES (?, ?, ?, ?, ?, 1)"
-        " ON CONFLICT (work, language) DO UPDATE SET in_order = 1",
-        [(work, language, CHOSEN, since, step) for work, step in first.items()],
+    add_lacking_to_queue(
+        connection,
+        language,
+        can_ask,
+        None,
+        place=CHOSEN,
+        added=added,
+        curators_step=None,
     )
     connection.execute("DELETE FROM names_unanswered WHERE language = ?", (language,))
+    connection.execute("INSERT OR IGNORE INTO only_fetched VALUES (?)", (language,))
+
+
+def order_from_curator(
+    connection: sqlite3.Connection,
+    language: str,
+    can_ask: CanAsk,
+    names: Collection[LackingName],
+    among: Among | None = None,
+) -> None:
+    """Have the Curator translate what is lacking in a language, for all works or among
+    some, with the names that go before them. What is lacking joins an order that is
+    there, and the works and names that wait already keep their place."""
+    done, names_done = _done_by_curator(connection, language)
+    added = next_added(connection, CHOSEN)
+    add_lacking_to_queue(
+        connection,
+        language,
+        can_ask,
+        among,
+        place=CHOSEN,
+        added=added,
+        curators_step=CURATORS_STEP,
+    )
+    add_names(connection, language, ((one.kind, one.key) for one in names), added)
+    works, names_left = _left(connection, language)
+    if not (works or names_left):
+        return
+    connection.execute(
+        "INSERT INTO translation_orders (language, added, works, by_curator, names)"
+        " VALUES (:language, :added, :works, 1, :names) ON CONFLICT (language)"
+        " DO UPDATE SET works = :works, by_curator = 1, names = :names",
+        {
+            "language": language,
+            "added": added,
+            "works": done + works,
+            "names": names_done + names_left,
+        },
+    )
+    if among is None:
+        connection.execute("DELETE FROM only_fetched WHERE language = ?", (language,))
+        connection.execute(
+            "DELETE FROM names_unanswered WHERE language = ?", (language,)
+        )
+        return
+    connection.execute(
+        "DELETE FROM names_unanswered WHERE language = ?"
+        " AND work IN (SELECT value FROM json_each(?))",
+        (language, json.dumps(list(among.works))),
+    )
+
+
+def _left(connection: sqlite3.Connection, language: str) -> tuple[int, int]:
+    """Count the works and the names of an order that wait."""
+    [works] = connection.execute(
+        "SELECT count(*) FROM translation_queue WHERE language = ? AND in_order",
+        (language,),
+    ).fetchone()
+    return works, count_names(connection, language)
+
+
+def _done_by_curator(connection: sqlite3.Connection, language: str) -> tuple[int, int]:
+    """Count what is done of an order that the Curator carries out already. Of one that
+    only asked the sources, the same works still lack something."""
+    row = connection.execute(
+        "SELECT works, names FROM translation_orders WHERE language = ? AND by_curator",
+        (language,),
+    ).fetchone()
+    if row is None:
+        return 0, 0
+    works, names = _left(connection, language)
+    return max(0, row["works"] - works), max(0, row["names"] - names)
 
 
 def order_work(
@@ -87,31 +170,64 @@ def order_work(
 def stop(connection: sqlite3.Connection) -> None:
     """Forget every order, and every work that waits. What was found stays."""
     connection.execute("DELETE FROM translation_queue")
+    connection.execute("DELETE FROM names_to_translate")
     connection.execute("DELETE FROM translation_orders")
+
+
+def end_orders(connection: sqlite3.Connection) -> None:
+    """Forget the orders of which nothing is left, with the names that the Curator gave
+    up on."""
+    ended = [
+        (language,)
+        for (language,) in connection.execute(
+            "SELECT language FROM translation_orders"
+        ).fetchall()
+        if _left(connection, language) == (0, 0)
+    ]
+    for table in ("translation_orders", "names_to_translate"):
+        connection.executemany(f"DELETE FROM {table} WHERE language = ?", ended)
 
 
 def read_orders(connection: sqlite3.Connection, can_ask: CanAsk) -> list[Order]:
     """Return the orders that are not done, in their order."""
-    return [
-        Order(
-            language,
-            works,
-            max(0, works - waiting),
-            _waits_for(connection, language, can_ask),
+    fetching = languages_fetching(connection)
+    found = []
+    for row in connection.execute(
+        "SELECT * FROM translation_orders ORDER BY added"
+    ).fetchall():
+        language = row["language"]
+        works, names = _left(connection, language)
+        in_names: Literal["names", "works"] = "names" if names else "works"
+        asks = language in fetching or not row["by_curator"]
+        found.append(
+            Order(
+                language,
+                row["works"],
+                max(0, row["works"] - works),
+                bool(row["by_curator"]),
+                row["names"],
+                max(0, row["names"] - names),
+                "sources" if asks else in_names,
+                _waits_for(connection, language, can_ask),
+            )
         )
-        for language, works, waiting in connection.execute(
-            "SELECT language, works, (SELECT count(*) FROM translation_queue AS queue"
-            " WHERE queue.language = translation_orders.language AND in_order)"
-            " FROM translation_orders ORDER BY added"
-        ).fetchall()
-    ]
+    return found
+
+
+def is_only_fetched(connection: sqlite3.Connection, language: str) -> bool:
+    """Tell whether an order asked the sources for all works in a language, and none had
+    the Curator translate the rest since."""
+    row = connection.execute(
+        "SELECT 1 FROM only_fetched WHERE language = ?", (language,)
+    ).fetchone()
+    return row is not None
 
 
 def has_orders(connection: sqlite3.Connection) -> bool:
     """Tell whether any order is not done, or any work waits for a source."""
     found = connection.execute(
         "SELECT EXISTS (SELECT 1 FROM translation_orders)"
-        " OR EXISTS (SELECT 1 FROM translation_queue WHERE step != ?)",
+        " OR EXISTS (SELECT 1 FROM translation_queue WHERE step < ?)",
         (CURATORS_STEP,),
     )
     return bool(found.fetchone()[0])

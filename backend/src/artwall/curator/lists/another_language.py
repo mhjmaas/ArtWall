@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from artwall.catalog.lists.suggestions import ProposedLists
+from artwall.catalog.lists.proposed import ProposedLists
 from artwall.curator.writing import called
 from artwall.languages.telling import stray_in
 

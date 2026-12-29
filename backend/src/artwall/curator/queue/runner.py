@@ -13,20 +13,16 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
-from functools import partial
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.filters.active import ActiveFilters
-from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.catalog.queue.selection import Selection
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import NotArtError
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.queue import Translating
-from artwall.core.busy_database import once_free
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.repeated_failure import RepeatedFailure
 from artwall.core.status_feed import Status, StatusFeed
@@ -36,10 +32,14 @@ from artwall.curator.exceptions import (
     NoModelError,
 )
 from artwall.curator.queue.curating import Curate, CuratingWorks
-from artwall.curator.queue.now import Now
+from artwall.curator.queue.now import Now, TranslatingState, WaitsFor
+from artwall.curator.queue.starting import StartingWorks
 from artwall.curator.queue.status import queue_status
-from artwall.curator.queue.translating import Translate, TranslatingWorks
-from artwall.curator.queue.works import Busy
+from artwall.curator.queue.translating import (
+    Translate,
+    TranslateNames,
+    TranslatingWorks,
+)
 from artwall.curator.wikiart_hour import WikiArtHour
 
 logger = logging.getLogger(__name__)
@@ -61,9 +61,11 @@ class CuratorQueue:
         curate: Curate,
         *,
         translate: Translate,
+        translate_names: TranslateNames,
         connected: Callable[[], bool],
         at_once: Callable[[], int],
         on_changed: Callable[[], None],
+        on_state: Callable[[], None] = lambda: None,
         wikiart: WikiArtHour | None = None,
         web_spent_until: Callable[[], date | None] = lambda: None,
         retry_seconds: float = RETRY_SECONDS,
@@ -81,12 +83,18 @@ class CuratorQueue:
         self._translating = TranslatingWorks(
             catalog,
             translate,
+            translate_names,
             on_saved=self._changed_catalog,
             on_free=self._work_is_done,
+        )
+        self._starting = StartingWorks(
+            catalog, self._curating, self._translating, self._spawn
         )
         self._connected = connected
         self._at_once = at_once
         self._on_changed = on_changed
+        # Told when it starts to wait for something, or waits no more.
+        self._on_state = on_state
         self._wikiart = wikiart
         self._read_web_spent_until = web_spent_until
         self._web_spent_until: date | None = None
@@ -216,6 +224,17 @@ class CuratorQueue:
             web_spent_until=self._web_spent_until,
         )
 
+    def translating(self) -> TranslatingState:
+        """Tell whether what waits for a translation goes on now, and how fast."""
+        waits_for: WaitsFor | None = None
+        if not self._has_model:
+            waits_for = "no-model"
+        elif self._now.model_wait.lost:
+            waits_for = "no-answer"
+        elif self._progress.paused:
+            waits_for = "paused"
+        return TranslatingState(waits_for, self._now.seconds_to_translate())
+
     def works(self) -> dict[str, Any]:
         """Tell how the Curator does with each work that it curates, or did lately."""
         return self._now.works.status()
@@ -280,8 +299,11 @@ class CuratorQueue:
                 self._now.wikiart_wait.remove(gone)
             return self._queue.progress(), self._connected()
 
+        before = self.translating().waits_for
         self._progress, self._has_model = await run_in_threadpool(read)
         self._send()
+        if self.translating().waits_for != before:
+            self._on_state()
 
     async def _run(self) -> None:
         failure = RepeatedFailure(logger, "The Curator’s queue could not go on")
@@ -310,11 +332,10 @@ class CuratorQueue:
         """Start as many works as may run, unless it is paused or waits."""
         await self._refresh()
         if not self._has_model and self._progress.to_translate:
-            # Nothing stays waiting for a translation without a model.
-            await run_in_threadpool(
-                self._catalog.translations.by_curator.leave_without_model
-            )
-            self._changed_catalog()
+            # Pages say that these wait. An order waits until there is a model again.
+            store = self._catalog.translations.by_curator
+            if await run_in_threadpool(store.leave_without_model):
+                self._changed_catalog()
         if not self._may_start():
             return
         # Before any work starts. A user can pause the queue meanwhile.
@@ -325,35 +346,13 @@ class CuratorQueue:
         curating, translating = len(self._now.busy), len(self._now.translating)
         free = max(1, await run_in_threadpool(self._at_once)) - curating - translating
         waiting = self._progress.waiting > curating
-        if free <= 0 or not (waiting or self._progress.to_translate > translating):
+        to_translate = self._progress.to_translate + self._progress.names_to_translate
+        if free <= 0 or not (waiting or to_translate):
             return
         taken = await run_in_threadpool(
             self._queue.take, free, self._now.wikiart_wait.works
         )
-        to_curate = [work for work in taken if isinstance(work, Queued)]
-        # They are busy in the catalog from now on, so whatever happens, each is started
-        # or let go.
-        try:
-            records = await once_free(
-                lambda: [self._catalog.find(work.artwork_id) for work in to_curate]
-            )
-        except Exception:
-            await once_free(lambda: self._queue.release_these(taken))
-            raise
-        # All at once, so that none starts after another found the model gone.
-        for one in taken:
-            if isinstance(one, Translating):
-                self._now.translating.add(one)
-                self._spawn(self._translating.translate(self._now, one))
-        for work, record in zip(to_curate, records, strict=True):
-            if record is None:
-                self._spawn(once_free(partial(self._queue.leave, work.artwork_id)))
-                continue
-            busy = self._now.busy[work.artwork_id] = Busy(
-                work.artwork_id, record.title, record.title_language, record.artist
-            )
-            self._now.pace.start(work.artwork_id)
-            self._spawn(self._curating.curate(self._now, work, busy))
+        await self._starting.start(self._now, taken)
         self._send()
 
     def _changed_catalog(self) -> None:

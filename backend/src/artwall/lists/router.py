@@ -14,12 +14,7 @@ from artwall.catalog.lists.exceptions import (
     NoProposalError,
     UnknownEntryError,
 )
-from artwall.catalog.lists.proposal import (
-    Chosen,
-    ChosenLists,
-    entries_payload,
-    proposal_payload,
-)
+from artwall.catalog.lists.replacing import Chosen, ChosenLists
 from artwall.catalog.lists.shown import ListEntry
 from artwall.catalog.lists.store import Lists, ListStore
 from artwall.core.addresses import Addressed
@@ -31,6 +26,8 @@ from artwall.lists.schemas import (
     ConfirmInput,
     NameInput,
     RenameInput,
+    proposal_payload,
+    proposed_payload,
 )
 
 # By their names in addresses and answers.
@@ -107,7 +104,10 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         waiting = store.proposal()
         return {
             "proposal": waiting and proposal_payload(waiting),
-            "suggestions": entries_payload(store.suggestions()),
+            "suggestions": {
+                f"{list_name}s": [proposed_payload(*one) for one in entries]
+                for list_name, entries in store.suggestions().items()
+            },
         }
 
     @router.delete("/proposal", status_code=204)
@@ -118,16 +118,16 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
     @router.post("/proposal/changes")
     def proposal_changes(payload: Annotated[Any, Body()]) -> dict[str, int]:
         """Tell how many entries confirming what the user kept would change."""
-        chosen = _chosen(validated(ConfirmInput, payload))
-        return store.replacement(chosen).counts()
+        confirmed = validated(ConfirmInput, payload)
+        return store.replacement(_chosen(confirmed), confirmed.language).counts()
 
     @router.post("/proposal/confirm")
     def confirm_proposal(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Replace the lists with what the user kept of the proposal. Entries that
         works or saved searches have, or that the user made or changed, stay."""
-        chosen = _chosen(validated(ConfirmInput, payload))
+        confirmed = validated(ConfirmInput, payload)
         try:
-            lists = store.confirm(chosen)
+            lists = store.confirm(_chosen(confirmed), confirmed.language)
         except NoProposalError as error:
             raise refused(409, "no-lists-suggested") from error
         on_changed()

@@ -4,9 +4,12 @@ with and did last, how fast it goes, and what it waits for."""
 from __future__ import annotations
 
 from collections import deque
+from typing import Literal, NamedTuple
 
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.names_queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
+from artwall.curator.queue.breaking import Breaking
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import Finished
@@ -15,6 +18,17 @@ from artwall.curator.queue.works import Busy, Works
 from artwall.curator.wikiart_hour import WikiArtHour
 
 FINISHED_SHOWN = 4
+
+WaitsFor = Literal["no-model", "no-answer", "paused"]
+
+
+class TranslatingState(NamedTuple):
+    """Whether the Curator goes on with an order for translations, and how fast."""
+
+    waits_for: WaitsFor | None
+    """There is no model, it does not answer, or the user paused the queue."""
+    seconds_a_work: float | None
+    """Without a measurement, that is None."""
 
 
 class Now:
@@ -25,12 +39,24 @@ class Now:
         self.model_wait = ModelWait(retry_seconds)
         self.works = Works()
         self.busy: dict[str, Busy] = {}
-        # The works that it translates, which its page does not tell of yet.
-        self.translating: set[Translating] = set()
+        # The works and names that it translates, which its page does not tell of yet.
+        self.translating: set[Translating | TranslatingNames] = set()
         self.finished: deque[Finished] = deque(maxlen=FINISHED_SHOWN)
         self.pace = Pace()
+        # Of works alone, because names go many at once.
+        self.translating_pace = Pace()
+        self.breaking = Breaking()
         # The language that the titles of those above are in.
         self._language: str | None = None
+
+    def seconds_to_translate(self) -> float | None:
+        """Return how long translating a work takes, by the latest ones. Until it did
+        any, that is a quarter of curating one. None without a measurement."""
+        own = self.translating_pace.seconds_a_work()
+        if own is not None:
+            return own
+        curating = self.pace.seconds_a_work()
+        return None if curating is None else curating / 4
 
     def follow_language(self, catalog: Catalog) -> None:
         """Tell of the works by the titles and names that show, once Artwall is in

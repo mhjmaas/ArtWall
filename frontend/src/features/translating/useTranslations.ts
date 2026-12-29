@@ -13,6 +13,9 @@ import {
 } from "./api";
 import { messages } from "./messages";
 
+/** What did not work, by its message. */
+type Failed = "notStarted" | "notTranslated" | "notStopped";
+
 interface TranslationsState {
   /** Null until it has been told. */
   status: Translations | null;
@@ -33,7 +36,7 @@ export function useTranslations(): TranslationsState {
   const [status, setStatus] = useState<Translations | null>(null);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<{
-    failed: "notStarted" | "notStopped";
+    failed: Failed;
     reason: Error;
   } | null>(null);
 
@@ -50,7 +53,7 @@ export function useTranslations(): TranslationsState {
   /** Return whether anything runs after a request, or as before when it failed. */
   const ask = async (
     request: () => Promise<Translations>,
-    failed: "notStarted" | "notStopped",
+    failed: Failed,
   ): Promise<boolean> => {
     setAsking(true);
     setProblem(null);
@@ -69,7 +72,11 @@ export function useTranslations(): TranslationsState {
     status,
     problem: problem && words[problem.failed](reasonOf(problem.reason, shared)),
     asking,
-    order: (language) => ask(() => orderTranslations(language), "notStarted"),
+    order: (language) =>
+      ask(
+        () => orderTranslations(language),
+        status?.has_model ? "notTranslated" : "notStarted",
+      ),
     stop: () => ask(stopTranslations, "notStopped"),
   };
 }

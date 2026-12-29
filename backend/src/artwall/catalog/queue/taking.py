@@ -9,29 +9,57 @@ from collections.abc import Collection
 
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.saving.choices import EVERYTHING, from_words
+from artwall.catalog.translating.names_queue import (
+    TranslatingNames,
+    languages_with_names,
+    mark_names_busy,
+    next_names,
+    release_names,
+)
 from artwall.catalog.translating.queue import (
     CURATORS_STEP,
     PlaceInLine,
     Translating,
+    languages_fetching,
     mark_busy,
     next_to_translate,
 )
 
+Taken = Queued | Translating | TranslatingNames
+"""A work to curate or to translate, or the names of one task."""
+
 
 def take(
     connection: sqlite3.Connection, most: int, leave_out: Collection[str] = ()
-) -> list[Queued | Translating]:
+) -> list[Taken]:
     """Mark the next works that are not busy as busy, and return them in order, without
     some that wait to be curated once something else can be asked.
 
     A work is never curated and translated at the same time. When it waits for both, it
-    is curated first, because that gives it texts in the chosen language."""
-    waiting = [
+    is curated first, because that gives it texts in the chosen language.
+
+    An order goes in its steps: once the sources were asked for all of its works, the
+    names of artists and lists have their turn, and after those its works. What was
+    added after it goes on meanwhile."""
+    fetching = languages_fetching(connection)
+    with_names = languages_with_names(connection)
+    waiting: list[tuple[PlaceInLine, Taken]] = [
         *_to_curate(connection, most, leave_out),
-        *next_to_translate(connection, most),
+        *next_to_translate(connection, most, fetching | with_names),
     ]
+    for _ in range(most):
+        found = next_names(connection, fetching)
+        if found is None:
+            break
+        (place, added), names = found
+        # At once, so that the next task gets others.
+        mark_names_busy(connection, names)
+        waiting.append(((place, added, True, 0), names))
     waiting.sort(key=lambda one: one[0])
-    taken = [work for _, work in waiting[:most]]
+    taken = [one for _, one in waiting[:most]]
+    for _, one in waiting[most:]:
+        if isinstance(one, TranslatingNames):
+            release_names(connection, one)
     connection.executemany(
         "UPDATE curator_queue SET busy = 1 WHERE artwork_id = ?",
         [(work.artwork_id,) for work in taken if isinstance(work, Queued)],

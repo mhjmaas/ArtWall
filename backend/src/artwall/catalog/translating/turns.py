@@ -12,8 +12,9 @@ from artwall.catalog.translating.lacking import (
     CanAsk,
     ToAsk,
     all_to_ask,
-    lacking_artists,
 )
+from artwall.catalog.translating.lacking_artists import lacking_artists
+from artwall.catalog.translating.orders import end_orders
 from artwall.catalog.translating.queue import CURATORS_STEP, leave
 
 
@@ -64,7 +65,7 @@ def next_turn(
     done."""
     _go_to_the_curator(connection, can_ask)
     in_line = connection.execute(
-        "SELECT place, language FROM translation_queue WHERE step != ?"
+        "SELECT place, language FROM translation_queue WHERE step < ?"
         " GROUP BY place, language ORDER BY place, min(added)",
         (CURATORS_STEP,),
     ).fetchall()
@@ -73,11 +74,7 @@ def next_turn(
             to_ask = _still_to_ask(connection, language, waiting, can_ask, could_ask)
             if to_ask:
                 return Turn(language, to_ask, waiting[to_ask[0].work][0])
-    connection.execute(
-        "DELETE FROM translation_orders WHERE NOT EXISTS (SELECT 1"
-        " FROM translation_queue AS queue"
-        " WHERE queue.language = translation_orders.language AND in_order)"
-    )
+    end_orders(connection)
     return None
 
 
@@ -91,7 +88,7 @@ def _go_to_the_curator(
     source can be asked any more, or the given ones in a language."""
     connection.execute(
         "UPDATE translation_queue SET step = :curators, tries = 0"
-        " WHERE by_curator AND step != :curators AND CASE WHEN :works IS NULL"
+        " WHERE by_curator AND step < :curators AND CASE WHEN :works IS NULL"
         " THEN step NOT IN (SELECT value FROM json_each(:steps))"
         " ELSE language = :language AND work IN (SELECT value FROM json_each(:works))"
         " END",

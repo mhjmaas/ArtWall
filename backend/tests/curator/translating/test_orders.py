@@ -30,6 +30,7 @@ from support.translating import (
     know,
     match,
     order,
+    orders_in,
     shown,
     stop,
     titles,
@@ -84,7 +85,7 @@ def test_it_tells_how_far_it_is(
     halfway(client, wikidata)
 
     told = translations(client)
-    assert told["orders"] == [
+    assert orders_in(told) == [
         {"language": "nl", "works": 3, "done": 2, "waits_for": []}
     ]
     assert (told["is_offered"], told["works_lacking"]) == (False, None)
@@ -150,7 +151,7 @@ def test_it_keeps_its_language_after_a_switch(
     speak(client, "en")
 
     told = translations(client)
-    assert told["orders"] == [
+    assert orders_in(told) == [
         {"language": "nl", "works": 3, "done": 2, "waits_for": []}
     ]
     assert (told["language"], told["is_offered"]) == ("en", False)
@@ -175,7 +176,7 @@ def test_an_order_in_another_language_waits_for_the_first(
 
     told = order(client, "en")
 
-    assert told["orders"] == [
+    assert orders_in(told) == [
         {"language": "nl", "works": 3, "done": 2, "waits_for": []},
         {"language": "en", "works": 1, "done": 0, "waits_for": []},
     ]
@@ -196,7 +197,7 @@ def test_ordering_twice_is_one_order(
 
     told = order(client)
 
-    assert told["orders"] == [
+    assert orders_in(told) == [
         {"language": "nl", "works": 3, "done": 2, "waits_for": []}
     ]
     gate.set()

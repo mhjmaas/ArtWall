@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
-from artwall.curator.translating import runner
+from artwall.curator.translating import runner, turns
 from support.client import wait_for_initial_scan
 from support.curator_runs import mark_folders
 from support.fake_rijksmuseum import Rijksmuseum, open_rijksmuseum
@@ -26,7 +26,7 @@ from support.translating import BOSCH, BRIDGE, HARVEST, MILL, PHOTO, QUAY, Opene
 @pytest.fixture(autouse=True)
 def short_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Ask a source that did not answer again soon, and look whether one is on."""
-    monkeypatch.setattr(runner, "RETRY_SECONDS", (0.01, 0.01))
+    monkeypatch.setattr(turns, "RETRY_SECONDS", (0.01, 0.01))
     monkeypatch.setattr(runner, "LOOK_SECONDS", 0.05)
 
 

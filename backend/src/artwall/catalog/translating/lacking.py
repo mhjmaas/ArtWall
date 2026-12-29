@@ -13,13 +13,8 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple, get_args
 
-from artwall.artworks.artists.names import is_nobody
-from artwall.artworks.artists.one_artist import is_users
 from artwall.artworks.record import WorkPart
-from artwall.artworks.search_text import name_key
-from artwall.artworks.texts import Texts, is_missing, text_to_show
-from artwall.catalog.codec import ARTWORK_TABLES
-from artwall.catalog.lists.texts import read_texts
+from artwall.catalog.translating.lacking_artists import lacking_artists
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 CAN_BE_TRANSLATED = (
@@ -53,6 +48,12 @@ lacking AS MATERIALIZED (
         json_extract(origins, '$.fields.artist') AS artist_by
     FROM works WHERE lacks_title OR lacks_artist
         OR {" OR ".join(_MISSING.format(part=part) for part in _OTHER_PARTS)}
+        OR number IN (
+            SELECT work FROM artwork_entries WHERE NOT taken_off
+                AND entry_id IN (SELECT value FROM json_each(:entries))
+            UNION SELECT number FROM artworks
+            WHERE style_id IN (SELECT value FROM json_each(:entries))
+        )
 ),
 matches AS MATERIALIZED (
     SELECT number, json_extract(origin, '$.link') AS link
@@ -99,81 +100,6 @@ class CanAsk:
         return {*by_name, *(step for _, step in self.pages)}
 
 
-class LackingArtist(NamedTuple):
-    """An artist without a name in a language."""
-
-    name: str
-    """The one that shows in that language."""
-    was_asked: bool
-    """A source was asked for this very name in the language before."""
-
-
-def lacking_artists(
-    connection: sqlite3.Connection, language: str, among: Collection[int] | None = None
-) -> dict[int, LackingArtist]:
-    """Return the artists who have no name in a language, by their IDs, of all or among
-    some.
-
-    A name that a user typed before Artwall kept languages goes on to show in each of
-    them, and one whose language is not known counts as English."""
-    which = "" if among is None else " AND id IN (SELECT value FROM json_each(:among))"
-    candidates = [
-        artist_id
-        for (artist_id,) in connection.execute(
-            "SELECT id FROM list_entries WHERE list_name = 'artist'"
-            f"{which} AND NOT EXISTS (SELECT 1 FROM entry_texts"
-            " WHERE entry_id = id AND part = 'name' AND language = :language"
-            " AND NOT outdated)",
-            {
-                "language": language,
-                "among": None if among is None else json.dumps(list(among)),
-            },
-        )
-    ]
-    texts = read_texts(connection, candidates)
-    asked = _artists_asked(connection, candidates, language)
-    lacking = {
-        artist_id: LackingArtist(name, (artist_id, name_key(name)) in asked)
-        for artist_id, one in texts.items()
-        if _lacks_name(one.names, language)
-        and not is_nobody(name := text_to_show(one.names, language))
-    }
-    typed = _typed_by_users(
-        connection, [one for one in lacking if NOT_KNOWN in texts[one].names]
-    )
-    return {one: artist for one, artist in lacking.items() if one not in typed}
-
-
-def _lacks_name(names: Texts, language: str) -> bool:
-    return is_missing(names, language) and not is_users(names.get(NOT_KNOWN))
-
-
-def _artists_asked(
-    connection: sqlite3.Connection, artists: Sequence[int], language: str
-) -> set[tuple[int, str]]:
-    return {
-        (entry_id, key)
-        for entry_id, key in connection.execute(
-            "SELECT entry_id, name_key FROM artists_asked WHERE language = ?"
-            " AND entry_id IN (SELECT value FROM json_each(?))",
-            (language, json.dumps(artists)),
-        )
-    }
-
-
-def _typed_by_users(connection: sqlite3.Connection, artists: Sequence[int]) -> set[int]:
-    """Return those of the artists whom a user filled in for a work. In an older
-    catalog, only the work tells that."""
-    of_works = " UNION ".join(
-        f"SELECT artist_id FROM {table}"
-        " WHERE artist_id IN (SELECT value FROM json_each(:artists))"
-        " AND json_extract(origins, '$.fields.artist.type') = 'user'"
-        for table in ARTWORK_TABLES
-    )
-    found = connection.execute(of_works, {"artists": json.dumps(artists)})
-    return {artist_id for (artist_id,) in found}
-
-
 @dataclass(frozen=True)
 class Lacking:
     """What is lacking in a language on the whole wall."""
@@ -184,6 +110,71 @@ class Lacking:
     unanswered: Mapping[str, int]
     """How many of the works lack a name because a source did not answer, by the name of
     that."""
+    names: int = 0
+    """The styles, tags, collections, and suggestions for the lists that lack a name or
+    another text."""
+
+
+@dataclass(frozen=True)
+class Among:
+    """Some works, by their numbers, when an order is only for those. They also count
+    when only the name of their style or of one of these tags and collections is
+    missing, given by the IDs of the entries."""
+
+    works: Collection[int]
+    entries: Collection[int] = ()
+
+
+_ONLY = "AND number IN (SELECT value FROM json_each(:among))"
+
+
+def count_works_lacking(
+    connection: sqlite3.Connection, language: str, among: Among
+) -> int:
+    """Count those of some works that lack something in a language."""
+    [count] = connection.execute(
+        f"{_FOUND.format(only=_ONLY)} SELECT count(*) FROM lacking",
+        _values_among(connection, language, CanAsk(), among),
+    ).fetchone()
+    return int(count)
+
+
+def add_lacking_to_queue(
+    connection: sqlite3.Connection,
+    language: str,
+    can_ask: CanAsk,
+    among: Among | None,
+    *,
+    place: int,
+    added: int,
+    curators_step: int | None,
+) -> None:
+    """Have the works that lack something wait in the queue as part of the order for
+    their language, each for the first step in which a source can be asked for it. The
+    others wait for the step of the Curator, or for nothing when there is none.
+
+    A work that waits already keeps its place and its step."""
+    only = "" if among is None else _ONLY
+    values = (
+        _values(connection, language, can_ask)
+        if among is None
+        else _values_among(connection, language, can_ask, among)
+    )
+    connection.execute(
+        f"""INSERT INTO translation_queue
+            (work, language, place, added, step, by_curator, in_order)
+        {_FOUND.format(only=only)}
+        SELECT number, :language, :place, :added, coalesce(step, :curators_step),
+            :curators_step IS NOT NULL, 1
+        FROM lacking LEFT JOIN (
+            SELECT number AS asked, min(step) AS step FROM to_ask GROUP BY number
+        ) ON asked = number
+        WHERE coalesce(step, :curators_step) IS NOT NULL
+        ON CONFLICT (work, language) DO UPDATE SET in_order = 1,
+            by_curator = max(by_curator, excluded.by_curator)
+        """,
+        {**values, "place": place, "added": added, "curators_step": curators_step},
+    )
 
 
 def count_lacking(
@@ -229,27 +220,39 @@ def all_to_ask(
 ) -> list[ToAsk]:
     """Return what can be asked for the works that lack a name in a language now, the
     first step of each work first, for all works or among some."""
-    only = (
-        "" if among is None else "AND number IN (SELECT value FROM json_each(:among))"
+    only = "" if among is None else _ONLY
+    values = (
+        _values(connection, language, can_ask)
+        if among is None
+        else _values_among(connection, language, can_ask, Among(among))
     )
-    artists = None if among is None else _artists_of(connection, among)
-    values = _values(connection, language, can_ask, artists)
     rows = connection.execute(
         f"{_FOUND.format(only=only)}"
         " SELECT number, step, link FROM to_ask ORDER BY step, number, link",
-        {**values, "among": json.dumps(among)},
+        values,
     )
     return [ToAsk(*row) for row in rows]
 
 
-def _artists_of(connection: sqlite3.Connection, works: Sequence[int]) -> set[int]:
+def _artists_of(connection: sqlite3.Connection, works: Collection[int]) -> set[int]:
     return {
         artist_id
         for (artist_id,) in connection.execute(
             "SELECT DISTINCT artist_id FROM artworks WHERE artist_id IS NOT NULL"
             " AND number IN (SELECT value FROM json_each(?))",
-            (json.dumps(works),),
+            (json.dumps(list(works)),),
         )
+    }
+
+
+def _values_among(
+    connection: sqlite3.Connection, language: str, can_ask: CanAsk, among: Among
+) -> dict[str, Any]:
+    artists = _artists_of(connection, among.works)
+    return {
+        **_values(connection, language, can_ask, artists),
+        "among": json.dumps(list(among.works)),
+        "entries": json.dumps(list(among.entries)),
     }
 
 
@@ -268,4 +271,5 @@ def _values(
         ),
         "pages": json.dumps(can_ask.pages),
         "by_name": can_ask.by_name,
+        "entries": "[]",
     }

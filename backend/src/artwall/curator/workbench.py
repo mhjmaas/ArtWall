@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.work_reasons import curators_words
 from artwall.catalog.for_curator.known_details import files_told_by
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.names import ProposedKey
 from artwall.core.codes import ToldCode
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice, Situation
@@ -110,6 +111,8 @@ class Workbench:
     # The artists, styles, tags, and collections that it told by themselves, by the IDs
     # of their entries.
     told_entries: set[int] = field(default_factory=set)
+    # What it proposed for the lists and nobody added yet, with the words that tell it.
+    told_proposed: dict[ProposedKey, frozenset[str]] = field(default_factory=dict)
     # Its own words from before that it told, about each work.
     told_words: dict[str, set[str]] = field(default_factory=dict)
     # Whether pictures go to the model.
@@ -156,6 +159,12 @@ class Workbench:
         """Note that the model is to hear of these artists, styles, tags, or
         collections by themselves, whatever works have them."""
         self.told_entries.update(entry_ids)
+
+    def tells_of_proposed(self, told: Mapping[ProposedKey, frozenset[str]]) -> None:
+        """Note that the model is to hear of what the Curator proposed for the lists,
+        with the words that it hears of each."""
+        for key, words in told.items():
+            self.told_proposed[key] = self.told_proposed.get(key, frozenset()) | words
 
     def tells_of_folders(self, folders: Iterable[str]) -> None:
         """Note that the model is to hear of these folders."""

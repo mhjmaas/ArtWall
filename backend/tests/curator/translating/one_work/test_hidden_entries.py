@@ -103,9 +103,9 @@ def test_an_entry_that_only_hidden_works_have_meanwhile(
                 ("Our secret", "corn cart"),
             )
         ]
-    store = harvest.app.state.catalog.translations.by_curator  # type: ignore[attr-defined]
+    store = harvest.app.state.catalog.translations.names  # type: ignore[attr-defined]
     names = Names("nl")
-    task = names_task(names, partial(store.names_lacking_among, "nl", ids))
+    task = names_task(names, partial(store.lacking, "nl", ids))
     script = Script([[("save_names", {"names_given": []})], naming("korenkar")])
     script.hold_before = 0
     scripts.append(script)

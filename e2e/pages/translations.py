@@ -45,6 +45,22 @@ def match_as_before(
         catalog.save_curation(item["id"], Curation("curated", "Found it.", fields))
 
 
+def an_order(language: str = "nl", **told: Any) -> dict[str, Any]:
+    """Return what the page hears of an order, of the Curator unless told otherwise."""
+    return {
+        "language": language,
+        "works": 0,
+        "done": 0,
+        "by_curator": True,
+        "step": "works",
+        "names": 0,
+        "names_done": 0,
+        "waits_for": [],
+        "curator_waits_for": None,
+        **told,
+    }
+
+
 def translations_box(page: Page) -> Locator:
     """Return all that Settings says about translations."""
     return page.locator(".translations")
@@ -61,6 +77,10 @@ def tell_translations(page: Page, **told: Any) -> None:
         "language": "en",
         "is_offered": False,
         "works_lacking": None,
+        "names_lacking": None,
+        "has_model": False,
+        "seconds": None,
+        "can_do_the_rest": False,
         "can_fetch": False,
         "unanswered": [],
         "orders": [],

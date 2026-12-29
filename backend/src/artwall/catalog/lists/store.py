@@ -28,26 +28,28 @@ from artwall.catalog.lists.exceptions import (
 )
 from artwall.catalog.lists.ids import Entry, find_named, find_shown, forget_unlisted
 from artwall.catalog.lists.proposal import (
-    ChosenLists,
     Proposal,
-    Replacement,
     dismiss_proposal,
     keep_proposal,
+    waiting_proposal,
+)
+from artwall.catalog.lists.replacing import (
+    ChosenLists,
+    Replacement,
     plan_replacement,
     replace_lists,
-    waiting_proposal,
 )
 from artwall.catalog.lists.same_names import keep_apart
 from artwall.catalog.lists.shown import ListEntry, read_entries, read_in
 from artwall.catalog.lists.spelling import shown_names
 from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.suggestions import (
-    ProposedLists,
+    ShownSuggestions,
     SuggestedBefore,
     add_suggestion,
     dismiss_suggestion,
+    shown_suggestions,
     suggested_before,
-    waiting_suggestions,
 )
 from artwall.catalog.lists.texts import read_texts
 from artwall.catalog.schema import initialize_database
@@ -242,10 +244,11 @@ class ListStore:
             if not dismiss_suggestion(connection, list_name, name):
                 raise UnknownEntryError(name)
 
-    def suggestions(self) -> ProposedLists:
-        """Return the Curator's suggestions that wait for the user."""
+    def suggestions(self) -> ShownSuggestions:
+        """Return the Curator's suggestions that wait for the user, as they show, each
+        with the name that it had first."""
         with self._connect() as connection:
-            return waiting_suggestions(connection)
+            return shown_suggestions(connection, shown_language(connection))
 
     def suggested_before(self, language: str) -> SuggestedBefore:
         """Return what the Curator has to know that it suggested before, when it writes
@@ -259,29 +262,34 @@ class ListStore:
             dismiss_proposal(connection)
 
     def proposal(self) -> Proposal | None:
-        """Return the proposal that waits for the user, if one does."""
+        """Return the proposal that waits for the user, if one does, as it shows."""
         with self._connect() as connection:
-            return waiting_proposal(connection)
+            waiting = waiting_proposal(connection)
+            return waiting and waiting.shown_in(shown_language(connection))
 
-    def _plan(self, connection: sqlite3.Connection, chosen: ChosenLists) -> Replacement:
+    def _plan(
+        self, connection: sqlite3.Connection, chosen: ChosenLists, page: str | None
+    ) -> Replacement:
         return plan_replacement(
             connection,
             chosen,
             self._works.read(connection),
             count_searches(connection),
+            page,
         )
 
-    def replacement(self, chosen: ChosenLists) -> Replacement:
-        """Return what confirming the Curator's proposal would change."""
+    def replacement(self, chosen: ChosenLists, page: str | None = None) -> Replacement:
+        """Return what confirming the proposal would change. Page is the language in
+        which the user saw it, or else that in which it was made."""
         with self._connect() as connection:
-            return self._plan(connection, chosen)
+            return self._plan(connection, chosen, page)
 
-    def confirm(self, chosen: ChosenLists) -> Lists:
+    def confirm(self, chosen: ChosenLists, page: str | None = None) -> Lists:
         """Replace the lists with what the user chose of the Curator's proposal."""
         with self._connect(write=True) as connection:
             if waiting_proposal(connection) is None:
                 raise NoProposalError
-            replace_lists(connection, self._plan(connection, chosen))
+            replace_lists(connection, self._plan(connection, chosen, page))
             advance_snapshot(connection)
             return self._read(connection)
 

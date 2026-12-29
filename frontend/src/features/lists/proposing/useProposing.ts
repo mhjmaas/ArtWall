@@ -39,9 +39,10 @@ export interface ProposingState {
   stop: () => void;
   /** Go on with the lists as they are, in place of the suggestion. */
   dismiss: () => void;
-  /** A suggestion was added to the lists, so that it no longer waits. */
+  /** A suggestion was added to the lists, by its first name, so that it no longer
+   * waits. */
   added: (list: ListName, name: string) => void;
-  /** Dismiss a suggestion for good. */
+  /** Dismiss a suggestion for good, by its first name. */
   dismissSuggestion: (list: ListName, name: string) => void;
   /** The suggestion was used, so that it no longer waits. */
   used: () => void;
@@ -107,7 +108,9 @@ export function useProposing(): ProposingState {
           ...latest,
           suggestions: {
             ...latest.suggestions,
-            [list]: latest.suggestions[list].filter((one) => one.name !== name),
+            [list]: latest.suggestions[list].filter(
+              (one) => one.first_name !== name,
+            ),
           },
         },
     );

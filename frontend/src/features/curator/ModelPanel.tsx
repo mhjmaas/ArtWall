@@ -13,8 +13,14 @@ import ModelTestResult from "./ModelTestResult";
 import type { CuratorModelState } from "./useCuratorModel";
 import { useModelDraft, type TextField } from "./useModelDraft";
 
+interface ModelPanelProps {
+  state: CuratorModelState;
+  /** What the model can do now that it is connected. */
+  rest?: ReactNode;
+}
+
 /** The settings of the Curator's model, saved as they are made, and its test. */
-export default function ModelPanel({ state }: { state: CuratorModelState }) {
+export default function ModelPanel({ state, rest }: ModelPanelProps) {
   const words = useMessages(messages).model;
   const { model, loadError } = state;
   if (loadError) {
@@ -26,17 +32,17 @@ export default function ModelPanel({ state }: { state: CuratorModelState }) {
   }
   // Keyed, so that the fields start again once the model is removed.
   return (
-    model && <ModelForm key={state.removals} state={state} model={model} />
+    model && (
+      <ModelForm key={state.removals} state={state} model={model} rest={rest} />
+    )
   );
 }
 
 function ModelForm({
   state,
   model,
-}: {
-  state: CuratorModelState;
-  model: CuratorModel;
-}) {
+  rest,
+}: ModelPanelProps & { model: CuratorModel }) {
   const words = useMessages(messages);
   const langOf = useLangOf();
   const shared = useMessages(sharedMessages);
@@ -208,6 +214,7 @@ function ModelForm({
           words.test,
         )}
       />
+      {rest}
       <p className="model-sent">{words.model.sent(model.show_pictures)}</p>
       {(model.address || model.model || model.has_key) && (
         <button type="button" className="text-link" onClick={state.remove}>
