@@ -40,7 +40,7 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
         """Tell every change of the status as it happens, from what it is now."""
         await queue.current()
         return StreamingResponse(
-            events(*queue.subscribe()),
+            events(*queue.telling.subscribe()),
             media_type="text/event-stream",
             headers=EVENT_HEADERS,
         )
@@ -100,13 +100,13 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
     @router.get("/curating")
     def read_works() -> dict[str, Any]:
         """Tell how the Curator does with each work that it curates or did lately."""
-        return queue.works()
+        return queue.telling.works()
 
     @router.get("/curating/events")
     async def follow_works() -> StreamingResponse:
         """Tell every change of how it does with each work."""
         return StreamingResponse(
-            events(*queue.subscribe_works()),
+            events(*queue.telling.subscribe_works()),
             media_type="text/event-stream",
             headers=EVENT_HEADERS,
         )

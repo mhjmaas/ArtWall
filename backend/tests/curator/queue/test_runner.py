@@ -142,7 +142,7 @@ def test_a_failed_try_is_told_with_why_and_that_it_tries_again(tmp_path: Path) -
         await queue.pause()
         curating.gate.set()
         await settled(lambda: queue.status()["state"] == "paused")
-        [label] = queue.works()["works"].values()
+        [label] = queue.telling.works()["works"].values()
         assert (label["running"], label["waiting"]) == (False, True)
         assert label["ended"] == {
             "result": "failed",

@@ -219,7 +219,7 @@ def create_app(
         catalog,
         fetching,
         connected=has_model,
-        curator=queue.translating,
+        curator=queue.telling.translating,
         on_changed=follow_edit,
         on_curators_turn=queue.notice,
     )
