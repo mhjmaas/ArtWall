@@ -167,7 +167,8 @@ class TranslationOrders:
         async with self._halting:
             await self._halt()
             try:
-                await run_in_threadpool(self._store.stop)
+                if await run_in_threadpool(self._store.stop):
+                    await run_in_threadpool(self._on_changed)
             finally:
                 await self.start()
         return await self._told()

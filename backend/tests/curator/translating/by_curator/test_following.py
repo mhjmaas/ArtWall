@@ -3,23 +3,31 @@ translating and curating goes first, and what the Curator did last."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.texts import Text
+from artwall.catalog.queue.entries import Queued
+from artwall.catalog.translating.queue import Translating
 from artwall.core.config import Settings
+from support.client import rescan
 from support.curator_runs import stored
-from support.edit_requests import detail
+from support.edit_requests import detail, save
 from support.fake_wikidata import Wikidata
 from support.following import ended, translating_until
 from support.language_requests import speak
 from support.many_translations import carried_out
+from support.naming import switch_source
+from support.pictures_to_add import mark
 from support.queue_requests import ask as tell_queue
 from support.queue_requests import queue_status, queue_until
 from support.translating import (
     BRIDGE,
     HARVEST,
+    MILL,
     Opened,
     finished,
     held,
@@ -40,6 +48,18 @@ def curate_these(client: TestClient, words: str) -> None:
         json={"parts": ["style"], "again": True, "checked": True},
     )
     assert answer.status_code == 200, answer.text
+
+
+def curated(client: TestClient) -> dict[str, Any]:
+    """Wait until nothing waits to be curated or translated, and return the status."""
+    return queue_until(
+        client,
+        lambda now: (
+            now["translating"] is None
+            and not now["counts"]["waiting"] + len(now["busy"])
+        ),
+        timeout=30,
+    )
 
 
 def test_it_tells_each_step_of_an_order(
@@ -152,13 +172,173 @@ def test_works_that_are_curated_since_take_the_place_of_what_was_translated(
     dutch_wall: TestClient,
 ) -> None:
     carried_out(dutch_wall)
-    assert ended(dutch_wall)["leads"] == "translating"
-    tell_queue(dutch_wall, "pause")
-
+    before = ended(dutch_wall)["translated"]
+    assert before is not None
     curate_these(dutch_wall, "Bridge")
 
+    status = curated(dutch_wall)
+
+    assert (status["leads"], status["translated"]) == ("curating", None)
+
+
+def test_one_that_did_not_have_its_turn_takes_no_place(dutch_wall: TestClient) -> None:
+    carried_out(dutch_wall)
+    before = ended(dutch_wall)["translated"]
+    tell_queue(dutch_wall, "pause")
+    curate_these(dutch_wall, "Bridge")
     status = queue_status(dutch_wall)
     assert (status["leads"], status["translated"]) == ("curating", None)
+
+    # Nobody is to look at it after all.
+    save(dutch_wall, {"title": "De brug"}, BRIDGE)
+    tell_queue(dutch_wall, "continue")
+
+    status = queue_until(dutch_wall, lambda now: now["translated"] is not None)
+    assert status["translated"] == before
+
+
+def test_art_that_waited_as_an_order_ended_leaves_it_told(
+    dutch_wall: TestClient, opened: Opened
+) -> None:
+    """Also when it came in while the order ran, and after a restart."""
+    tell_queue(dutch_wall, "pause")
+    order(dutch_wall)
+    translating_until(dutch_wall, lambda now: now["step"] == "names")
+    curate_these(dutch_wall, "Quay")
+    tell_queue(dutch_wall, "continue")
+
+    status = curated(dutch_wall)
+
+    assert (status["leads"], status["translated"]["works"]) == ("translating", 3)
+    dutch_wall.__exit__(None, None, None)
+    with opened() as client:
+        assert queue_status(client)["translated"] == status["translated"]
+
+
+def test_only_works_that_got_something_count_as_translated(
+    before: TestClient, translator: Translator
+) -> None:
+    """Of the three, one is hidden, and one is gone before its turn."""
+    speak(before, "nl")
+    switch_source(before, "Wikidata", on=False)
+    tell_queue(before, "pause")
+    order(before)
+    translating_until(before, lambda now: now["step"] == "names")
+    works = {one: detail(before, one)["id"] for one in (MILL, BRIDGE)}
+    hidden = before.patch(f"/api/art/{works[MILL]}", json={"kind": "other"})
+    assert hidden.status_code == 200, hidden.text
+    (before.app.state.settings.art_root / BRIDGE).unlink()  # type: ignore[attr-defined]
+    rescan(before)
+    tell_queue(before, "continue")
+
+    status = ended(before)
+
+    assert status["translated"]["works"] == 1
+
+
+def test_an_order_of_which_nothing_was_left_translated_nothing(
+    before: TestClient, translator: Translator
+) -> None:
+    """The tag of the user is no secret, and the model does not give it a name."""
+    translator.refuses = {"Swell"}
+    speak(before, "nl")
+    switch_source(before, "Wikidata", on=False)
+    tell_queue(before, "pause")
+    order(before)
+    translating_until(before, lambda now: now["step"] == "names")
+    mark(before, "Art", "other")
+    tell_queue(before, "continue")
+
+    status = ended(before)
+
+    assert status["leads"] == "translating"
+    assert (status["translated"]["works"], status["translated"]["names"]) == (0, 0)
+
+
+def test_after_stopping_it_finishes_what_it_was_at(
+    dutch_wall: TestClient, translator: Translator
+) -> None:
+    translator.holds = lambda asked: asked.about == WHOLE
+    order(dutch_wall)
+    assert translator.held.wait(10)
+
+    stop(dutch_wall)
+
+    status = tell_queue(dutch_wall, "try-again")
+    assert (status["state"], status["leads"]) == ("working", "translating")
+    now = status["translating"]
+    assert (now["language"], now["is_order"], now["to_do"]) == ("nl", False, 0)
+    assert all(one["is_translation"] for one in status["busy"])
+    translator.gate.set()
+    status = queue_until(dutch_wall, lambda now: not now["busy"])
+    assert (status["leads"], status["translating"]) == ("curating", None)
+    assert status["translated"] is None
+
+
+@pytest.mark.parametrize("how", ["paused", "lost"])
+def test_that_it_stands_still_matters_more_than_what_is_done(
+    dutch_wall: TestClient, translator: Translator, how: str
+) -> None:
+    """Also when that began during the last work."""
+    if how == "paused":
+        translator.holds = lambda asked: asked.about == WHOLE
+        order(dutch_wall)
+        assert translator.held.wait(10)
+        translating_until(dutch_wall, lambda now: now["step"] == "works")
+        tell_queue(dutch_wall, "pause")
+        translator.gate.set()
+    else:
+        translator.is_silent = True
+        order(dutch_wall)
+    status = queue_until(dutch_wall, lambda now: now["state"] == how)
+
+    assert (status["leads"], status["translated"]) == ("translating", None)
+
+
+def test_a_pause_after_an_order_is_told_as_any_other(dutch_wall: TestClient) -> None:
+    carried_out(dutch_wall)
+    told = ended(dutch_wall)["translated"]
+
+    status = tell_queue(dutch_wall, "pause")
+
+    assert (status["state"], status["leads"]) == ("paused", "curating")
+    assert status["translated"] is None
+    assert tell_queue(dutch_wall, "continue")["translated"] == told
+
+
+@pytest.mark.parametrize("chosen", [None, "before", "after"])
+@pytest.mark.parametrize("asked", [False, True])
+@pytest.mark.parametrize("step", ["names", "works"])
+def test_what_is_told_of_first_is_what_is_taken_next(
+    dutch_wall: TestClient, chosen: str | None, asked: bool, step: str
+) -> None:
+    """But for one work for which a user asked, which is done soon."""
+    tell_queue(dutch_wall, "pause")
+    if chosen == "before":
+        curate_these(dutch_wall, "Quay")
+    order(dutch_wall)
+    if chosen == "after":
+        curate_these(dutch_wall, "Quay")
+    if asked:
+        ask_for_work(dutch_wall, MILL)
+    translating_until(dutch_wall, lambda now: now["step"] == "names")
+    catalog = dutch_wall.app.state.catalog  # type: ignore[attr-defined]
+    if step == "works":
+        with catalog.connect() as connection:
+            connection.execute("UPDATE names_to_translate SET is_done = 1")
+    leads = catalog.queue.progress().following.leads
+
+    taken = catalog.queue.take(10)
+
+    mill = detail(dutch_wall, MILL)["id"]
+    first = next(
+        one
+        for one in taken
+        if not (asked and isinstance(one, Translating) and one.artwork_id == mill)
+    )
+    assert leads == ("curating" if isinstance(first, Queued) else "translating")
+    # What is busy leads as long as it is.
+    assert catalog.queue.progress().following.leads == leads
 
 
 def test_orders_for_two_languages_are_told_in_their_order(

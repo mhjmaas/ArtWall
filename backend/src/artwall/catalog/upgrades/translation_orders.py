@@ -117,12 +117,22 @@ CREATE TABLE untranslated_names (
     PRIMARY KEY (language, source, list_name, entry_id, name_key)
 ) WITHOUT ROWID;
 INSERT INTO untranslated_names SELECT language, source, list_name, entry_id, name_key
-    FROM names_to_translate WHERE NOT is_done AND tries >= 3"""
+    FROM names_to_translate WHERE NOT is_done AND tries >= 3;
+INSERT INTO untranslated_works SELECT work, language FROM translation_queue
+    WHERE by_curator AND step = 20 AND tries >= 3;
+ALTER TABLE curator_queue ADD COLUMN after_order INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE names_unanswered ADD COLUMN asked_again INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE names_to_translate ADD COLUMN has_gained INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE translation_queue ADD COLUMN has_gained INTEGER NOT NULL DEFAULT 0;
+UPDATE names_to_translate SET has_gained = is_done;
+UPDATE translation_queue SET has_gained = 1
+    WHERE by_curator AND step = 20 AND tries < 3"""
 
 
 def keep_what_came_of_orders(connection: sqlite3.Connection) -> None:
-    """Nothing kept which works failed before, and of an order that still runs, nobody
-    knows when it was asked for. The names that failed in it are known."""
+    """Of an order that still runs, the works and names that failed are known, and the
+    others that are done count as translated. Nobody knows when it was asked for, or what
+    failed in an earlier one."""
     connection.execute("ALTER TABLE translation_orders ADD COLUMN started REAL")
     for statement in _WHAT_CAME.split(";"):
         connection.execute(statement)

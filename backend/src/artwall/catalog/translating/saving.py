@@ -13,13 +13,16 @@ from artwall.artworks.artists.one_artist import is_users
 from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin, is_a_source
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.texts import Texts
 from artwall.artworks.work_texts import texts_of
 from artwall.catalog.lists.artists.one_artist import settle_artist
 from artwall.catalog.lists.texts import read_texts
 from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.saving.settled import Settled, with_settled_titles
 from artwall.catalog.translating.asked import note_artist_asked, note_asked
+from artwall.catalog.translating.gained import entries_gained, works_gained
 from artwall.catalog.translating.lacking import CAN_BE_TRANSLATED
+from artwall.catalog.translating.unanswered import note_answered
 from artwall.core.busy_database import can_pass
 from artwall.languages.offered import NOT_KNOWN, OFFERED
 
@@ -109,12 +112,16 @@ def _save_names(connection: sqlite3.Connection, found: FoundNames) -> bool:
     changed = record != before
     if changed:
         update_record(connection, record)
+        for language in _changed_in(
+            texts_of(before, "title"), texts_of(record, "title")
+        ):
+            works_gained(connection, [found.work], language)
     if told := found.artist(before):
         changed |= _keep_artist(connection, row, record, told)
     if found.is_all:
         pages = (found.link, *found.also_read)
         note_asked(connection, found.work, pages, OFFERED)
-        _note_answered(connection, found.work)
+        note_answered(connection, found.work)
     return changed
 
 
@@ -154,8 +161,13 @@ def _keep_artist(
         # From before Artwall kept languages. It goes on to show in each of them.
         return False
     settle_artist(connection, record.id, record.artist, told)
-    return read_texts(connection, [artist_id]).get(artist_id) != before
+    after = read_texts(connection, [artist_id]).get(artist_id)
+    if after is not None:
+        for language in _changed_in(before.names, after.names):
+            entries_gained(connection, [artist_id], language)
+    return after != before
 
 
-def _note_answered(connection: sqlite3.Connection, work: int) -> None:
-    connection.execute("DELETE FROM names_unanswered WHERE work = ?", (work,))
+def _changed_in(before: Texts, after: Texts) -> set[str]:
+    """Return the languages in which a source gave another text."""
+    return {one for one in OFFERED if after.get(one) != before.get(one)}

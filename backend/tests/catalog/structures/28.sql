@@ -40,8 +40,8 @@ CREATE TABLE artwork_files (
 INSERT INTO "artwork_files" VALUES('sha256:af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe','Sky.png','af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe',76,1798409477.5074101,0,NULL,0);
 INSERT INTO "artwork_files" VALUES('sha256:eae83205a4258b5d1087c47606acd51be533eb627a38b28f55496e37f3f30231','Holland/Sea.png','eae83205a4258b5d1087c47606acd51be533eb627a38b28f55496e37f3f30231',76,1798409477.5072637,0,'art',1);
 INSERT INTO "artwork_files" VALUES('sha256:4219dae5055f508173a48a7d3457fc4c574d623e9e8e2e54d8f7f8ea7052fd13','Holland/Trees.png','4219dae5055f508173a48a7d3457fc4c574d623e9e8e2e54d8f7f8ea7052fd13',76,1798409477.5073376,0,'art',2);
-INSERT INTO "artwork_files" VALUES('sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0',76,1798518947.8414886,1,NULL,0);
-INSERT INTO "artwork_files" VALUES('sha256:af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe','Lent out/Sky.png','af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe',76,1798518947.8413155,1,NULL,0);
+INSERT INTO "artwork_files" VALUES('sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0',76,1798531435.2539589,1,NULL,0);
+INSERT INTO "artwork_files" VALUES('sha256:af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe','Lent out/Sky.png','af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe',76,1798531435.2538045,1,NULL,0);
 CREATE TABLE artwork_texts (
     work INTEGER NOT NULL,
     -- "title", "description", or "notes", which are the Curator's.
@@ -132,7 +132,7 @@ CREATE TABLE catalog_commit (
     committed_at REAL NOT NULL,
     count INTEGER NOT NULL
 );
-INSERT INTO "catalog_commit" VALUES(1798518948.0224168,3);
+INSERT INTO "catalog_commit" VALUES(1798531435.4177139,3);
 CREATE TABLE curator_queue (
     artwork_id TEXT PRIMARY KEY,
     -- 0 for works that a user asked to curate again, 1 for works that a user
@@ -147,9 +147,12 @@ CREATE TABLE curator_queue (
     choices TEXT,
     -- The curation status that the work had before it waited, which it keeps
     -- when a new run finds no match.
-    earlier TEXT NOT NULL DEFAULT 'not-curated'
+    earlier TEXT NOT NULL DEFAULT 'not-curated',
+    -- It was added after the last order for translations was done. Once it has its turn,
+    -- that order is not what the Curator did last any more.
+    after_order INTEGER NOT NULL DEFAULT 1
 );
-INSERT INTO "curator_queue" VALUES('sha256:4219dae5055f508173a48a7d3457fc4c574d623e9e8e2e54d8f7f8ea7052fd13',0,1,0,0,NULL,'curated');
+INSERT INTO "curator_queue" VALUES('sha256:4219dae5055f508173a48a7d3457fc4c574d623e9e8e2e54d8f7f8ea7052fd13',0,1,0,0,NULL,'curated',1);
 CREATE TABLE curator_run (
     one INTEGER PRIMARY KEY CHECK (one = 1),
     started INTEGER NOT NULL,
@@ -168,21 +171,22 @@ CREATE TABLE earlier_names (
     PRIMARY KEY (list_name, name_key)
 );
 INSERT INTO "earlier_names" VALUES('tag','evening',84);
-INSERT INTO "earlier_names" VALUES('tag','nacht',84);
 INSERT INTO "earlier_names" VALUES('tag','night',84);
-INSERT INTO "earlier_names" VALUES('tag','sneeuw',NULL);
+INSERT INTO "earlier_names" VALUES('tag','nacht',84);
 INSERT INTO "earlier_names" VALUES('tag','snow',NULL);
+INSERT INTO "earlier_names" VALUES('tag','sneeuw',NULL);
 INSERT INTO "earlier_names" VALUES('collection','old name',107);
 INSERT INTO "earlier_names" VALUES('style','cubism',NULL);
 INSERT INTO "earlier_names" VALUES('style','kubisme',NULL);
 CREATE TABLE ended_orders (
     language TEXT PRIMARY KEY,
-    -- How many works and names it translated.
+    -- How many works and names got something from it, without those that failed.
     works INTEGER NOT NULL,
     names INTEGER NOT NULL,
     -- How long it took, or NULL when nobody knows.
     seconds REAL,
-    -- It is what the Curator did last: nothing was curated or translated since.
+    -- It is what the page tells of once nothing waits: no work had its turn since that
+    -- was added to be curated after it. One work translated on its page changes nothing.
     is_latest INTEGER NOT NULL
 ) WITHOUT ROWID;
 INSERT INTO "ended_orders" VALUES('en',2,1,90.0,0);
@@ -851,7 +855,7 @@ CREATE TABLE missing_artworks (
     -- The files whose names told the title, the artist, or the year, as a JSON object.
     names_read TEXT NOT NULL DEFAULT '{}'
 );
-INSERT INTO "missing_artworks" VALUES(4,'sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png',NULL,1,4,4,NULL,'PNG',76,1798518947.8414886,0,'no-year','moon','',105,NULL,'other','checked-by-you',0,'other','{"fields": {"artist": {"type": "user"}}}','[]','[]','[]','{"title": "Lent out/Moon.png"}');
+INSERT INTO "missing_artworks" VALUES(4,'sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png',NULL,1,4,4,NULL,'PNG',76,1798531435.2539589,0,'no-year','moon','',105,NULL,'other','checked-by-you',0,'other','{"fields": {"artist": {"type": "user"}}}','[]','[]','[]','{"title": "Lent out/Moon.png"}');
 CREATE TABLE names_asked (
     work INTEGER NOT NULL,
     link TEXT NOT NULL,
@@ -878,16 +882,19 @@ CREATE TABLE names_to_translate (
     busy INTEGER NOT NULL DEFAULT 0,
     -- As in translation_queue.
     put_off INTEGER NOT NULL DEFAULT 0,
+    has_gained INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (language, source, list_name, entry_id, name_key)
 ) WITHOUT ROWID;
-INSERT INTO "names_to_translate" VALUES('nl','suggestion','tag',0,'waves',1,0,0,0,0);
+INSERT INTO "names_to_translate" VALUES('nl','suggestion','tag',0,'waves',1,0,0,0,0,0);
 CREATE TABLE names_unanswered (
     work INTEGER NOT NULL,
     language TEXT NOT NULL,
     source TEXT NOT NULL,
+    -- It is asked again, so nobody is told, and only stopping that brings it back.
+    asked_again INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (work, language)
 ) WITHOUT ROWID;
-INSERT INTO "names_unanswered" VALUES(2,'nl','Wikidata');
+INSERT INTO "names_unanswered" VALUES(2,'nl','Wikidata',0);
 CREATE TABLE saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',
@@ -950,9 +957,11 @@ CREATE TABLE translation_queue (
     -- How often the model did not answer about it. The others go first then, or one
     -- work that a model always breaks on would hold up all of them.
     put_off INTEGER NOT NULL DEFAULT 0,
+    -- It got a text or a name from this order.
+    has_gained INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (work, language)
 ) WITHOUT ROWID;
-INSERT INTO "translation_queue" VALUES(2,'nl',1,1,0,0,1,1,0,0);
+INSERT INTO "translation_queue" VALUES(2,'nl',1,1,0,0,1,1,0,0,0);
 CREATE TABLE untranslated_names (
     language TEXT NOT NULL,
     source TEXT NOT NULL,

@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from artwall.artworks.record import CurationStatus
 from artwall.catalog.queue.places import PLACES, REST, Place, next_added
 from artwall.catalog.saving.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
-from artwall.catalog.translating.ended import curates_since
 from artwall.catalog.translating.queue import leave_when_no_art
 
 # A work has a value that came from a source. The Curator left none on a work that it did
@@ -81,7 +80,8 @@ def add(
             # A user who asks again gets three new tries.
             connection.execute(
                 "UPDATE curator_queue SET place = ?, added = ?, choices = ?,"
-                " tries = CASE WHEN ? THEN 0 ELSE tries END WHERE artwork_id = ?",
+                " tries = CASE WHEN ? THEN 0 ELSE tries END, after_order = 1"
+                " WHERE artwork_id = ?",
                 (
                     rank if moves else stored["place"],
                     added if moves else stored["added"],
@@ -95,8 +95,6 @@ def add(
             (artwork_id,),
         )
         count += 1
-    if count:
-        curates_since(connection)
     return count
 
 
@@ -124,8 +122,6 @@ def add_not_curated(connection: sqlite3.Connection) -> int:
         "UPDATE artworks SET curation_status = 'waiting'"
         " WHERE id IN (SELECT artwork_id FROM curator_queue)"
     )
-    if cursor.rowcount:
-        curates_since(connection)
     return cursor.rowcount
 
 
@@ -186,7 +182,8 @@ def copy_entries(
     of, each after that one."""
     connection.executemany(
         "INSERT OR REPLACE INTO curator_queue (artwork_id, place, added, choices,"
-        " earlier) SELECT ?, place, added, choices, earlier FROM curator_queue"
+        " earlier, after_order)"
+        " SELECT ?, place, added, choices, earlier, after_order FROM curator_queue"
         " WHERE artwork_id = ?",
         [(new, old) for old, new in copied],
     )

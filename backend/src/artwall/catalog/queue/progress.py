@@ -8,11 +8,10 @@ from dataclasses import dataclass, field
 from typing import get_args
 
 from artwall.artworks.record import CurationStatus
-from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.queue.following import NOTHING, Following, read_following
-from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.names_queue import count_names
 from artwall.catalog.translating.queue import count_waiting
+from artwall.catalog.translating.untranslated import Untranslated
 
 
 @dataclass(frozen=True)
@@ -50,7 +49,7 @@ class QueueProgress:
 
 def read_progress(
     connection: sqlite3.Connection,
-    hidden: SnapshotCache[HiddenNames],
+    untranslated: tuple[Untranslated, ...],
     leave_out: Collection[str] = (),
 ) -> QueueProgress:
     """Count the art by status, in one pass, and read how the queue runs, while some of
@@ -71,5 +70,5 @@ def read_progress(
         more=counts["not-curated"],
         to_translate=count_waiting(connection),
         names_to_translate=count_names(connection),
-        following=read_following(connection, hidden, leave_out),
+        following=read_following(connection, untranslated, leave_out),
     )

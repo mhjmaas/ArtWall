@@ -4,7 +4,6 @@ before them in names_queue.py."""
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import time
 from collections.abc import Collection
@@ -16,10 +15,7 @@ from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.translating import names_queue
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.ended import forget_ended, keep_ended
-from artwall.catalog.translating.failed import (
-    forget_failed_names,
-    forget_failed_works,
-)
+from artwall.catalog.translating.failed import failed_works
 from artwall.catalog.translating.lacking import (
     Among,
     add_lacking_to_queue,
@@ -33,6 +29,10 @@ from artwall.catalog.translating.queue import (
     DONE_STEP,
     count_in_order,
     languages_fetching,
+)
+from artwall.catalog.translating.unanswered import (
+    ask_unanswered_again,
+    tell_unanswered_again,
 )
 
 
@@ -76,7 +76,7 @@ def order(connection: sqlite3.Connection, language: str, can_ask: CanAsk) -> Non
         by_curator=False,
     )
     _count_in(connection, language, added, before, by_curator=False)
-    connection.execute("DELETE FROM names_unanswered WHERE language = ?", (language,))
+    ask_unanswered_again(connection, language)
     connection.execute(
         "INSERT OR IGNORE INTO languages_only_fetched VALUES (?)", (language,)
     )
@@ -93,9 +93,10 @@ def order_from_curator(
     some, with the names that go before them. What is lacking joins an order that is
     there, and the works and names that wait already keep their place.
 
-    What an earlier order could not do is told no more, as far as it is asked for again.
-    When that goes for any work, there is a new snapshot, as the wall can show those.
-    Return whether there is."""
+    What an earlier order could not do is not told while it waits. When that goes for
+    any work, there is a new snapshot, as the wall can show those. Return whether there
+    is."""
+    failed = failed_works(connection, language)
     added = next_added(connection, CHOSEN)
     before = _in_order(connection, language)
     add_lacking_to_queue(
@@ -112,26 +113,16 @@ def order_from_curator(
     if _left(connection, language) == (0, 0):
         return False
     _count_in(connection, language, added, before, by_curator=True)
-    forget_ended(connection, language)
-    works = None if among is None else among.works
-    has_forgotten = forget_failed_works(connection, language, works)
-    if has_forgotten:
-        advance_snapshot(connection)
+    ask_unanswered_again(connection, language, None if among is None else among.works)
     if among is None:
-        forget_failed_names(connection, language)
+        forget_ended(connection, language)
         connection.execute(
             "DELETE FROM languages_only_fetched WHERE language = ?", (language,)
         )
-        connection.execute(
-            "DELETE FROM names_unanswered WHERE language = ?", (language,)
-        )
-        return has_forgotten
-    connection.execute(
-        "DELETE FROM names_unanswered WHERE language = ?"
-        " AND work IN (SELECT value FROM json_each(?))",
-        (language, json.dumps(list(among.works))),
-    )
-    return has_forgotten
+    has_new = failed_works(connection, language) != failed
+    if has_new:
+        advance_snapshot(connection)
+    return has_new
 
 
 def _in_order(connection: sqlite3.Connection, language: str) -> tuple[int, int]:
@@ -195,19 +186,27 @@ def order_work(
             asked[0].step if asked else CURATORS_STEP,
         ),
     )
-    connection.execute(
-        "DELETE FROM names_unanswered WHERE work = ? AND language = ?",
-        (work, language),
-    )
-    forget_failed_works(connection, language, [work])
+    ask_unanswered_again(connection, language, [work])
 
 
-def stop(connection: sqlite3.Connection) -> None:
-    """Forget every order, and every work that waits. What was found stays, and so does
-    what is known to have failed."""
+def stop(connection: sqlite3.Connection) -> bool:
+    """Forget every order, and every work that waits. What was found stays, and what
+    failed before and waited for another try is told again. When that goes for any work,
+    there is a new snapshot. Return whether there is."""
+    failed = _failed_works(connection)
     connection.execute("DELETE FROM translation_queue")
     connection.execute("DELETE FROM names_to_translate")
     connection.execute("DELETE FROM translation_orders")
+    tell_unanswered_again(connection)
+    has_new = _failed_works(connection) != failed
+    if has_new:
+        advance_snapshot(connection)
+    return has_new
+
+
+def _failed_works(connection: sqlite3.Connection) -> dict[str, list[int]]:
+    languages = connection.execute("SELECT DISTINCT language FROM untranslated_works")
+    return {one: failed_works(connection, one) for (one,) in languages.fetchall()}
 
 
 def end_orders(connection: sqlite3.Connection) -> None:
@@ -227,6 +226,10 @@ def end_orders(connection: sqlite3.Connection) -> None:
     # What is still there of them is done. Others can wait beside an order.
     connection.executemany(
         "DELETE FROM translation_queue WHERE language = ? AND in_order", ended
+    )
+    # Those that a source was not asked for after all, such as one that is off.
+    connection.executemany(
+        "DELETE FROM names_unanswered WHERE language = ? AND asked_again", ended
     )
 
 

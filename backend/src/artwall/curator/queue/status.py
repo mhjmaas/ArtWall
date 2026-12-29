@@ -3,11 +3,11 @@ the works that it curates or translates now and did last."""
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from typing import Any, Literal
 
-from artwall.catalog.queue.following import Following, Task
+from artwall.catalog.queue.following import Following, OrderNow, Task
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.catalog.translating.untranslated import Untranslated
 from artwall.curator.queue.finished import finished_work
@@ -32,6 +32,24 @@ def _state(progress: QueueProgress, now: Now, *, has_model: bool) -> State:
     if busy or progress.waiting or progress.following.now:
         return "working"
     return "done" if progress.started else "not-started"
+
+
+def _leading(progress: QueueProgress, now: Now, state: State) -> Following:
+    """Return what is told of translating, as the page, the ledge, and the menu say
+    it."""
+    following = progress.following
+    if following.now is not None:
+        return following
+    if now.translating and not progress.waiting:
+        # Stopped, or taken out in another way, while it was busy with this.
+        [language, *_] = [one.language for one in now.translating]
+        return replace(
+            following, leads="translating", now=OrderNow(language, None, 0), ended=None
+        )
+    if state in ("done", "not-started"):
+        return following
+    # That it is paused, or has no answer, matters more than what it did last.
+    return replace(following, leads="curating", ended=None)
 
 
 def _busy_work(work: Busy) -> dict[str, Any]:
@@ -72,12 +90,14 @@ def _translating(
     return {
         "language": now.language,
         "step": "works" if order is None else order.step,
-        # Without an order, only works for which a user asked on their pages wait.
+        # Without an order, only works for which a user asked on their pages wait, or
+        # nothing does, while it finishes what it was at when all of it was stopped.
         "is_order": order is not None,
         "works": 0 if order is None else order.works,
         "done": 0 if order is None else order.done,
         "to_do": now.to_do,
         "failed": now.failed,
+        "without_title": now.without_title,
         "names": 0 if order is None else order.names,
         "names_done": 0 if order is None else order.names_done,
         "seconds_left": round(seconds_a_work * now.to_do)
@@ -102,7 +122,14 @@ def _untranslated(one: Untranslated) -> dict[str, Any]:
         "language": one.language,
         "works": len(one.works),
         "names": one.names,
-        "unanswered": [asdict(silent) for silent in one.unanswered],
+        "unanswered": [
+            {
+                "source": silent.source,
+                "works": len(silent.works),
+                "titles": len(silent.titles),
+            }
+            for silent in one.unanswered
+        ],
     }
 
 
@@ -115,7 +142,7 @@ def queue_status(
 ) -> dict[str, Any]:
     """Tell how far the queue is, and what the Curator does now."""
     state = _state(progress, now, has_model=has_model)
-    following = progress.following
+    following = _leading(progress, now, state)
     each, retry_in = now.pace.seconds_a_work(), now.model_wait.seconds_left()
     left = None
     if state == "working" and each is not None:

@@ -220,11 +220,13 @@ class TranslationStore:
         ]
         return among_with_names(connection, language, works)
 
-    def stop(self) -> None:
-        """Forget every order. What was found stays."""
+    def stop(self) -> bool:
+        """Forget every order. What was found stays. Return whether there is a new
+        snapshot, likewise."""
         with self._writing() as connection:
-            orders.stop(connection)
+            has_new = orders.stop(connection)
         self._changes += 1
+        return has_new
 
     def has_orders(self) -> bool:
         """Tell whether any order is not done, or any work waits for a source."""

@@ -16,7 +16,7 @@ from typing import Any, NamedTuple, get_args
 from artwall.artworks.record import WorkPart
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking_artists import lacking_artists
-from artwall.catalog.translating.queue import DONE_STEP
+from artwall.catalog.translating.steps import DONE_STEP
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 CAN_BE_TRANSLATED = (
@@ -186,6 +186,7 @@ def count_lacking(
         ) ON asked = number
         LEFT JOIN names_unanswered AS silent
             ON silent.work = number AND silent.language = :language
+            AND NOT asked_again
             AND (lacks_title OR lacks_artist)
         GROUP BY source
         """,

@@ -3,6 +3,7 @@ before its works, in SQL that runs in the caller's transaction."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple
@@ -10,15 +11,17 @@ from typing import NamedTuple
 from artwall.catalog.queue.places import CHOSEN
 from artwall.catalog.translating.failed import forget_failed_names, note_failed_names
 from artwall.catalog.translating.named import EntryKey, key_from, stored_key
+from artwall.catalog.translating.steps import MOST_TRIES, NAME_WAITS
 
-MOST_TRIES = 3
 _AT_ONCE = {"artist": 50, "entry": 20, "suggestion": 15, "proposal": 15}
 """How many the Curator gets in one task: artists have only their names, entries a
 sentence too, and what is proposed also a reason."""
 _FEWER_EACH_TRY = 5
 """So many times fewer it gets of those that failed before, so that one that never works
 costs the others nothing."""
-_WAITS = f"NOT is_done AND tries < {MOST_TRIES}"
+_READY = f"{NAME_WAITS} AND language NOT IN (SELECT value FROM json_each(:fetching))"
+"""The names whose turn it can be, once the sources were asked for the works of their
+order."""
 _IS_ONE = (
     "language = ? AND source = ? AND list_name = ? AND entry_id = ? AND name_key = ?"
 )
@@ -50,14 +53,12 @@ def add_names(
 ) -> None:
     """Have names wait, those that are done or given up too. One that waits already
     keeps its place and its tries."""
-    names = tuple(names)
-    forget_failed_names(connection, language, names)
     connection.executemany(
         "INSERT INTO names_to_translate"
         " (language, source, list_name, entry_id, name_key, added)"
         " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE"
         " SET is_done = 0, tries = 0, put_off = 0, added = excluded.added"
-        f" WHERE NOT ({_WAITS})",
+        f" WHERE NOT ({NAME_WAITS})",
         [(language, *stored_key(key), added) for key in names],
     )
 
@@ -68,20 +69,19 @@ def next_names(
     """Return the names that go first, without those in a language in which the sources
     are still asked for the works of the order. Those with as many tries go together,
     and artists go first."""
-    left_out = set(fetching)
-    groups = connection.execute(
-        "SELECT DISTINCT added, language, put_off, tries, source,"
+    first = connection.execute(
+        "SELECT added, language, put_off, tries, source,"
         " list_name = 'artist' AS is_artist FROM names_to_translate"
-        f" WHERE NOT busy AND {_WAITS}"
-        " ORDER BY added, language, put_off, tries, is_artist DESC, source"
-    )
-    first = next((one for one in groups if one["language"] not in left_out), None)
+        f" WHERE NOT busy AND {_READY}"
+        " ORDER BY added, language, put_off, tries, is_artist DESC, source LIMIT 1",
+        {"fetching": json.dumps(list(fetching))},
+    ).fetchone()
     if first is None:
         return None
     most = _AT_ONCE["artist" if first["is_artist"] else first["source"]]
     rows = connection.execute(
         "SELECT source, list_name, entry_id, name_key FROM names_to_translate"
-        f" WHERE NOT busy AND {_WAITS}"
+        f" WHERE NOT busy AND {NAME_WAITS}"
         " AND added = :added AND language = :language AND tries = :tries"
         " AND put_off = :put_off"
         " AND source = :source AND (list_name = 'artist') = :is_artist"
@@ -98,12 +98,11 @@ def next_names(
 def first_added(connection: sqlite3.Connection, fetching: Iterable[str]) -> int | None:
     """Return when the names that go first were added, busy ones too, without those in a
     language in which the sources are still asked."""
-    left_out = set(fetching)
-    rows = connection.execute(
-        f"SELECT added, language FROM names_to_translate WHERE {_WAITS}"
-        " GROUP BY added, language ORDER BY added"
-    )
-    return next((added for added, one in rows if one not in left_out), None)
+    added: int | None = connection.execute(
+        f"SELECT min(added) FROM names_to_translate WHERE {_READY}",
+        {"fetching": json.dumps(list(fetching))},
+    ).fetchone()[0]
+    return added
 
 
 def mark_names_busy(connection: sqlite3.Connection, names: TranslatingNames) -> None:
@@ -132,6 +131,7 @@ def settle_names(
     that failed for the last time are kept beyond it."""
     done = [one for one in names.keys if one not in set(left)]
     _update(connection, names.language, done, "busy = 0, is_done = 1")
+    forget_failed_names(connection, names.language, done)
     _update(connection, names.language, left, "busy = 0, tries = tries + 1")
     now_failed = given_up(connection, names.language)
     note_failed_names(
@@ -156,7 +156,7 @@ def languages_with_names(connection: sqlite3.Connection) -> set[str]:
         language
         for (language,) in connection.execute(
             "SELECT DISTINCT language FROM names_to_translate"
-            f" WHERE {_WAITS} AND put_off = 0"
+            f" WHERE {NAME_WAITS} AND put_off = 0"
         )
     }
 
@@ -165,7 +165,7 @@ def any_waits(connection: sqlite3.Connection, names: TranslatingNames) -> bool:
     """Tell whether any of these names waits still."""
     return any(
         connection.execute(
-            f"SELECT 1 FROM names_to_translate WHERE {_WAITS} AND {_IS_ONE}",
+            f"SELECT 1 FROM names_to_translate WHERE {NAME_WAITS} AND {_IS_ONE}",
             (names.language, *stored_key(key)),
         ).fetchone()
         for key in names.keys
@@ -175,7 +175,7 @@ def any_waits(connection: sqlite3.Connection, names: TranslatingNames) -> bool:
 def count_names(connection: sqlite3.Connection, language: str | None = None) -> int:
     """Count the names that wait in a language, or in all of them."""
     count: int = connection.execute(
-        f"SELECT count(*) FROM names_to_translate WHERE {_WAITS}"
+        f"SELECT count(*) FROM names_to_translate WHERE {NAME_WAITS}"
         " AND (:language IS NULL OR language = :language)",
         {"language": language},
     ).fetchone()[0]

@@ -6,13 +6,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.queue.places import CHOSEN, FIRST
-from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.ended import EndedOrder, latest_ended
 from artwall.catalog.translating.names_queue import (
@@ -21,14 +19,13 @@ from artwall.catalog.translating.names_queue import (
 )
 from artwall.catalog.translating.orders import Order, read_orders
 from artwall.catalog.translating.queue import (
-    count_done_among,
+    count_among,
     first_to_translate,
     languages_fetching,
     languages_waiting,
 )
 from artwall.catalog.translating.untranslated import (
     Untranslated,
-    read_untranslated,
 )
 
 Task = Literal["curating", "translating"]
@@ -44,8 +41,11 @@ class OrderNow:
     """None for such works."""
     to_do: int
     """The works that wait, or that it translates now."""
-    failed: int
-    """The works of the order that could not be translated."""
+    failed: int = 0
+    """The works of the order that could not be translated. Those of an earlier one that
+    are not in it are told of once it is done."""
+    without_title: int = 0
+    """Those of the order for which a source did not answer about their title."""
 
 
 @dataclass(frozen=True)
@@ -70,46 +70,47 @@ NOTHING = Following()
 
 def read_following(
     connection: sqlite3.Connection,
-    hidden: SnapshotCache[HiddenNames],
+    untranslated: tuple[Untranslated, ...],
     leave_out: Collection[str] = (),
 ) -> Following:
-    """Return what is to be told, while some works that are to be curated wait for
-    something else."""
-    untranslated = read_untranslated(connection, hidden)
-    # An order that only asks the sources is none of the Curator.
-    # What waits for a source that is off is told in Settings.
+    """Return what is to be told, with what did not work, while some works that are to be
+    curated wait for something else."""
+    # What waits for a source that is off is told in Settings, and an order that only
+    # asks the sources is none of the Curator.
     can_ask = CanAsk(is_known=False)
     orders = [one for one in read_orders(connection, can_ask) if one.by_curator]
-    failed = {one.language: one.works for one in untranslated}
-    now = _now(connection, orders, failed)
-    if now is None:
-        ended = latest_ended(connection)
-        leads: Task = "curating" if ended is None else "translating"
-        return Following(leads, None, (), ended, untranslated)
-    return Following(
-        _leads(connection, has_order=bool(orders), leave_out=leave_out),
-        now,
-        tuple(one.language for one in orders[1:]),
-        None,
-        untranslated,
-    )
+    now = _now(connection, orders, untranslated)
+    if now is not None:
+        leads = _leads(connection, has_order=bool(orders), leave_out=leave_out)
+        after_that = tuple(one.language for one in orders[1:])
+        return Following(leads, now, after_that, None, untranslated)
+    curates = _first_to_curate(connection, ()) is not None
+    ended = None if curates else latest_ended(connection)
+    task: Task = "curating" if ended is None else "translating"
+    return Following(task, None, (), ended, untranslated)
 
 
 def _now(
     connection: sqlite3.Connection,
     orders: Sequence[Order],
-    failed: Mapping[str, Collection[int]],
+    untranslated: Collection[Untranslated],
 ) -> OrderNow | None:
     if not orders:
         waiting = languages_waiting(connection)
         if not waiting:
             return None
         [(language, count), *_] = waiting
-        return OrderNow(language, None, count, 0)
+        return OrderNow(language, None, count)
     first = orders[0]
-    language = first.language
-    in_order = count_done_among(connection, language, failed.get(language, ()))
-    return OrderNow(language, first, first.works - first.done, in_order)
+    of_order = {"failed": 0, "without_title": 0}
+    for one in untranslated:
+        if one.language == first.language:
+            titles = [work for silent in one.unanswered for work in silent.titles]
+            of_order = {
+                "failed": count_among(connection, one.language, one.works),
+                "without_title": count_among(connection, one.language, titles),
+            }
+    return OrderNow(first.language, first, first.works - first.done, **of_order)
 
 
 def _leads(

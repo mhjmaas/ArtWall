@@ -14,6 +14,7 @@ from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import is_missing
 from artwall.artworks.work_texts import texts_of
 from artwall.catalog.translating.named import EntryKey, key_from, stored_key
+from artwall.catalog.translating.steps import DONE_STEP, NAME_WAITS
 
 
 def note_failed_work(connection: sqlite3.Connection, work: int, language: str) -> None:
@@ -36,11 +37,15 @@ def note_failed_names(
 
 
 def failed_works(connection: sqlite3.Connection, language: str) -> list[int]:
-    """Return the numbers of the works that failed, whatever became of them since."""
+    """Return the numbers of the works that failed and do not wait for another try,
+    whatever became of them since."""
     return [
         work
         for (work,) in connection.execute(
-            "SELECT work FROM untranslated_works WHERE language = ? ORDER BY work",
+            "SELECT work FROM untranslated_works AS failed WHERE language = ?"
+            " AND NOT EXISTS (SELECT 1 FROM translation_queue AS queue"
+            " WHERE queue.work = failed.work AND queue.language = failed.language"
+            f" AND by_curator AND step != {DONE_STEP}) ORDER BY work",
             (language,),
         )
     ]
@@ -48,43 +53,33 @@ def failed_works(connection: sqlite3.Connection, language: str) -> list[int]:
 
 def failed_names(connection: sqlite3.Connection, language: str) -> set[EntryKey]:
     """Return the names that failed, likewise."""
+    columns = "source, list_name, entry_id, name_key"
     return {
         key_from(row)
         for row in connection.execute(
-            "SELECT * FROM untranslated_names WHERE language = ?", (language,)
+            f"SELECT {columns} FROM untranslated_names WHERE language = :language"
+            f" EXCEPT SELECT {columns} FROM names_to_translate"
+            f" WHERE language = :language AND {NAME_WAITS}",
+            {"language": language},
         )
     }
 
 
 def forget_failed_works(
-    connection: sqlite3.Connection, language: str, works: Collection[int] | None = None
-) -> bool:
-    """Forget that works failed, all of a language or only these, because they are asked
-    for again or done. Return whether any did."""
-    if works is None:
-        found = connection.execute(
-            "DELETE FROM untranslated_works WHERE language = ?", (language,)
-        )
-    else:
-        found = connection.execute(
-            "DELETE FROM untranslated_works WHERE language = ?"
-            " AND work IN (SELECT value FROM json_each(?))",
-            (language, json.dumps(list(works))),
-        )
-    return found.rowcount > 0
+    connection: sqlite3.Connection, language: str, works: Collection[int]
+) -> None:
+    """Forget that works failed, because they are translated now."""
+    connection.execute(
+        "DELETE FROM untranslated_works WHERE language = ?"
+        " AND work IN (SELECT value FROM json_each(?))",
+        (language, json.dumps(list(works))),
+    )
 
 
 def forget_failed_names(
-    connection: sqlite3.Connection,
-    language: str,
-    keys: Iterable[EntryKey] | None = None,
+    connection: sqlite3.Connection, language: str, keys: Iterable[EntryKey]
 ) -> None:
     """Forget the same of names."""
-    if keys is None:
-        connection.execute(
-            "DELETE FROM untranslated_names WHERE language = ?", (language,)
-        )
-        return
     connection.executemany(
         "DELETE FROM untranslated_names WHERE language = ? AND source = ?"
         " AND list_name = ? AND entry_id = ? AND name_key = ?",

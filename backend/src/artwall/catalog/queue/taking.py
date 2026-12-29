@@ -9,6 +9,7 @@ from collections.abc import Collection
 
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.saving.choices import EVERYTHING, from_words
+from artwall.catalog.translating.ended import note_curating
 from artwall.catalog.translating.names_queue import (
     TranslatingNames,
     languages_with_names,
@@ -63,6 +64,7 @@ def take(
         "UPDATE curator_queue SET busy = 1 WHERE artwork_id = ?",
         [(work.artwork_id,) for work in taken if isinstance(work, Queued)],
     )
+    note_curating(connection)
     mark_busy(connection, [work for work in taken if isinstance(work, Translating)])
     return taken
 

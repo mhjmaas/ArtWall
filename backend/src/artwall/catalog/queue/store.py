@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Collection, Hashable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
-from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.queue import entries, giving_up, taking
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.places import Place
@@ -24,7 +24,6 @@ from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
-from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.names_queue import (
     TranslatingNames,
     any_waits,
@@ -37,8 +36,9 @@ from artwall.catalog.translating.queue import (
     release_all,
     waits,
 )
+from artwall.catalog.translating.untranslated import UntranslatedReader
 from artwall.core.codes import ToldCode
-from artwall.core.database import connect_database
+from artwall.core.database import change_mark, connect_database
 
 
 class CuratorQueueStore:
@@ -49,12 +49,14 @@ class CuratorQueueStore:
         self,
         data_dir: Path,
         saved_searches: SavedSearchStore,
-        hidden: SnapshotCache[HiddenNames],
+        untranslated: UntranslatedReader,
     ) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
         self._saved_searches = saved_searches
-        self._hidden = hidden
+        self._untranslated = untranslated
+        self._lock = threading.Lock()
+        self._counted: tuple[object, QueueProgress] | None = None
 
     def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
         initialize_database(self.data_dir, self.db_path)
@@ -207,10 +209,18 @@ class CuratorQueueStore:
 
     def progress(self, leave_out: Collection[str] = ()) -> QueueProgress:
         """Return the works of art by status, and how the queue runs, while some of the
-        works wait for something else."""
-        with self._connect() as connection:
-            connection.execute("BEGIN")
-            return read_progress(connection, self._hidden, leave_out)
+        works wait for something else. That goes through all works, and is asked for
+        every few seconds, so it is only counted again once anything was written."""
+        with self._lock:
+            # Before counting: what is written meanwhile is counted the next time.
+            of = change_mark(self.db_path), frozenset(leave_out)
+            if of[0] is None or self._counted is None or self._counted[0] != of:
+                with self._connect() as connection:
+                    connection.execute("BEGIN")
+                    untranslated = self._untranslated.read(connection)
+                    progress = read_progress(connection, untranslated, leave_out)
+                self._counted = of, progress
+            return self._counted[1]
 
     def set_paused(self, paused: bool) -> None:
         """Pause the queue, or let it go on, also after a restart."""

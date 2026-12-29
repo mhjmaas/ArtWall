@@ -18,9 +18,10 @@ from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.language import has_switched
 from artwall.catalog.texts.works import hold_back
-from artwall.catalog.translating import orders, queue, turns
+from artwall.catalog.translating import orders, queue
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.failed import forget_failed_works
+from artwall.catalog.translating.gained import entries_gained, works_gained
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
 from artwall.catalog.translating.named import GivenName, LackingName
 from artwall.catalog.translating.names import (
@@ -36,6 +37,10 @@ from artwall.catalog.translating.translated import (
     SavedTranslation,
     Translated,
     keep_translated,
+)
+from artwall.catalog.translating.unanswered import (
+    note_unanswered,
+    tell_unanswered_again,
 )
 from artwall.languages.offered import ENGLISH
 
@@ -139,7 +144,12 @@ class CuratorsTranslations:
     def keep_names(self, one: Translating, given: Sequence[GivenName]) -> bool:
         """Keep what the Curator calls entries, and return whether anything changed."""
         with open_catalog(self.data_dir, self.db_path) as connection:
-            return keep_given_names(connection, one.language, of_entries(given))
+            entries = of_entries(given)
+            changed = keep_given_names(connection, one.language, entries)
+            if changed:
+                named = [one for one, name in entries.items() if name.name is not None]
+                entries_gained(connection, named, one.language)
+            return changed
 
     def keep(
         self, one: Translating, translated: Translated, hidden: Collection[WorkPart]
@@ -148,6 +158,8 @@ class CuratorsTranslations:
         may not hear of some of its texts."""
         with open_catalog(self.data_dir, self.db_path) as connection:
             saved = keep_translated(connection, one.work, one.language, translated)
+            if saved.changed:
+                works_gained(connection, [one.work], one.language)
             if saved.is_there:
                 for part in hidden:
                     hold_back(connection, one.work, part)
@@ -162,7 +174,7 @@ class CuratorsTranslations:
         """Keep that a source did not answer about a work, or that all did."""
         with open_catalog(self.data_dir, self.db_path) as connection:
             if source is not None:
-                turns.note_unanswered(connection, [one.work], one.language, source)
+                note_unanswered(connection, [one.work], one.language, source)
                 return
             connection.execute(
                 "DELETE FROM names_unanswered WHERE work = ? AND language = ?",
@@ -195,7 +207,9 @@ class CuratorsTranslations:
         """Take out the works that wait for the Curator but belong to no order, and
         return how many."""
         with open_catalog(self.data_dir, self.db_path) as connection:
-            return queue.leave_without_model(connection)
+            count = queue.leave_without_model(connection)
+            tell_unanswered_again(connection)
+            return count
 
 
 def _lacks(
@@ -221,7 +235,8 @@ def _names_lacking(
 
 def _was_silent(connection: sqlite3.Connection, one: Translating) -> bool:
     row = connection.execute(
-        "SELECT 1 FROM names_unanswered WHERE work = ? AND language = ?",
+        "SELECT 1 FROM names_unanswered WHERE work = ? AND language = ?"
+        " AND NOT asked_again",
         (one.work, one.language),
     ).fetchone()
     return row is not None

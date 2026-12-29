@@ -13,13 +13,18 @@ from dataclasses import dataclass
 
 from artwall.catalog.queue.places import FIRST
 from artwall.catalog.translating.failed import note_failed_work
+from artwall.catalog.translating.steps import CURATORS_STEP, DONE_STEP, MOST_TRIES
 
-CURATORS_STEP = 10
-"""The step of a work that waits for the Curator, after all that ask the sources."""
-DONE_STEP = 20
-"""That of a work which waits for nothing more, as long as its order runs: the order
-counts it, and never twice when it is asked for again."""
-MOST_TRIES = 3
+READY = """
+    translation_queue JOIN artworks ON number = work
+    WHERE step = :step AND busy = :busy
+        AND (place = :first OR NOT in_order
+            OR language NOT IN (SELECT value FROM json_each(:not_yet)))
+        AND NOT EXISTS (SELECT 1 FROM curator_queue WHERE artwork_id = id)
+"""
+"""The works whose turn it can be. One that waits to be curated has to wait for that, and
+those of an order in one of the languages not_yet wait for its earlier steps. A work for
+which a user asked on its page never waits for those."""
 
 
 @dataclass(frozen=True)
@@ -58,10 +63,7 @@ def languages_fetching(connection: sqlite3.Connection) -> set[str]:
 def next_to_translate(
     connection: sqlite3.Connection, most: int, not_yet: Collection[str]
 ) -> list[tuple[PlaceInLine, Translating]]:
-    """Return the works that the Curator is to translate next, with their places. One
-    that waits to be curated has to wait for that, and those of an order in one of the
-    languages not_yet wait for its earlier steps. A work for which a user asked on its
-    page never waits for those.
+    """Return the works that the Curator is to translate next, with their places.
 
     Those that were added together go by their numbers, which an index has in order: an
     order can hold a hundred thousand. Those about which the model did not answer go
@@ -70,16 +72,9 @@ def next_to_translate(
         ((place, added, True, number), Translating(work, language, artwork_id))
         for number, (place, added, work, language, artwork_id) in enumerate(
             connection.execute(
-                """
-            SELECT place, added, work, language, id
-            FROM translation_queue JOIN artworks ON number = work
-            WHERE step = ? AND busy = 0
-                AND (place = ? OR NOT in_order
-                    OR language NOT IN (SELECT value FROM json_each(?)))
-                AND NOT EXISTS (SELECT 1 FROM curator_queue WHERE artwork_id = id)
-            ORDER BY place, added, put_off, work, language LIMIT ?
-            """,
-                (CURATORS_STEP, FIRST, json.dumps(list(not_yet)), most),
+                f"SELECT place, added, work, language, id FROM {READY}"
+                " ORDER BY place, added, put_off, work, language LIMIT :most",
+                {**_ready(not_yet), "busy": 0, "most": most},
             ),
             start=1,
         )
@@ -89,22 +84,25 @@ def next_to_translate(
 def first_to_translate(
     connection: sqlite3.Connection, not_yet: Collection[str]
 ) -> tuple[int, int] | None:
-    """Return the place of the first of all works that next_to_translate returns, busy
-    ones too, and when it was added there. Those for which a user asked on their pages
-    do not count."""
+    """Return the place of the first of the same works, busy ones too, and when it was
+    added there. Those for which a user asked on their pages do not count."""
     found = [
         connection.execute(
-            "SELECT place, added FROM translation_queue JOIN artworks ON number = work"
-            " WHERE step = ? AND busy = ? AND place > ?"
-            " AND (NOT in_order"
-            " OR language NOT IN (SELECT value FROM json_each(?)))"
-            " AND NOT EXISTS (SELECT 1 FROM curator_queue WHERE artwork_id = id)"
+            f"SELECT place, added FROM {READY} AND place != :first"
             " ORDER BY place, added LIMIT 1",
-            (CURATORS_STEP, is_busy, FIRST, json.dumps(list(not_yet))),
+            {**_ready(not_yet), "busy": is_busy},
         ).fetchone()
         for is_busy in (0, 1)
     ]
     return min(((one[0], one[1]) for one in found if one is not None), default=None)
+
+
+def _ready(not_yet: Collection[str]) -> dict[str, object]:
+    return {
+        "step": CURATORS_STEP,
+        "first": FIRST,
+        "not_yet": json.dumps(list(not_yet)),
+    }
 
 
 def mark_busy(connection: sqlite3.Connection, taken: Sequence[Translating]) -> None:
@@ -223,17 +221,17 @@ def languages_waiting(connection: sqlite3.Connection) -> list[tuple[str, int]]:
     ]
 
 
-def count_done_among(
+def count_among(
     connection: sqlite3.Connection, language: str, works: Collection[int]
 ) -> int:
-    """Count those of some works that wait for nothing more in the order for their
-    language."""
+    """Count those of some works that are in the order for a language, also when they are
+    done."""
     if not works:
         return 0
     count: int = connection.execute(
         "SELECT count(*) FROM translation_queue WHERE language = ? AND in_order"
-        " AND step = ? AND work IN (SELECT value FROM json_each(?))",
-        (language, DONE_STEP, json.dumps(list(works))),
+        " AND work IN (SELECT value FROM json_each(?))",
+        (language, json.dumps(list(works))),
     ).fetchone()[0]
     return count
 

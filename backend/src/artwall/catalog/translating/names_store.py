@@ -12,6 +12,7 @@ from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating import names_queue
+from artwall.catalog.translating.gained import entries_gained, names_gained
 from artwall.catalog.translating.named import (
     EntryKey,
     GivenName,
@@ -75,7 +76,7 @@ class NamesInOrders:
         left. All of it is one transaction, so that nothing is asked for again. Return
         whether anything changed."""
         with open_catalog(self.data_dir, self.db_path) as connection:
-            changed = _keep(connection, names.language, given)
+            changed = _keep(connection, names, given)
             names_queue.settle_names(connection, names, left)
             return changed
 
@@ -89,16 +90,22 @@ class NamesInOrders:
         """Keep the same, and let all of the names wait again without a failed try. Put
         off, they go after the others. Return whether anything changed."""
         with open_catalog(self.data_dir, self.db_path) as connection:
-            changed = _keep(connection, names.language, given)
+            changed = _keep(connection, names, given)
             names_queue.release_names(connection, names, put_off=put_off)
             return changed
 
 
 def _keep(
-    connection: sqlite3.Connection, language: str, given: Sequence[GivenName]
+    connection: sqlite3.Connection, names: TranslatingNames, given: Sequence[GivenName]
 ) -> bool:
-    changed = keep_given_names(connection, language, of_entries(given))
-    return keep_proposed(connection, language, of_proposed(given)) or changed
+    language, entries, proposed = names.language, of_entries(given), of_proposed(given)
+    changed = keep_given_names(connection, language, entries)
+    changed |= keep_proposed(connection, language, proposed)
+    if changed:
+        named = [one for one, name in entries.items() if name.name is not None]
+        entries_gained(connection, named, language)
+        names_gained(connection, (one.of.key for one in given), language)
+    return changed
 
 
 def _artists_without_answer(
@@ -108,7 +115,7 @@ def _artists_without_answer(
         artist_id
         for (artist_id,) in connection.execute(
             "SELECT DISTINCT artist_id FROM names_unanswered JOIN artworks"
-            " ON number = work WHERE language = ?"
+            " ON number = work WHERE language = ? AND NOT asked_again"
             " AND artist_id IN (SELECT value FROM json_each(?))",
             (language, json.dumps(list(entry_ids))),
         )

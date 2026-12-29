@@ -66,15 +66,26 @@ def test_an_order_that_waited_goes_on_for_the_sources_alone(
     assert catalog.queue.progress().to_translate == 0
 
 
+@pytest.mark.parametrize("tries", [0, 3])
 def test_an_order_that_ran_before_structure_28_tells_what_failed_in_it(
-    recorded_settings: Settings,
+    recorded_settings: Settings, tries: int
 ) -> None:
-    """Nobody kept which works did, or when it was asked for."""
+    """A work that is done after three tries failed, and the others count as
+    translated. Nobody kept when it was asked for."""
     data_dir = recorded_settings.data_dir
     put_back(27, data_dir)
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
         connection.execute("UPDATE names_to_translate SET tries = 3")
-        connection.execute("UPDATE translation_queue SET step = 20")
+        connection.execute(
+            "UPDATE translation_queue SET step = 20, by_curator = 1, tries = ?",
+            (tries,),
+        )
+        # It lacks a text in Dutch, whatever its title is by now.
+        connection.execute(
+            "UPDATE artworks SET kind = 'art', curation_status = 'curated'"
+            " WHERE number IN (SELECT work FROM translation_queue)"
+        )
+        connection.execute("DELETE FROM artwork_texts WHERE language = 'nl'")
         connection.commit()
     catalog = Catalog(data_dir)
 
@@ -82,8 +93,9 @@ def test_an_order_that_ran_before_structure_28_tells_what_failed_in_it(
     catalog.translations.next_turn(CanAsk(), CanAsk(), 1)
     after = catalog.queue.progress().following
 
-    assert (told.language, told.works, told.names) == ("nl", (), 1)
+    assert (told.language, len(told.works), told.names) == ("nl", int(tries == 3), 1)
     assert after.untranslated == (told,)
     with catalog.connect() as connection:
         [ended] = connection.execute("SELECT * FROM ended_orders").fetchall()
-    assert (ended["works"], ended["names"], ended["seconds"]) == (2, 0, None)
+    assert (ended["works"], ended["names"]) == (int(tries == 0), 0)
+    assert ended["seconds"] is None

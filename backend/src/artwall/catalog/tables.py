@@ -292,7 +292,10 @@ CREATE TABLE IF NOT EXISTS curator_queue (
     choices TEXT,
     -- The curation status that the work had before it waited, which it keeps
     -- when a new run finds no match.
-    earlier TEXT NOT NULL DEFAULT 'not-curated'
+    earlier TEXT NOT NULL DEFAULT 'not-curated',
+    -- It was added after the last order for translations was done. Once it has its turn,
+    -- that order is not what the Curator did last any more.
+    after_order INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS curator_queue_order
     ON curator_queue (busy, place, added);
@@ -323,15 +326,17 @@ CREATE TABLE IF NOT EXISTS translation_orders (
 -- The latest order of the Curator that was done for each language, until the next one.
 CREATE TABLE IF NOT EXISTS ended_orders (
     language TEXT PRIMARY KEY,
-    -- How many works and names it translated.
+    -- How many works and names got something from it, without those that failed.
     works INTEGER NOT NULL,
     names INTEGER NOT NULL,
     -- How long it took, or NULL when nobody knows.
     seconds REAL,
-    -- It is what the Curator did last: nothing was curated or translated since.
+    -- It is what the page tells of once nothing waits: no work had its turn since that
+    -- was added to be curated after it. One work translated on its page changes nothing.
     is_latest INTEGER NOT NULL
 ) WITHOUT ROWID;
--- The works that the Curator could not translate, until they are asked for again.
+-- The works that the Curator could not translate, until somebody did, or they fail
+-- anew. While they wait for another try, nobody is told.
 CREATE TABLE IF NOT EXISTS untranslated_works (
     work INTEGER NOT NULL,
     language TEXT NOT NULL,
@@ -371,6 +376,7 @@ CREATE TABLE IF NOT EXISTS names_to_translate (
     busy INTEGER NOT NULL DEFAULT 0,
     -- As in translation_queue.
     put_off INTEGER NOT NULL DEFAULT 0,
+    has_gained INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (language, source, list_name, entry_id, name_key)
 ) WITHOUT ROWID;
 -- The works that wait for a translation, by their numbers and the language. This
@@ -400,6 +406,8 @@ CREATE TABLE IF NOT EXISTS translation_queue (
     -- How often the model did not answer about it. The others go first then, or one
     -- work that a model always breaks on would hold up all of them.
     put_off INTEGER NOT NULL DEFAULT 0,
+    -- It got a text or a name from this order.
+    has_gained INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (work, language)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS translation_queue_order
@@ -427,6 +435,8 @@ CREATE TABLE IF NOT EXISTS names_unanswered (
     work INTEGER NOT NULL,
     language TEXT NOT NULL,
     source TEXT NOT NULL,
+    -- It is asked again, so nobody is told, and only stopping that brings it back.
+    asked_again INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (work, language)
 ) WITHOUT ROWID;
 -- One row, once it is decided whether the artist, title, and year are read from the

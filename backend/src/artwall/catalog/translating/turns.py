@@ -12,7 +12,9 @@ from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
 from artwall.catalog.translating.lacking_artists import lacking_artists
 from artwall.catalog.translating.orders import end_orders
-from artwall.catalog.translating.queue import CURATORS_STEP, leave
+from artwall.catalog.translating.queue import leave
+from artwall.catalog.translating.steps import CURATORS_STEP
+from artwall.catalog.translating.unanswered import note_unanswered
 
 
 @dataclass(frozen=True)
@@ -186,17 +188,6 @@ def note_failed(
         "UPDATE translation_queue SET tries = tries + 1"
         " WHERE work = ? AND language = ?",
         [(work, language) for work, _, _ in rows if work not in given_up],
-    )
-
-
-def note_unanswered(
-    connection: sqlite3.Connection, works: Collection[int], language: str, source: str
-) -> None:
-    """Keep that works lack a name in a language because a source did not answer."""
-    connection.executemany(
-        "INSERT OR REPLACE INTO names_unanswered (work, language, source)"
-        " VALUES (?, ?, ?)",
-        [(work, language, source) for work in works],
     )
 
 

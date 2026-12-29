@@ -224,3 +224,77 @@ def test_trying_again_needs_a_model(two_fail: TestClient) -> None:
 
     assert answer.status_code == 409
     assert works_failed(two_fail) == 2
+
+
+@pytest.mark.parametrize("ends", ["stopped", "failed again", "translated"])
+def test_what_waits_for_another_try_is_told_again_when_it_does_not_come(
+    two_fail: TestClient, translator: Translator, ends: str
+) -> None:
+    tell_queue(two_fail, "pause")
+    assert try_again(two_fail) == 2
+    assert (failed(two_fail), shown_as_failed(two_fail)) == (None, set())
+    before = snapshot(two_fail)
+
+    if ends == "stopped":
+        stop(two_fail)
+        assert snapshot(two_fail) > before
+    else:
+        if ends == "translated":
+            translator.breaks_on = set()
+        tell_queue(two_fail, "continue")
+        done_without_minutes(two_fail)
+        ended(two_fail)
+
+    left = set() if ends == "translated" else {MILL, BRIDGE}
+    assert (works_failed(two_fail), shown_as_failed(two_fail)) == (len(left), left)
+
+
+def test_a_source_that_is_not_asked_again_after_all_is_told_again(
+    dutch_wall: TestClient, wikidata: Wikidata
+) -> None:
+    wikidata.broken = True
+    carried_out(dutch_wall)
+    before = failed(dutch_wall)
+    assert before is not None
+    wikidata.broken = False
+    tell_queue(dutch_wall, "pause")
+    # It cannot be reached any more, and whoever waits for it is stopped.
+    with held(wikidata, lambda: None):
+        assert try_again(dutch_wall, "unanswered") == 3
+        assert failed(dutch_wall) is None
+        stop(dutch_wall)
+
+    assert failed(dutch_wall) == before
+
+
+def test_stopping_brings_back_a_name_that_waited(
+    dutch_wall: TestClient, translator: Translator
+) -> None:
+    translator.refuses = {"Swell"}
+    carried_out(dutch_wall)
+    tell_queue(dutch_wall, "pause")
+    assert try_again(dutch_wall, "names") == 1
+    assert failed(dutch_wall) is None
+
+    stop(dutch_wall)
+
+    told = failed(dutch_wall)
+    assert told is not None
+    assert told["names"] == 1
+
+
+def test_an_order_for_some_works_counts_only_its_own_failures(
+    two_fail: TestClient,
+) -> None:
+    """What failed before is told once it is done, of the whole language."""
+    tell_queue(two_fail, "pause")
+    ordered = two_fail.post(
+        "/api/translations/selection", params={"q": "Mill"}, json={"language": "nl"}
+    )
+    assert ordered.json() == {"works": 1}
+
+    now = translating_until(two_fail, lambda one: one["works"] == 1)["translating"]
+
+    assert (now["done"], now["to_do"], now["failed"]) == (0, 1, 0)
+    assert now["without_title"] == 0
+    assert shown_as_failed(two_fail) == {BRIDGE}

@@ -9,10 +9,13 @@ hid from the Curator, or deleted since is in none of them."""
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from artwall.catalog.for_curator.hidden_names import HiddenNames
+from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.failed import failed_names, failed_works
 from artwall.catalog.translating.lacking import Among, works_lacking
@@ -27,9 +30,9 @@ class Unanswered:
     """The works that lack a name because a source did not answer."""
 
     source: str
-    works: int
-    titles: int
-    """How many of them lack a title. The others only lack the name of the artist."""
+    works: tuple[int, ...]
+    titles: tuple[int, ...]
+    """Those of them that lack a title. The others only lack the name of the artist."""
 
 
 @dataclass(frozen=True)
@@ -100,7 +103,9 @@ def unanswered_works(
     did not answer, by the name of that, each with whether it lacks the title."""
     sources = dict(
         connection.execute(
-            "SELECT work, source FROM names_unanswered WHERE language = ?", (language,)
+            "SELECT work, source FROM names_unanswered WHERE language = ?"
+            " AND NOT asked_again",
+            (language,),
         ).fetchall()
     )
     if not sources:
@@ -112,28 +117,64 @@ def unanswered_works(
     return dict(sorted(found.items()))
 
 
-def read_untranslated(
-    connection: sqlite3.Connection, hidden: SnapshotCache[HiddenNames]
-) -> tuple[Untranslated, ...]:
-    """Return what did not work in each language, without those where all did."""
-    languages = connection.execute(
-        "SELECT language FROM untranslated_works UNION"
-        " SELECT language FROM untranslated_names UNION"
-        " SELECT language FROM names_unanswered ORDER BY language"
-    ).fetchall()
-    found = (_of_language(connection, one, hidden) for (one,) in languages)
-    return tuple(one for one in found if not one.is_nothing)
+class UntranslatedReader:
+    """Tells what did not work, and only looks at the works and names that did not once
+    more when there are others, or after a new snapshot. While an order runs, that is
+    asked for after each work."""
 
+    def __init__(
+        self, hidden: SnapshotCache[HiddenNames], list_changes: Callable[[], int]
+    ) -> None:
+        self._hidden = hidden
+        # What changes in the lists without a new snapshot, such as a sentence.
+        self._list_changes = list_changes
+        self._lock = threading.Lock()
+        self._latest: tuple[object, tuple[Untranslated, ...]] | None = None
 
-def _of_language(
-    connection: sqlite3.Connection, language: str, hidden: SnapshotCache[HiddenNames]
-) -> Untranslated:
-    return Untranslated(
-        language,
-        tuple(untranslated_works(connection, language)),
-        len(untranslated_names(connection, language, hidden)),
-        tuple(
-            Unanswered(source, len(works), sum(works.values()))
-            for source, works in unanswered_works(connection, language).items()
-        ),
-    )
+    def read(self, connection: sqlite3.Connection) -> tuple[Untranslated, ...]:
+        """Return what did not work in each language, without those where all did."""
+        languages = [
+            language
+            for (language,) in connection.execute(
+                "SELECT language FROM untranslated_works UNION"
+                " SELECT language FROM untranslated_names UNION"
+                " SELECT language FROM names_unanswered ORDER BY language"
+            )
+        ]
+        if not languages:
+            return ()
+        noted = [
+            (one, failed_works(connection, one), failed_names(connection, one))
+            for one in languages
+        ]
+        unanswered = connection.execute(
+            "SELECT language, source, count(*) FROM names_unanswered"
+            " WHERE NOT asked_again GROUP BY language, source"
+        ).fetchall()
+        of = (
+            snapshot_version(connection),
+            self._list_changes(),
+            noted,
+            [tuple(row) for row in unanswered],
+        )
+        with self._lock:
+            if self._latest is None or self._latest[0] != of:
+                found = (self._of_language(connection, one) for one in languages)
+                told = tuple(one for one in found if not one.is_nothing)
+                self._latest = of, told
+            return self._latest[1]
+
+    def _of_language(
+        self, connection: sqlite3.Connection, language: str
+    ) -> Untranslated:
+        return Untranslated(
+            language,
+            tuple(untranslated_works(connection, language)),
+            len(untranslated_names(connection, language, self._hidden)),
+            tuple(
+                Unanswered(
+                    source, tuple(works), tuple(one for one in works if works[one])
+                )
+                for source, works in unanswered_works(connection, language).items()
+            ),
+        )

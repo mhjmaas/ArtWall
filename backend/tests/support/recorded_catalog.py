@@ -194,14 +194,14 @@ def _record(folder: Path) -> None:
                 "tag",
                 0,
                 "waves",
-                *(1, 0, 0, 0, 0),
+                *(1, 0, 0, 0, 0, 0),
             ),
             "list_suggestion_texts": ("tag", "golven", "en", "Swell", "swell", *NONE),
             # Since structure 26 with its place, and that it belongs to that order.
-            "translation_queue": (sea, "nl", 1, 1, 0, 0, 1, 1, 0, 0),
+            "translation_queue": (sea, "nl", 1, 1, 0, 0, 1, 1, 0, 0, 0),
             "names_asked": (sea, page, "nl"),
             "artists_asked": (1, "etienne", "nl"),
-            "names_unanswered": (sea, "nl", "Wikidata"),
+            "names_unanswered": (sea, "nl", "Wikidata", 0),
             # From structure 28 on: what came of the orders before.
             "ended_orders": ("en", 2, 1, 90.0, 0),
             "untranslated_works": (sea, "nl"),
