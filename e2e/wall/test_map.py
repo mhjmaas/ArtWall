@@ -28,6 +28,23 @@ ALL_VISIBLE_HANG = """() => [...document.querySelectorAll('[data-empty-place]')]
         return box.right <= 0 || box.left >= window.innerWidth;
     })"""
 
+# Counts how many batches of the wall load at the same time.
+WATCH_LOADING = """() => {
+    const load = window.fetch;
+    let loading = 0;
+    window.mostAtOnce = 0;
+    window.fetch = async (...request) => {
+        const isBatch = String(request[0]).includes('/api/art?');
+        loading += isBatch ? 1 : 0;
+        window.mostAtOnce = Math.max(window.mostAtOnce, loading);
+        try {
+            return await load(...request);
+        } finally {
+            loading -= isBatch ? 1 : 0;
+        }
+    };
+}"""
+
 
 def test_map_follows_the_wall_and_moves_it(browser: Browser, tmp_path: Path) -> None:
     """The map tells the position, and clicking or dragging it goes there."""
@@ -131,12 +148,16 @@ def test_jump_hangs_empty_frames_and_loads_both_ways(
     """Artwork lands in the frames that wait for it, and then on either side."""
     with open_folders(browser, tmp_path, {"A": 250, "B": 150}) as page:
         held: list[Route] = []
-        page.route("**/api/art?*", held.append)
+        holds = True
+        page.route(
+            "**/api/art?*",
+            lambda route: held.append(route) if holds else route.continue_(),
+        )
         slider(page).fill("300")
         page.locator("[data-empty-place]").first.wait_for()
         empty = page.locator("[data-empty-place]").count()
         assert empty > 10
-        page.unroute("**/api/art?*")
+        holds = False
         for route in held:
             route.continue_()
         link = artwork_link(page, "B 049")
@@ -151,10 +172,11 @@ def test_jump_hangs_empty_frames_and_loads_both_ways(
             artwork_link(page, title).wait_for()
 
 
-def test_dragging_does_not_load_what_it_passes(
+def test_dragging_loads_only_a_little_of_what_it_passes(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """A drag over a whole library loads where it starts and where it rests."""
+    """A drag over a whole library looks at what it passes now and then, and loads
+    all of the wall where it rests."""
     with running_server(art_root, tmp_path / "data") as base_url:
         page = browser.new_page(
             base_url=base_url, viewport=DESKTOP, reduced_motion="reduce"
@@ -185,6 +207,7 @@ def test_dragging_does_not_load_what_it_passes(
 
         requests: list[str] = []
         page.on("request", lambda request: requests.append(request.url))
+        page.evaluate(WATCH_LOADING)
         box = page.locator(".wall-map-strip").bounding_box()
         assert box is not None
         page.mouse.move(box["x"] + 1, box["y"] + 4)
@@ -193,10 +216,13 @@ def test_dragging_does_not_load_what_it_passes(
             page.mouse.move(box["x"] + box["width"] * (step + 1) / 80, box["y"] + 4)
             # One move a frame, as a hand drags.
             next_frames(page, 1)
+        # A drag that halts for a moment may load as a wall that rests does.
+        assert page.evaluate("window.mostAtOnce") <= 2
         page.mouse.up()
         page.wait_for_function(ALL_VISIBLE_HANG)
         batches = [url for url in requests if "/api/art?" in url]
-        assert len(batches) <= 8
+        # Not for each of the 60 places on the way.
+        assert 3 < len(batches) < 30
         assert not [url for url in requests if "sections" in url]
 
 

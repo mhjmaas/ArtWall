@@ -33,7 +33,7 @@ import { useLingering } from "@/hooks/useLingering";
 import { useRehang, type KeepArtUp } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
-import { useWallHome } from "@/features/wall/hooks/useWallHome";
+import { useWallWays } from "@/features/wall/hooks/useWallWays";
 import { useWallSections } from "@/features/wall/hooks/useWallSections";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import Menu from "./Menu";
@@ -102,6 +102,8 @@ interface ArtworkWallProps {
   addPicture: StartAdding;
   onDropPicture: (file: File) => void;
   onShow: (start: number, end: number) => void;
+  /** Load the wall around a position before it gets there. */
+  onAhead: (position: number) => void;
   onFiltersChange: ChangeFilters;
   onSavedSearchesChange: () => void;
   onRescan: () => void;
@@ -138,6 +140,7 @@ export default function ArtworkWall({
   addPicture,
   onDropPicture,
   onShow,
+  onAhead,
   onFiltersChange,
   onSavedSearchesChange,
   onRescan,
@@ -181,7 +184,7 @@ export default function ArtworkWall({
     onAnchor,
   );
   const { passing, plasterShift } = useWallGlide(scroll, glideRef);
-  const { goingHome, goHome } = useWallHome(scroll, glideRef);
+  const { gliding, goHome, map } = useWallWays(scroll, glideRef, onAhead);
   const { hang, scroller } = scroll;
   useArrivalPreload(trip, state, (artwork, position) =>
     hang && position < hang.count
@@ -292,6 +295,7 @@ export default function ArtworkWall({
           }
           onFiltersChange={changeFilters}
           onHome={goHome}
+          mapWays={map}
           onStep={stepTo}
           onAddPicture={picker.open}
         />
@@ -335,7 +339,7 @@ export default function ArtworkWall({
           />
         )}
       </header>
-      <main className="relative min-h-0 flex-1" inert={drawer.covering || goingHome}>
+      <main className="relative min-h-0 flex-1" inert={drawer.covering || gliding}>
         <h1 className="sr-only">Artwall</h1>
         <p id="scan-status" role="status" className="sr-only">
           <ScanWords step={state.scanStep} />

@@ -99,9 +99,26 @@ export function useWallBatches(
     }
   };
 
+  /** Load what a drag passes right now, one batch at a time. */
+  const glance = () => {
+    const { start, end } = shownRef.current;
+    const batch = Math.floor((start + end) / 2 / BATCH_SIZE);
+    if (
+      pendingRef.current.size === 0 &&
+      !stateRef.current.batches.has(batch) &&
+      pace.mayGlance()
+    ) {
+      void loadBatch(batch);
+    }
+  };
+
   const fill = () => {
     const { batches, loading, total } = stateRef.current;
-    if (loading || !pace.isResting()) {
+    if (loading) {
+      return;
+    }
+    if (!pace.isResting()) {
+      glance();
       return;
     }
     const ahead = aheadRef.current ? batchesIn(aheadRef.current) : [];
@@ -117,7 +134,8 @@ export function useWallBatches(
   };
   const fillRef = useRef(fill);
   fillRef.current = fill;
-  // Dragging along the wall map jumps again and again. Load only where it rests.
+  // Dragging along the wall map jumps again and again. It loads all of the wall only
+  // where it rests.
   const [pace] = useState(() => createJumpPace(() => fillRef.current()));
 
   // The same for as long as the wall is there.

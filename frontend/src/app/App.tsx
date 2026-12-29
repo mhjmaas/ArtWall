@@ -262,6 +262,7 @@ export default function App() {
         addPicture={addPicture}
         onDropPicture={dropOnWall}
         onShow={wall.showPositions}
+        onAhead={wall.loadAhead}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}
         onRescan={() => void wall.rescan()}

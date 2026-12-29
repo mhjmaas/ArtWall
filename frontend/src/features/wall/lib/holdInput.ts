@@ -11,9 +11,15 @@ const SKIP_KEYS = new Set(["Enter", " ", "Escape"]);
 export function holdInput(
   pressed: "pointerdown" | "click",
   skip: () => void,
+  /** What started the glide may still be let go, which is no press on the way. */
+  startedBy?: string,
 ): () => void {
   const press = (event: MouseEvent) => {
-    if (event.button === 0) {
+    const isStart =
+      startedBy !== undefined &&
+      event.target instanceof Element &&
+      event.target.closest(startedBy) !== null;
+    if (event.button === 0 && !isStart) {
       skip();
     }
   };

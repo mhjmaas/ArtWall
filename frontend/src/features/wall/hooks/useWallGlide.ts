@@ -15,7 +15,7 @@ import {
   planDetour,
   type Detour,
 } from "@/features/wall/lib/glidePlan";
-import type { Hang } from "@/features/wall/lib/hang";
+import { stopOf, type Hang } from "@/features/wall/lib/hang";
 import type { WallScroll } from "./useWallScroll";
 
 export interface WallGlide {
@@ -25,6 +25,8 @@ export interface WallGlide {
   glideTo: (position: number, zoomed?: Promise<unknown>) => Promise<void>;
   /** Glide back to the start of the wall. Resolves once it rests there. */
   glideHome: () => Promise<void>;
+  /** Glide to where the map leads for an artwork. Resolves once the wall rests. */
+  glideAlong: (position: number) => Promise<void>;
   /** Stand still where the wall is now, or at the end when it has glided there. */
   stop: () => void;
   /** Go to the end of the glide at once. */
@@ -115,6 +117,24 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
   const glideHome = async () => {
     glideRef.current?.stop();
     await travel({ position: 0, restingX: () => 0, stays: true });
+  };
+
+  const glideAlong = async (position: number) => {
+    glideRef.current?.stop();
+    const restingAt = (hang: Hang, screen: number) =>
+      stopOf(hang, position, screen);
+    await travel({ position, restingX: restingAt, stays: true });
+    const { hang, scroller, origin, position: marker } = scrollRef.current;
+    if (
+      hang &&
+      scroller &&
+      Math.abs(
+        origin + scroller.scrollLeft - restingAt(hang, scroller.clientWidth),
+      ) < 1
+    ) {
+      // Several artworks share a stop, and the marker stays where it was asked to go.
+      marker.set(position);
+    }
   };
 
   const travel = async (destination: Destination) => {
@@ -274,6 +294,7 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
     () => ({
       glideTo,
       glideHome,
+      glideAlong,
       stop: () => glideRef.current?.stop(),
       finish: () => glideRef.current?.finish(),
     }),

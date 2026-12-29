@@ -26,6 +26,14 @@ Going on to the artwork before or after slides the row along the wall in turn, i
 
 The logo on the ledge, and "Back to the start" in the menu of a phone, glide the wall back to its start as on a trip to [a random work](#a-random-work): in 0.7 to 1.65 seconds, and of a long way only the first and the last part go by. A click, Enter, Space, or Escape on the way goes there at once. The Home key always does.
 
+## Along the map
+
+A press on the wall's map glides the wall to that place as [back to the start](#back-to-the-start), in 0.7 to 1.65 seconds, and the marker goes along. Another press on the map goes on from where the wall is. A press on the wall, Enter, Space, or Escape goes there at once.
+
+On a drag, the marker stays under the hand and the wall goes after it: each 90ms it comes two thirds of the way closer, so it slows down gently once the hand stops. It is never more than three quarters of a screen behind, and what is further away goes by unseen, because on a large wall every pixel of the map is many screens. The wheel takes over at any time. The keys of the map have no motion.
+
+While dragging, the wall loads what it passes with one request at a time, at most every 80ms, and everything once it rests.
+
 ## A random work
 
 A random work is a trip along the wall in about 2.7 seconds: the wall glides until the work hangs in the middle, and then zooms in on it. It starts slowly, is fastest halfway, and slows down again, and the zoom starts as gently as the wall stopped. From another artwork it zooms out first, and all of it takes about 3 seconds, because the wall starts to glide before the zoom has quite ended.

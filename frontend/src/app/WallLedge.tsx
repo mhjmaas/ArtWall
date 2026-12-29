@@ -8,6 +8,7 @@ import StepButtons from "@/features/wall/components/StepButtons";
 import type { FilterDrawerControls } from "@/features/filters/hooks/useFilterDrawer";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
+import type { MapWays } from "@/features/wall/hooks/useWallWays";
 import WallMap from "@/features/wall/components/WallMap";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
@@ -36,6 +37,7 @@ interface WallLedgeProps {
   onFrame: ReactNode;
   onFiltersChange: ChangeFilters;
   onHome: () => void;
+  mapWays: MapWays;
   onStep: (rows: Rows) => void;
   onAddPicture: () => void;
 }
@@ -54,6 +56,7 @@ export default function WallLedge({
   onFrame,
   onFiltersChange,
   onHome,
+  mapWays,
   onStep,
   onAddPicture,
 }: WallLedgeProps) {
@@ -133,7 +136,7 @@ export default function WallLedge({
               hang={scroll.hang}
               position={scroll.position}
               bySection={hangsInSeveral(state)}
-              onJump={scroll.jumpTo}
+              ways={mapWays}
             />
           )}
           {curating}
