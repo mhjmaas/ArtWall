@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { openEvents } from "@/lib/api";
+import { followEvents } from "@/lib/followEvents";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
@@ -25,8 +25,6 @@ type Failed =
   | "notStopped"
   | "notPutAside"
   | "notDismissed";
-
-const RECONNECT_MS = 3000;
 
 export interface ProposingState {
   /** Null until it has been told. */
@@ -77,13 +75,9 @@ export function useProposing(): ProposingState {
     return () => controller.abort();
   }, [round, served]);
 
-  useEffect(() => {
-    let source: EventSource;
-    let reconnectTimer: number | undefined;
-    const connect = () => {
-      source = openEvents(PROPOSING_EVENTS);
-      source.onmessage = (event: MessageEvent<string>) => {
-        const told: unknown = JSON.parse(event.data);
+  useEffect(
+    () =>
+      followEvents(PROPOSING_EVENTS, (told) => {
         if (!isProposingStatus(told)) {
           return;
         }
@@ -96,19 +90,9 @@ export function useProposing(): ProposingState {
           setFollowed(true);
         }
         setStatus(told);
-      };
-      source.onerror = () => {
-        if (source.readyState === EventSource.CLOSED) {
-          reconnectTimer = window.setTimeout(connect, RECONNECT_MS);
-        }
-      };
-    };
-    connect();
-    return () => {
-      window.clearTimeout(reconnectTimer);
-      source.close();
-    };
-  }, []);
+      }),
+    [],
+  );
 
   const attempt = (request: () => Promise<unknown>, failed: Failed) => {
     setProblem(null);

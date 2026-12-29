@@ -1,7 +1,7 @@
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { useEffect, useState } from "react";
-import { openEvents } from "@/lib/api";
+import { followEvents } from "@/lib/followEvents";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import { messages } from "./language/queue/messages";
 import {
@@ -12,8 +12,6 @@ import {
   type QueueState,
   type QueueStatus,
 } from "./queueApi";
-
-const RECONNECT_MS = 3000;
 
 export interface Queue {
   /** Null until it is known. */
@@ -35,39 +33,17 @@ export function useQueue(): Queue {
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
-    let source: EventSource;
-    let reconnectTimer: number | undefined;
     let lastState: QueueState | undefined;
-    const connect = () => {
-      source = openEvents(QUEUE_EVENTS);
-      source.onmessage = (event: MessageEvent<string>) => {
-        let told: unknown;
-        try {
-          told = JSON.parse(event.data);
-        } catch {
-          // Not a status. The next event tells it again.
-          return;
+    return followEvents(QUEUE_EVENTS, (told) => {
+      if (isQueueStatus(told)) {
+        setStatus(told);
+        // What failed was about the state before.
+        if (told.state !== lastState) {
+          lastState = told.state;
+          setProblem(null);
         }
-        if (isQueueStatus(told)) {
-          setStatus(told);
-          // What failed was about the state before.
-          if (told.state !== lastState) {
-            lastState = told.state;
-            setProblem(null);
-          }
-        }
-      };
-      source.onerror = () => {
-        if (source.readyState === EventSource.CLOSED) {
-          reconnectTimer = window.setTimeout(connect, RECONNECT_MS);
-        }
-      };
-    };
-    connect();
-    return () => {
-      window.clearTimeout(reconnectTimer);
-      source.close();
-    };
+      }
+    });
   }, []);
 
   return {
