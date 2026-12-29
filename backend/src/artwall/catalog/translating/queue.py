@@ -12,7 +12,9 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from artwall.catalog.queue.places import FIRST
+from artwall.catalog.translating.again import is_ordered_again
 from artwall.catalog.translating.failed import note_failed_work
+from artwall.catalog.translating.lacking import Among, works_lacking
 from artwall.catalog.translating.steps import CURATORS_STEP, DONE_STEP, MOST_TRIES
 
 READY = """
@@ -140,7 +142,11 @@ def note_failed_try(connection: sqlite3.Connection, one: Translating) -> bool:
     )
     which = "work = ? AND language = ? AND tries >= ?"
     has_left = _leave(connection, which, (one.work, one.language, MOST_TRIES)) > 0
-    if has_left:
+    # One that was only to be made again keeps its translation, and lacks nothing.
+    lacks = not is_ordered_again(connection, one.work, one.language) or works_lacking(
+        connection, one.language, Among([one.work])
+    )
+    if has_left and lacks:
         note_failed_work(connection, one.work, one.language)
     return has_left
 
@@ -232,6 +238,20 @@ def count_among(
         "SELECT count(*) FROM translation_queue WHERE language = ? AND in_order"
         " AND work IN (SELECT value FROM json_each(?))",
         (language, json.dumps(list(works))),
+    ).fetchone()[0]
+    return count
+
+
+def count_not_made_again(connection: sqlite3.Connection, language: str) -> int:
+    """Count the works of an order that keep their translation because making it again
+    failed."""
+    count: int = connection.execute(
+        "SELECT count(*) FROM translation_queue WHERE language = ? AND in_order"
+        " AND step = ? AND again IS NOT NULL AND tries >= ?"
+        " AND NOT EXISTS (SELECT 1 FROM untranslated_works AS failed"
+        " WHERE failed.work = translation_queue.work"
+        " AND failed.language = translation_queue.language)",
+        (language, DONE_STEP, MOST_TRIES),
     ).fetchone()[0]
     return count
 

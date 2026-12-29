@@ -13,6 +13,11 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import Texts, is_missing, text_to_show
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.lists.texts import read_texts
+from artwall.catalog.translating.again import (
+    NOTHING,
+    PartsOfEntries,
+    entry_as_lacking,
+)
 from artwall.languages.offered import NOT_KNOWN
 
 
@@ -26,10 +31,14 @@ class LackingArtist(NamedTuple):
 
 
 def lacking_artists(
-    connection: sqlite3.Connection, language: str, among: Collection[int] | None = None
+    connection: sqlite3.Connection,
+    language: str,
+    among: Collection[int] | None = None,
+    *,
+    again: PartsOfEntries = NOTHING,
 ) -> dict[int, LackingArtist]:
     """Return the artists who have no name in a language, by their IDs, of all or among
-    some.
+    some, and those whose name is to be made again.
 
     A name that a user typed before Artwall kept languages goes on to show in each of
     them, and one whose language is not known counts as English."""
@@ -38,16 +47,20 @@ def lacking_artists(
         artist_id
         for (artist_id,) in connection.execute(
             "SELECT id FROM list_entries WHERE list_name = 'artist'"
-            f"{which} AND NOT EXISTS (SELECT 1 FROM entry_texts"
+            f"{which} AND (NOT EXISTS (SELECT 1 FROM entry_texts"
             " WHERE entry_id = id AND part = 'name' AND language = :language"
-            " AND NOT outdated)",
+            " AND NOT outdated) OR id IN (SELECT value FROM json_each(:again)))",
             {
+                "again": json.dumps(list(again)),
                 "language": language,
                 "among": None if among is None else json.dumps(list(among)),
             },
         )
     ]
-    texts = read_texts(connection, candidates)
+    texts = {
+        artist_id: entry_as_lacking(one, language, again.get(artist_id, ()))
+        for artist_id, one in read_texts(connection, candidates).items()
+    }
     asked = _artists_asked(connection, candidates, language)
     lacking = {
         artist_id: LackingArtist(name, (artist_id, name_key(name)) in asked)

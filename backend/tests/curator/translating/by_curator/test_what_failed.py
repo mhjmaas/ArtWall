@@ -34,6 +34,7 @@ from support.translating import (
     held,
     order,
     stop,
+    translations,
     until,
 )
 from support.translating_works import translated
@@ -258,11 +259,19 @@ def test_a_source_that_is_not_asked_again_after_all_is_told_again(
     assert before is not None
     wikidata.broken = False
     tell_queue(dutch_wall, "pause")
-    # It cannot be reached any more, and whoever waits for it is stopped.
-    with held(wikidata, lambda: None):
-        assert try_again(dutch_wall, "unanswered") == 3
-        assert failed(dutch_wall) is None
+    told: list[object] = []
+
+    def during() -> None:
+        told.append(failed(dutch_wall))
         stop(dutch_wall)
+
+    # It is stopped before the source answers the first request.
+    with held(wikidata, during):
+        assert try_again(dutch_wall, "unanswered") == 3
+        until(lambda: told)
+
+    until(lambda: not translations(dutch_wall)["orders"])
+    assert told == [None]
 
     assert failed(dutch_wall) == before
 

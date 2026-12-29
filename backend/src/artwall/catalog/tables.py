@@ -377,6 +377,8 @@ CREATE TABLE IF NOT EXISTS names_to_translate (
     -- As in translation_queue.
     put_off INTEGER NOT NULL DEFAULT 0,
     has_gained INTEGER NOT NULL DEFAULT 0,
+    -- As in translation_queue: "name" and "sentence".
+    again TEXT,
     PRIMARY KEY (language, source, list_name, entry_id, name_key)
 ) WITHOUT ROWID;
 -- The works that wait for a translation, by their numbers and the language. This
@@ -408,6 +410,10 @@ CREATE TABLE IF NOT EXISTS translation_queue (
     put_off INTEGER NOT NULL DEFAULT 0,
     -- It got a text or a name from this order.
     has_gained INTEGER NOT NULL DEFAULT 0,
+    -- What the order still has to make again although it is there, as a JSON list of
+    -- "title", "description", "notes", and "reasons", or NULL when it only adds what is
+    -- missing.
+    again TEXT,
     PRIMARY KEY (work, language)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS translation_queue_order

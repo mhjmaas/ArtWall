@@ -75,6 +75,9 @@ class LackingName:
     """What belongs in it, when that is missing too and asked for."""
     reason: Original | None = None
     """Why the Curator proposes it, likewise."""
+    again: frozenset[str] = frozenset()
+    """What of it takes the place of a translation by the Curator: "name", "sentence", or
+    both."""
 
     @property
     def is_done(self) -> bool:

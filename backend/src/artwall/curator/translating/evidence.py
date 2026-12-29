@@ -5,14 +5,18 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from typing import NamedTuple
 
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.file_titles import titles_of_file
+from artwall.artworks.made_again import as_lacking
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.texts import Text, Texts, is_missing, text_to_translate
 from artwall.artworks.work_texts import texts_of
+from artwall.catalog.store import Catalog
+from artwall.catalog.translating.queue import Translating
 from artwall.curator.curating.naming.titles import GivenTitle, SettledTitle
 from artwall.curator.exceptions import NoArtworkError, ToolProblemError
 from artwall.curator.task import Evidence, Shown
@@ -31,17 +35,43 @@ MOST_TITLES = 20
 """How many titles of the sources the model gets. Some works have a hundred."""
 
 
-async def gathered(
-    workbench: Workbench, artwork_id: str, translation: Translation, asked: OnceMore
-) -> Evidence:
-    """Return what the model needs for all that a work lacks now. With nothing for it to
-    do, the task is over. Raises NoArtworkError when the work is gone or no art any
-    more."""
-    catalog = workbench.library.catalog
-    known = await run_in_threadpool(catalog.curators_art.find, artwork_id)
-    stored = await run_in_threadpool(catalog.find, artwork_id)
+class WorkToTranslate(NamedTuple):
+    """A work without what is made again of it, so that it is translated like the rest
+    that is missing."""
+
+    known: ArtworkRecord
+    """As the Curator may know it."""
+    stored: ArtworkRecord
+    """As it is stored."""
+    again: frozenset[str]
+
+
+def work_to_translate(catalog: Catalog, one: Translating) -> WorkToTranslate | None:
+    """Return a work as it is now, or None when it is gone or no art any more."""
+    known, stored = (
+        catalog.curators_art.find(one.artwork_id),
+        catalog.find(one.artwork_id),
+    )
     if known is None or stored is None:
-        raise NoArtworkError(artwork_id)
+        return None
+    again = catalog.translations.by_curator.to_make_again(one)
+    return WorkToTranslate(
+        as_lacking(known, one.language, again),
+        as_lacking(stored, one.language, again),
+        again,
+    )
+
+
+async def gathered(
+    workbench: Workbench, one: Translating, translation: Translation, asked: OnceMore
+) -> Evidence:
+    """Return what the model needs for all that a work lacks now, or that is made again.
+    With nothing for it to do, the task is over. Raises NoArtworkError when the work is
+    gone or no art any more."""
+    work = await run_in_threadpool(work_to_translate, workbench.library.catalog, one)
+    if work is None:
+        raise NoArtworkError(one.artwork_id)
+    known, stored, translation.again = work
     workbench.artwork_id = known.id  # A scan can have given it another one since.
     workbench.tells_of([known], with_notes=True)
     # Telling the language of a long text takes a moment.

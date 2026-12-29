@@ -22,6 +22,7 @@ from artwall.catalog.translating.lacking import (
     all_to_ask,
     count_lacking,
 )
+from artwall.catalog.translating.making_again import add_to_make_again
 from artwall.catalog.translating.named import LackingName
 from artwall.catalog.translating.names_queue import add_names, count_names
 from artwall.catalog.translating.queue import (
@@ -88,10 +89,13 @@ def order_from_curator(
     can_ask: CanAsk,
     names: Collection[LackingName],
     among: Among | None = None,
+    *,
+    again: bool = False,
 ) -> bool:
     """Have the Curator translate what is lacking in a language, for all works or among
-    some, with the names that go before them. What is lacking joins an order that is
-    there, and the works and names that wait already keep their place.
+    some, with the names that go before them. Again tells to make again all that it
+    translated before as well. What is lacking joins an order that is there, and the
+    works and names that wait already keep their place.
 
     What an earlier order could not do is not told while it waits. When that goes for
     any work, there is a new snapshot, as the wall can show those. Return whether there
@@ -110,6 +114,8 @@ def order_from_curator(
         by_curator=True,
     )
     add_names(connection, language, (one.key for one in names), added)
+    if again:
+        add_to_make_again(connection, language, can_ask, added)
     if _left(connection, language) == (0, 0):
         return False
     _count_in(connection, language, added, before, by_curator=True)
@@ -197,6 +203,8 @@ def stop(connection: sqlite3.Connection) -> bool:
     connection.execute("DELETE FROM translation_queue")
     connection.execute("DELETE FROM names_to_translate")
     connection.execute("DELETE FROM translation_orders")
+    # What the Curator did last is none of an earlier order any more.
+    connection.execute("UPDATE ended_orders SET is_latest = 0")
     tell_unanswered_again(connection)
     has_new = _failed_works(connection) != failed
     if has_new:

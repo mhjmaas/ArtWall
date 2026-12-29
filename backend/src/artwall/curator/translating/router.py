@@ -14,7 +14,12 @@ from artwall.core.form_input import validated
 from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.curator.exceptions import NoArtworkError, NoModelError
 from artwall.curator.translating.runner import TranslationOrders
-from artwall.curator.translating.schemas import AgainInput, OrderInput, WorkInput
+from artwall.curator.translating.schemas import (
+    AgainInput,
+    EverythingInput,
+    OrderInput,
+    WorkInput,
+)
 from artwall.lookup.sources.store import UnreadableSourcesError
 from artwall.wall.dependencies import active_filters
 
@@ -41,10 +46,12 @@ def create_translating_router(orders: TranslationOrders) -> APIRouter:
     @router.post("", status_code=202)
     async def order(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Order all that lacks something in a language: from the sources, and from the
-        Curator when it has a model."""
-        language = validated(OrderInput, payload).language
+        Curator when it has a model, also again what that translated before."""
+        asked = validated(EverythingInput, payload)
         try:
-            return await orders.order(language)
+            return await orders.order(asked.language, again=asked.again)
+        except NoModelError as error:
+            raise refused(409, "no-model") from error
         except UnreadableSourcesError as error:
             raise HTTPException(500, error.reason) from error
 

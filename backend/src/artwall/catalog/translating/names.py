@@ -8,6 +8,7 @@ import json
 import sqlite3
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
+from typing import NamedTuple
 
 from artwall.artworks.artists.one_artist import with_name_translated
 from artwall.artworks.origins import CURATOR
@@ -26,6 +27,11 @@ from artwall.catalog.lists.artists.stored import read_artist, store_artist
 from artwall.catalog.lists.changes import remember_lost
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.catalog.saving.artists import ids_of_known_artists
+from artwall.catalog.translating.again import (
+    NOTHING,
+    PartsOfEntries,
+    entry_as_lacking,
+)
 from artwall.catalog.translating.lacking_artists import lacking_artists
 from artwall.catalog.translating.named import (
     GivenName,
@@ -54,18 +60,25 @@ def entries_of_work(connection: sqlite3.Connection, work: int) -> list[int]:
 
 
 def names_lacking(
-    connection: sqlite3.Connection, language: str, entry_ids: Collection[int]
+    connection: sqlite3.Connection,
+    language: str,
+    entry_ids: Collection[int],
+    *,
+    again: PartsOfEntries = NOTHING,
 ) -> list[LackingName]:
-    """Return those of the entries that have a name, but none in a language, as far as
-    the Curator may hear of them."""
+    """Return those of the entries that have a name, but none in a language, or one that
+    is to be made again, as far as the Curator may hear of them."""
     known = entries_known(connection, entry_ids)
-    return all_names_lacking(
-        connection, language, [one for one in entry_ids if one in known]
-    )
+    entry_ids = [one for one in entry_ids if one in known]
+    return all_names_lacking(connection, language, entry_ids, again=again)
 
 
 def all_names_lacking(
-    connection: sqlite3.Connection, language: str, entry_ids: Collection[int]
+    connection: sqlite3.Connection,
+    language: str,
+    entry_ids: Collection[int],
+    *,
+    again: PartsOfEntries = NOTHING,
 ) -> list[LackingName]:
     """Return the same, whether the Curator may hear of them or not. To find that out
     goes through all works, and is not needed for the entries of works of art."""
@@ -78,8 +91,8 @@ def all_names_lacking(
         )
     }
     artists = [one for one, kind in kinds.items() if kind == "artist"]
-    artists_lacking = lacking_artists(connection, language, artists)
-    texts = read_texts(connection, kinds)
+    artists_lacking = lacking_artists(connection, language, artists, again=again)
+    texts = _texts_to_translate(connection, language, kinds, again)
     found = []
     for entry_id in dict.fromkeys(entry_ids):
         if entry_id not in texts:
@@ -90,18 +103,39 @@ def all_names_lacking(
             continue
         about = text_to_show(texts[entry_id].sentences, language)
         key = ListedKey(kind, entry_id)
-        found.append(LackingName(key, kind, original[1].text, original[0], about))
+        made = again.get(entry_id, frozenset())
+        found.append(
+            LackingName(key, kind, original[1].text, original[0], about, again=made)
+        )
     return found
 
 
+def _texts_to_translate(
+    connection: sqlite3.Connection,
+    language: str,
+    entry_ids: Iterable[int],
+    again: PartsOfEntries,
+) -> dict[int, EntryTexts]:
+    """Return the texts of entries without what is to be made again."""
+    return {
+        entry_id: entry_as_lacking(texts, language, again.get(entry_id, ()))
+        for entry_id, texts in read_texts(connection, entry_ids).items()
+    }
+
+
 def texts_lacking(
-    connection: sqlite3.Connection, language: str, entry_ids: Collection[int]
+    connection: sqlite3.Connection,
+    language: str,
+    entry_ids: Collection[int],
+    *,
+    again: PartsOfEntries = NOTHING,
 ) -> list[LackingName]:
     """Return the same with the sentences of styles, tags, and collections, also of
     those that only lack that."""
     known = entries_known(connection, entry_ids)
     entry_ids = [one for one in entry_ids if one in known]
-    by_id = {one.key: one for one in all_names_lacking(connection, language, entry_ids)}
+    lacking = all_names_lacking(connection, language, entry_ids, again=again)
+    by_id = {one.key: one for one in lacking}
     kinds: dict[int, EntryType] = dict(
         connection.execute(
             "SELECT id, list_name FROM list_entries WHERE list_name != 'artist'"
@@ -109,7 +143,7 @@ def texts_lacking(
             (json.dumps(list(entry_ids)),),
         ).fetchall()
     )
-    texts = read_texts(connection, kinds)
+    texts = _texts_to_translate(connection, language, kinds, again)
     for entry_id, kind in kinds.items():
         if entry_id not in texts:
             continue
@@ -123,6 +157,7 @@ def texts_lacking(
             text_to_show(texts[entry_id].names, language),
             language,
             lacks_name=False,
+            again=again.get(entry_id, frozenset()),
         )
         by_id[key] = replace(named, about="", sentence=sentence)
     return list(by_id.values())
@@ -175,17 +210,30 @@ def of_proposed(given: Iterable[GivenName]) -> dict[ProposedKey, GivenName]:
     return {one.of.key: one for one in given if isinstance(one.of.key, ProposedKey)}
 
 
+class KeptNames(NamedTuple):
+    """What came of keeping names."""
+
+    made: PartsOfEntries
+    """What was kept of which entries."""
+    changed: bool
+    """Any of it is something new, and not what they had already."""
+
+
 def keep_given_names(
     connection: sqlite3.Connection, language: str, given: Mapping[int, GivenName]
-) -> bool:
+) -> KeptNames:
     """Keep what the Curator made of entries in a language, by their IDs, where they
-    still lack it and still have the text that it translated. Nothing becomes one with
-    something else by that. Return whether anything changed."""
+    still lack it, or have only its own translation that is to be made again, and still
+    have the text that it translated. Nothing becomes one with something else by
+    that."""
+    made: dict[int, frozenset[str]] = {}
     changed = False
     for entry_id, one in given.items():
-        before = read_texts(connection, [entry_id]).get(entry_id)
-        if before is None:
+        there = read_texts(connection, [entry_id]).get(entry_id)
+        if there is None:
             continue
+        parts = set()
+        before = entry_as_lacking(there, language, one.of.again)
         original = text_to_translate(before.names, language)
         is_same = original is not None and (original[0], original[1].text) == (
             one.of.language,
@@ -195,12 +243,18 @@ def keep_given_names(
             if one.of.kind == "artist":
                 _keep_artist(connection, entry_id, language, one, one.name)
             else:
-                _keep_name(connection, entry_id, language, one, one.name, before)
-            changed = True
-        if one.sentence is not None and one.of.sentence is not None:
-            sentence = one.of.sentence.text, one.sentence
-            changed |= _keep_sentence(connection, entry_id, language, *sentence)
-    return changed
+                _keep_name(connection, entry_id, language, one, one.name, there)
+            parts.add("name")
+        if (
+            one.sentence is not None
+            and one.of.sentence is not None
+            and _keep_sentence(connection, entry_id, language, one, one.sentence)
+        ):
+            parts.add("sentence")
+        if parts:
+            made[entry_id] = frozenset(parts)
+            changed |= read_texts(connection, [entry_id]).get(entry_id) != there
+    return KeptNames(made, changed)
 
 
 def _keep_artist(
@@ -236,7 +290,7 @@ def _keep_name(
 ) -> None:
     """Keep the name of an entry of the lists. Another one can have the same name, as
     two entries can be called the same in one language."""
-    names: Texts = before.names
+    names: Texts = entry_as_lacking(before, language, given.of.again).names
     made_from = given.of.language
     if made_from == NOT_KNOWN != given.language_told:
         names = with_language_told(names, given.language_told)
@@ -261,12 +315,16 @@ def _keep_sentence(
     connection: sqlite3.Connection,
     entry_id: int,
     language: str,
-    original: str,
+    given: GivenName,
     sentence: str,
 ) -> bool:
-    texts = read_texts(connection, [entry_id])[entry_id]
+    """Keep what belongs in an entry, and return whether it was still wanted."""
+    there = read_texts(connection, [entry_id])[entry_id]
+    texts = entry_as_lacking(there, language, given.of.again & {"sentence"})
     found = text_to_translate(texts.sentences, language)
-    if found is None or found[1].text != original:
+    if found is None or given.of.sentence is None:
+        return False
+    if found[1].text != given.of.sentence.text:
         return False
     text = Text(sentence, CURATOR, made_from=found[0])
     sentences = with_text(texts.sentences, language, text)

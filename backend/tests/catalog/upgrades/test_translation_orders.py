@@ -99,3 +99,17 @@ def test_an_order_that_ran_before_structure_28_tells_what_failed_in_it(
         [ended] = connection.execute("SELECT * FROM ended_orders").fetchall()
     assert (ended["works"], ended["names"]) == (int(tries == 0), 0)
     assert ended["seconds"] is None
+
+
+def test_an_order_from_before_structure_29_only_adds_what_is_missing(
+    recorded_settings: Settings,
+) -> None:
+    put_back(28, recorded_settings.data_dir)
+    catalog = Catalog(recorded_settings.data_dir)
+    [waiting] = catalog.translations.read(CanAsk()).orders
+    assert (waiting.language, waiting.works) == ("nl", 2)
+
+    with catalog.connect() as connection:
+        for table in ("translation_queue", "names_to_translate"):
+            marks = connection.execute(f"SELECT again FROM {table}").fetchall()
+            assert [tuple(one) for one in marks] == [(None,)]

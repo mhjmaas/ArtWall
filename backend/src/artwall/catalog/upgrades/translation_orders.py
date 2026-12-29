@@ -136,3 +136,9 @@ def keep_what_came_of_orders(connection: sqlite3.Connection) -> None:
     connection.execute("ALTER TABLE translation_orders ADD COLUMN started REAL")
     for statement in _WHAT_CAME.split(";"):
         connection.execute(statement)
+
+
+def add_what_to_make_again(connection: sqlite3.Connection) -> None:
+    """The orders that wait only add what is missing, as before."""
+    for table in ("translation_queue", "names_to_translate"):
+        connection.execute(f"ALTER TABLE {table} ADD COLUMN again TEXT")

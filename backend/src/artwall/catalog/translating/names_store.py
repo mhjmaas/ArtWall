@@ -12,6 +12,7 @@ from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating import names_queue
+from artwall.catalog.translating.again import note_entries_made, parts_of_entries
 from artwall.catalog.translating.gained import entries_gained, names_gained
 from artwall.catalog.translating.named import (
     EntryKey,
@@ -51,7 +52,8 @@ class NamesInOrders:
             entries = [one.entry_id for one in keys if isinstance(one, ListedKey)]
             silent = _artists_without_answer(connection, language, entries)
             asked = [one for one in entries if one not in silent]
-            found = texts_lacking(connection, language, asked)
+            again = parts_of_entries(connection, language, asked)
+            found = texts_lacking(connection, language, asked, again=again)
             if len(entries) < len(keys):
                 hidden = self._hidden.read(connection)
                 proposed = proposed_lacking(connection, language, hidden)
@@ -99,13 +101,14 @@ def _keep(
     connection: sqlite3.Connection, names: TranslatingNames, given: Sequence[GivenName]
 ) -> bool:
     language, entries, proposed = names.language, of_entries(given), of_proposed(given)
-    changed = keep_given_names(connection, language, entries)
-    changed |= keep_proposed(connection, language, proposed)
-    if changed:
-        named = [one for one, name in entries.items() if name.name is not None]
+    kept = keep_given_names(connection, language, entries)
+    has_proposed = keep_proposed(connection, language, proposed)
+    note_entries_made(connection, language, kept.made)
+    if kept.made or has_proposed:
+        named = [one for one, parts in kept.made.items() if "name" in parts]
         entries_gained(connection, named, language)
         names_gained(connection, (one.of.key for one in given), language)
-    return changed
+    return kept.changed or has_proposed
 
 
 def _artists_without_answer(

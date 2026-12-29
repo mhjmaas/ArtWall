@@ -85,16 +85,20 @@ class TranslationOrders:
         ):
             self._loop.call_soon_threadsafe(self._telling.ask)
 
-    async def order(self, language: str) -> dict[str, Any]:
+    async def order(self, language: str, *, again: bool = False) -> dict[str, Any]:
         """Order all that lacks something in a language, after what a user chose before.
         It goes on in that language after a switch. With a model, the Curator translates
-        what the sources do not have, and without one, only those are asked."""
+        what the sources do not have, and without one, only those are asked. Again has it
+        make again what it translated before, too. Raises NoModelError for that."""
 
         def order() -> None:
+            has_model = self._connected()
+            if again and not has_model:
+                raise NoModelError
             can_ask = self._fetching.can_ask()
-            if not self._connected():
+            if not has_model:
                 self._store.order(language, can_ask)
-            elif self._store.order_from_curator(language, can_ask):
+            elif self._store.order_from_curator(language, can_ask, again=again):
                 self._on_changed()
 
         await run_in_threadpool(order)

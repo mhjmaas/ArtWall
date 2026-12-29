@@ -21,8 +21,17 @@ State = Literal[
 SHOWN_STATUSES = ("curated", "unable-to-match", "checked-by-you", "waiting")
 
 
+def _is_over(progress: QueueProgress, now: Now) -> bool:
+    """Tell whether the order of all that it translates is done: the last of it is kept
+    then, and only not let go of yet."""
+    ended = progress.following.ended
+    return ended is not None and {one.language for one in now.translating} == {
+        ended.language
+    }
+
+
 def _state(progress: QueueProgress, now: Now, *, has_model: bool) -> State:
-    busy = bool(now.busy or now.translating)
+    busy = bool(now.busy or (now.translating and not _is_over(progress, now)))
     if not has_model:
         return "no-model"
     if now.model_wait.lost:
@@ -40,9 +49,9 @@ def _leading(progress: QueueProgress, now: Now, state: State) -> Following:
     following = progress.following
     if following.now is not None:
         return following
-    if now.translating and not progress.waiting:
-        # Stopped, or taken out in another way, while it was busy with this.
+    if now.translating and not progress.waiting and not _is_over(progress, now):
         [language, *_] = [one.language for one in now.translating]
+        # Stopped, or taken out in another way, while it was busy with this.
         return replace(
             following, leads="translating", now=OrderNow(language, None, 0), ended=None
         )

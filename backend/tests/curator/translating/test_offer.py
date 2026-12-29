@@ -33,7 +33,12 @@ from support.translating import (
 )
 from support.work_texts import give_texts
 
-WITHOUT_MODEL = {"has_model": False, "seconds": None, "can_do_the_rest": False}
+WITHOUT_MODEL = {
+    "has_model": False,
+    "seconds": None,
+    "can_do_the_rest": False,
+    "can_translate_again": False,
+}
 
 
 def offered(client: TestClient) -> int:

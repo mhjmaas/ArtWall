@@ -14,6 +14,12 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple, get_args
 
 from artwall.artworks.record import WorkPart
+from artwall.catalog.translating.again import (
+    IS_THERE,
+    NOTHING,
+    TITLE_WAITS,
+    parts_of_entries,
+)
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking_artists import lacking_artists
 from artwall.catalog.translating.steps import DONE_STEP
@@ -25,15 +31,14 @@ CAN_BE_TRANSLATED = (
 )
 """Which works an order for translations takes."""
 
-_IS_THERE = "text <> '' AND NOT from_name AND NOT outdated AND NOT held_back"
 # By the same rule as is_missing. One that was cleared in the language counts as there.
 _MISSING = f"""
     EXISTS (SELECT 1 FROM artwork_texts
-        WHERE work = number AND part = '{{part}}' AND {_IS_THERE})
+        WHERE work = number AND part = '{{part}}' AND {IS_THERE})
     AND NOT EXISTS (SELECT 1 FROM artwork_texts
         WHERE work = number AND part = '{{part}}' AND NOT outdated
             AND (language = :language OR :language = '{ENGLISH}'
-                AND language = '{NOT_KNOWN}' AND {_IS_THERE}))
+                AND language = '{NOT_KNOWN}' AND {IS_THERE}))
 """
 _OTHER_PARTS = [part for part in get_args(WorkPart) if part != "title"]
 
@@ -41,7 +46,8 @@ _OTHER_PARTS = [part for part in get_args(WorkPart) if part != "title"]
 # another match is told from the one that a work has (saving/texts.py).
 _FOUND = f"""
 WITH works AS (
-    SELECT number, artist_id, origins, {_MISSING.format(part="title")} AS lacks_title,
+    SELECT number, artist_id, origins,
+        ({_MISSING.format(part="title")}) OR (:again AND {TITLE_WAITS}) AS lacks_title,
         artist_id IN (SELECT value FROM json_each(:artists)) IS TRUE AS lacks_artist
     FROM artworks WHERE {CAN_BE_TRANSLATED} {{only}}
 ),
@@ -96,6 +102,12 @@ class Lacking:
     names: int = 0
     """The styles, tags, collections, and suggestions for the lists that lack a name or
     another text."""
+    can_make_again: bool = False
+    """Nothing is lacking, and there is something that the Curator translated."""
+
+    @property
+    def is_nothing(self) -> bool:
+        return not (self.works or self.names)
 
 
 @dataclass(frozen=True)
@@ -122,6 +134,17 @@ def count_works_lacking(
     return int(count)
 
 
+_GOES_THERE = f"step = {DONE_STEP} OR place > excluded.place"
+JOINS_ORDER = f"""in_order = 1, by_curator = max(by_curator, excluded.by_curator),
+    place = iif({_GOES_THERE}, excluded.place, place),
+    added = iif({_GOES_THERE}, excluded.added, added),
+    tries = iif(step = {DONE_STEP}, 0, tries),
+    put_off = iif(step = {DONE_STEP}, 0, put_off),
+    step = iif(step = {DONE_STEP}, excluded.step, step)"""
+"""What changes of a work in the queue that joins an order. It keeps its place and its
+step, unless it waited by itself behind all others, or was done in the same order."""
+
+
 def add_lacking_to_queue(
     connection: sqlite3.Connection,
     language: str,
@@ -135,17 +158,13 @@ def add_lacking_to_queue(
 ) -> None:
     """Have the works that lack something wait in the queue as part of the order for
     their language, each for the first step in which a source can be asked for it. The
-    others go to another step.
-
-    A work that waits already keeps its place and its step, unless it waited by itself
-    behind all others, and one that was done in the same order waits again."""
+    others go to another step."""
     only = "" if among is None else _ONLY
     values = (
         _values(connection, language, can_ask)
         if among is None
         else _values_among(connection, language, can_ask, among)
     )
-    goes_there = f"step = {DONE_STEP} OR place > excluded.place"
     connection.execute(
         f"""INSERT INTO translation_queue
             (work, language, place, added, step, by_curator, in_order)
@@ -156,14 +175,7 @@ def add_lacking_to_queue(
             SELECT number AS asked, min(step) AS step FROM to_ask GROUP BY number
         ) ON asked = number
         WHERE true
-        ON CONFLICT (work, language) DO UPDATE SET in_order = 1,
-            by_curator = max(by_curator, excluded.by_curator),
-            place = iif({goes_there}, excluded.place, place),
-            added = iif({goes_there}, excluded.added, added),
-            tries = iif(step = {DONE_STEP}, 0, tries),
-            put_off = iif(step = {DONE_STEP}, 0, put_off),
-            step = iif(step = {DONE_STEP}, excluded.step, step)
-        """,
+        ON CONFLICT (work, language) DO UPDATE SET {JOINS_ORDER}""",
         {
             **values,
             "place": place,
@@ -245,13 +257,14 @@ def all_to_ask(
     can_ask: CanAsk,
     among: Sequence[int] | None = None,
 ) -> list[ToAsk]:
-    """Return what can be asked for the works that lack a name in a language now, the
-    first step of each work first, for all works or among some."""
+    """Return what can be asked for the works that lack a name in a language now, or for
+    which an order makes one again, the first step of each work first, for all works or
+    among some."""
     only = "" if among is None else _ONLY
     values = (
-        _values(connection, language, can_ask)
+        _values(connection, language, can_ask, again=True)
         if among is None
-        else _values_among(connection, language, can_ask, Among(among))
+        else _values_among(connection, language, can_ask, Among(among), again=True)
     )
     rows = connection.execute(
         f"{_FOUND.format(only=only)}"
@@ -273,11 +286,16 @@ def _artists_of(connection: sqlite3.Connection, works: Collection[int]) -> set[i
 
 
 def _values_among(
-    connection: sqlite3.Connection, language: str, can_ask: CanAsk, among: Among
+    connection: sqlite3.Connection,
+    language: str,
+    can_ask: CanAsk,
+    among: Among,
+    *,
+    again: bool = False,
 ) -> dict[str, Any]:
     artists = _artists_of(connection, among.works)
     return {
-        **_values(connection, language, can_ask, artists),
+        **_values(connection, language, can_ask, artists, again=again),
         "among": json.dumps(list(among.works)),
         "entries": json.dumps(list(among.entries)),
     }
@@ -288,10 +306,16 @@ def _values(
     language: str,
     can_ask: CanAsk,
     artists: Collection[int] | None = None,
+    *,
+    again: bool = False,
 ) -> dict[str, Any]:
-    lacking = lacking_artists(connection, language, artists)
+    """Return the values for the SQL above. Again tells that a name which an order makes
+    again counts as lacking."""
+    ordered = parts_of_entries(connection, language, artists) if again else NOTHING
+    lacking = lacking_artists(connection, language, artists, again=ordered)
     return {
         "language": language,
+        "again": again,
         "artists": json.dumps(list(lacking)),
         "artists_to_ask": json.dumps(
             [one for one, artist in lacking.items() if not artist.was_asked]

@@ -20,6 +20,13 @@ class OrderInput(BaseModel):
     language: AskedLanguage
 
 
+class EverythingInput(OrderInput):
+    """The same for all works."""
+
+    again: bool = False
+    """The Curator makes again what it translated before, beside what is missing."""
+
+
 class AgainInput(BaseModel):
     """What to translate once more, because it did not work."""
 
@@ -71,6 +78,8 @@ def told_about(
         else None,
         # The Curator can do what is left of an order that only asked the sources.
         "can_do_the_rest": is_offered and has_model and now.is_only_fetched,
+        # Nothing is missing, and the Curator could make its translations again.
+        "can_translate_again": lacking is not None and lacking.can_make_again,
         "can_fetch": lacking is not None and lacking.can_fetch,
         "unanswered": []
         if lacking is None

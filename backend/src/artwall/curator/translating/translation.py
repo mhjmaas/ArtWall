@@ -66,6 +66,8 @@ class Translation:
     """What the sources have that is this work, for its title."""
     silent: str | None = None
     """The name of a source that did not answer, so that nobody makes up a title."""
+    again: frozenset[str] = frozenset()
+    """The parts that are made again, which it sees as missing."""
     without_language: dict[str, str] = field(default_factory=dict)
     """What it gave without the language of the original, for which it was asked
     once."""
@@ -81,11 +83,13 @@ class Translation:
         self.done, self.hidden = Translated(), ()
         self.results, self.silent = (), None
         self.known, self.without_language = None, {}
+        self.again = frozenset()
 
     def look_up(self, known: ArtworkRecord, stored: ArtworkRecord) -> None:
         """Look up what a work lacks now, but for its title, given as the Curator knows
-        it and as it is stored."""
+        it and as it is stored, both without what is made again."""
         self.known = known
+        self.done = replace(self.done, again=self.again)
         for part in LONG_PARTS:
             if found := text_to_translate(texts_of(known, part), self.language):
                 self._add(part, *found)

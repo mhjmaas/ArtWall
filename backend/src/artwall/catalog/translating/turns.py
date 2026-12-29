@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
+from artwall.catalog.translating.again import parts_of_entries
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
 from artwall.catalog.translating.lacking_artists import lacking_artists
@@ -141,7 +142,9 @@ def artist_of(connection: sqlite3.Connection, turn: Turn) -> str | None:
     ).fetchone()
     if row is None or row["artist_id"] is None:
         return None
-    lacking = lacking_artists(connection, turn.language, [row["artist_id"]])
+    artist = [row["artist_id"]]
+    again = parts_of_entries(connection, turn.language, artist)
+    lacking = lacking_artists(connection, turn.language, artist, again=again)
     return next((artist.name for artist in lacking.values()), None)
 
 

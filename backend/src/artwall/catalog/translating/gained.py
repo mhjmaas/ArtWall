@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Collection, Iterable
 
 from artwall.catalog.translating.named import EntryKey, stored_key
-from artwall.catalog.translating.steps import DONE_STEP
+from artwall.catalog.translating.steps import DONE_STEP, MOST_TRIES
 
 
 def works_gained(
@@ -67,10 +67,12 @@ def count_gained(
     connection: sqlite3.Connection, language: str, without: Collection[int]
 ) -> tuple[int, int]:
     """Count the works and the names of an order that got something, without some works,
-    which failed after they got a part. A name of which a part failed does not count."""
+    which failed after they got a part. Neither does one count that could not be made
+    again as a whole, or a name of which a part failed."""
     [works] = connection.execute(
         "SELECT count(*) FROM translation_queue"
         " WHERE language = ? AND in_order AND has_gained"
+        f" AND NOT (again IS NOT NULL AND tries >= {MOST_TRIES})"
         " AND work NOT IN (SELECT value FROM json_each(?))",
         (language, json.dumps(list(without))),
     ).fetchone()

@@ -19,6 +19,15 @@ from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.language import has_switched
 from artwall.catalog.texts.works import hold_back
 from artwall.catalog.translating import orders, queue
+from artwall.catalog.translating.again import (
+    NOTHING,
+    PartsOfEntries,
+    is_ordered_again,
+    note_entries_made,
+    note_work_made,
+    parts_of_entries,
+    parts_of_work,
+)
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.failed import forget_failed_works
 from artwall.catalog.translating.gained import entries_gained, works_gained
@@ -101,7 +110,9 @@ class CuratorsTranslations:
             return {
                 "is_missing": is_missing,
                 "is_offered": is_missing and uses_others,
-                "waits": queue.waits(connection, work, language),
+                # What is only made again is there meanwhile.
+                "waits": queue.waits(connection, work, language)
+                and (is_missing or not is_ordered_again(connection, work, language)),
             }
 
     def left_after_curating(self, artwork_id: str, language: str) -> Translating | None:
@@ -115,6 +126,11 @@ class CuratorsTranslations:
                 return None
             return Translating(row["number"], language, row["id"])
 
+    def to_make_again(self, one: Translating) -> frozenset[str]:
+        """Return the parts of a work that an order still has to make again."""
+        with open_catalog(self.data_dir, self.db_path, "BEGIN") as connection:
+            return parts_of_work(connection, one.work, one.language)
+
     def names_lacking(self, one: Translating) -> list[LackingName]:
         """Return the names that the entries of a work lack, without that of an artist
         whom the Curator may not know, or for whom a source did not answer."""
@@ -122,7 +138,11 @@ class CuratorsTranslations:
             record = read_artwork(connection, one.artwork_id)
             if record is None:
                 return []
-            lacking = _names_lacking(connection, one.work, record, one.language)
+            entries = entries_of_work(connection, one.work)
+            again = parts_of_entries(connection, one.language, entries)
+            lacking = _names_lacking(
+                connection, one.work, record, one.language, again=again
+            )
             if queue.goes_with_its_order(connection, one):
                 # Asked for with the names of the order, as often as that may be.
                 without = given_up(connection, one.language)
@@ -155,12 +175,10 @@ class CuratorsTranslations:
     def keep_names(self, one: Translating, given: Sequence[GivenName]) -> bool:
         """Keep what the Curator calls entries, and return whether anything changed."""
         with open_catalog(self.data_dir, self.db_path) as connection:
-            entries = of_entries(given)
-            changed = keep_given_names(connection, one.language, entries)
-            if changed:
-                named = [one for one, name in entries.items() if name.name is not None]
-                entries_gained(connection, named, one.language)
-            return changed
+            kept = keep_given_names(connection, one.language, of_entries(given))
+            note_entries_made(connection, one.language, kept.made)
+            entries_gained(connection, kept.made, one.language)
+            return kept.changed
 
     def keep(
         self, one: Translating, translated: Translated, hidden: Collection[WorkPart]
@@ -169,8 +187,9 @@ class CuratorsTranslations:
         may not hear of some of its texts."""
         with open_catalog(self.data_dir, self.db_path) as connection:
             saved = keep_translated(connection, one.work, one.language, translated)
-            if saved.changed:
+            if saved.changed or saved.made:
                 works_gained(connection, [one.work], one.language)
+            note_work_made(connection, one.work, one.language, saved.made)
             if saved.is_there:
                 for part in hidden:
                     hold_back(connection, one.work, part)
@@ -233,9 +252,15 @@ def _lacks(
 
 
 def _names_lacking(
-    connection: sqlite3.Connection, work: int, record: ArtworkRecord, language: str
+    connection: sqlite3.Connection,
+    work: int,
+    record: ArtworkRecord,
+    language: str,
+    *,
+    again: PartsOfEntries = NOTHING,
 ) -> list[LackingName]:
-    lacking = names_lacking(connection, language, entries_of_work(connection, work))
+    entries = entries_of_work(connection, work)
+    lacking = names_lacking(connection, language, entries, again=again)
     if any(one.kind == "artist" for one in lacking):
         [known] = read_known(connection, [record.id]) or [record]
         if known.artist != record.artist:

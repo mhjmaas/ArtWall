@@ -9,6 +9,7 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
+from artwall.artworks.made_again import as_lacking
 from artwall.artworks.origins import CURATOR, Origin, is_a_source
 from artwall.artworks.reasons import Reason
 from artwall.artworks.texts import Text, Texts, with_language_told, with_text
@@ -49,6 +50,8 @@ class Translated:
     title: Settled = field(default_factory=Settled)
     texts: dict[LongPart, TranslatedText] = field(default_factory=dict)
     reasons: dict[Where, TranslatedReason] = field(default_factory=dict)
+    again: frozenset[str] = frozenset()
+    """The parts of the work of which the Curator's own translation gives way."""
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,8 @@ class SavedTranslation:
     is_there: bool = True
     """The work is still art that was curated."""
     changed: bool = False
+    made: frozenset[str] = frozenset()
+    """The parts that were made again, also in the same words."""
     has_moved_on: bool = False
     """Something that was translated is another text by now, so what the work lacks has
     to be looked up again."""
@@ -76,28 +81,39 @@ def keep_translated(
     if row is None:
         return SavedTranslation(is_there=False)
     before = detailed_record(connection, row)
+    # With what is made again as if it were missing. What a user typed since stays.
+    lacking = as_lacking(before, language, translated.again)
+    made = set()
     record = with_settled_titles(before, translated.title)
     original = translated.title.original
     has_moved_on = original is not None and original not in (
         texts_of(before, "title").values()
     )
+    if not has_moved_on and language in translated.title.titles:
+        made.add("title")
     for part, text in translated.texts.items():
-        texts = _with_translation(texts_of(record, part), language, text)
+        texts = _with_translation(texts_of(lacking, part), language, text)
         if texts is None:
             has_moved_on = True
-        elif texts != texts_of(record, part):
+            continue
+        made.add(part)
+        if texts != texts_of(record, part):
             record = with_texts(record, part, texts)
-    reasons = reasons_of(record)
+    reasons = reasons_of(lacking)
     for where, one in translated.reasons.items():
         if reasons.get(where) != one.original:
             has_moved_on = True
         elif language not in one.original:
             reason = {**one.original, language: one.text}
             record = with_reason_at(record, where, reason)
+    if reasons.keys() <= translated.reasons.keys():
+        made.add("reasons")
     changed = record != before
     if changed:
         update_record(connection, record)
-    return SavedTranslation(changed=changed, has_moved_on=has_moved_on)
+    return SavedTranslation(
+        changed=changed, made=translated.again & made, has_moved_on=has_moved_on
+    )
 
 
 def _with_translation(

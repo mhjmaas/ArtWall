@@ -19,7 +19,7 @@ from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import Task, TaskLimits, TaskOutcome
 from artwall.curator.translating.after_curating import LIMITS as AFTER_CURATING
-from artwall.curator.translating.evidence import gathered
+from artwall.curator.translating.evidence import gathered, work_to_translate
 from artwall.curator.translating.fetching import (
     ChangedMeanwhileError,
     Fetching,
@@ -128,10 +128,10 @@ class _Run:
     async def _ask_once_more(self) -> OnceMore:
         """Ask what no source answered yet, and what they have for a missing title."""
         one, catalog = self.one, self.curator.library.catalog
-        known = await run_in_threadpool(catalog.curators_art.find, one.artwork_id)
-        stored = await run_in_threadpool(catalog.find, one.artwork_id)
-        if known is None or stored is None:
+        work = await run_in_threadpool(work_to_translate, catalog, one)
+        if work is None:
             return OnceMore()  # The task finds the same.
+        known, stored, _ = work
         lacks_title = title_is_missing(known, stored, one.language)
         links = [*match_origins(known)] if lacks_title else []
         try:
@@ -175,7 +175,7 @@ class _Run:
             language=one.language,
             gather=partial(
                 gathered,
-                artwork_id=one.artwork_id,
+                one=one,
                 translation=translation,
                 asked=asked,
             ),

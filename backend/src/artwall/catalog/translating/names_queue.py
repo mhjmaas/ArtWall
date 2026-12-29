@@ -5,12 +5,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from typing import NamedTuple
 
 from artwall.catalog.queue.places import CHOSEN
+from artwall.catalog.translating.again import NOTHING, PartsOfEntries
 from artwall.catalog.translating.failed import forget_failed_names, note_failed_names
-from artwall.catalog.translating.named import EntryKey, key_from, stored_key
+from artwall.catalog.translating.named import (
+    EntryKey,
+    ListedKey,
+    key_from,
+    stored_key,
+)
+from artwall.catalog.translating.names import texts_lacking
 from artwall.catalog.translating.steps import MOST_TRIES, NAME_WAITS
 
 _AT_ONCE = {"artist": 50, "entry": 20, "suggestion": 15, "proposal": 15}
@@ -50,16 +57,25 @@ def add_names(
     language: str,
     names: Iterable[EntryKey],
     added: int,
+    *,
+    again: PartsOfEntries = NOTHING,
 ) -> None:
-    """Have names wait, those that are done or given up too. One that waits already
-    keeps its place and its tries."""
+    """Have names wait, those that are done or given up too, with what is to be made
+    again of them. One that waits already keeps its place and its tries."""
+
+    def parts(key: EntryKey) -> str | None:
+        found = again.get(key.entry_id) if isinstance(key, ListedKey) else None
+        return None if found is None else json.dumps(sorted(found))
+
     connection.executemany(
         "INSERT INTO names_to_translate"
-        " (language, source, list_name, entry_id, name_key, added)"
-        " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE"
-        " SET is_done = 0, tries = 0, put_off = 0, added = excluded.added"
-        f" WHERE NOT ({NAME_WAITS})",
-        [(language, *stored_key(key), added) for key in names],
+        " (language, source, list_name, entry_id, name_key, added, again)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE"
+        f" SET is_done = 0, tries = iif({NAME_WAITS}, tries, 0),"
+        f" put_off = iif({NAME_WAITS}, put_off, 0),"
+        f" added = iif({NAME_WAITS}, added, excluded.added),"
+        " again = coalesce(excluded.again, again)",
+        [(language, *stored_key(key), added, parts(key)) for key in names],
     )
 
 
@@ -133,10 +149,24 @@ def settle_names(
     _update(connection, names.language, done, "busy = 0, is_done = 1")
     forget_failed_names(connection, names.language, done)
     _update(connection, names.language, left, "busy = 0, tries = tries + 1")
-    now_failed = given_up(connection, names.language)
-    note_failed_names(
-        connection, names.language, (one for one in left if one in now_failed)
+    now_failed = given_up(connection, names.language).intersection(left)
+    if now_failed:
+        keeps = _that_keep_theirs(connection, names.language, now_failed)
+        note_failed_names(connection, names.language, now_failed - keeps)
+
+
+def _that_keep_theirs(
+    connection: sqlite3.Connection, language: str, keys: Collection[EntryKey]
+) -> set[EntryKey]:
+    """Return those of the names that lack nothing: they were only to be made again."""
+    rows = connection.execute(
+        "SELECT * FROM names_to_translate WHERE language = ? AND again IS NOT NULL",
+        (language,),
     )
+    made = {key_from(row) for row in rows}.intersection(keys)
+    entries = [one.entry_id for one in made if isinstance(one, ListedKey)]
+    lacking = {one.key for one in texts_lacking(connection, language, entries)}
+    return made - lacking
 
 
 def _update(

@@ -7,17 +7,24 @@ import json
 import sqlite3
 from collections.abc import Collection
 
+from artwall.catalog.translating.lacking import Among, works_lacking
 from artwall.catalog.translating.steps import DONE_STEP
 
 
 def note_unanswered(
     connection: sqlite3.Connection, works: Collection[int], language: str, source: str
 ) -> None:
-    """Keep that works lack a name in a language because a source did not answer."""
+    """Keep of those of the works that lack a name in a language that a source did not
+    answer about it. One that is only to be made again is still there."""
+    lacking = [
+        one.work
+        for one in works_lacking(connection, language, Among(works))
+        if one.title or one.artist
+    ]
     connection.executemany(
         "INSERT OR REPLACE INTO names_unanswered (work, language, source)"
         " VALUES (?, ?, ?)",
-        [(work, language, source) for work in works],
+        [(work, language, source) for work in lacking],
     )
 
 

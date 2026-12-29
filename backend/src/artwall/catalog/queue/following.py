@@ -20,6 +20,7 @@ from artwall.catalog.translating.names_queue import (
 from artwall.catalog.translating.orders import Order, read_orders
 from artwall.catalog.translating.queue import (
     count_among,
+    count_not_made_again,
     first_to_translate,
     languages_fetching,
     languages_waiting,
@@ -42,8 +43,9 @@ class OrderNow:
     to_do: int
     """The works that wait, or that it translates now."""
     failed: int = 0
-    """The works of the order that could not be translated. Those of an earlier one that
-    are not in it are told of once it is done."""
+    """The works of the order that could not be translated, also when they keep an
+    earlier translation. Those of an earlier order that are not in it are told of once it
+    is done."""
     without_title: int = 0
     """Those of the order for which a source did not answer about their title."""
 
@@ -102,12 +104,13 @@ def _now(
         [(language, count), *_] = waiting
         return OrderNow(language, None, count)
     first = orders[0]
-    of_order = {"failed": 0, "without_title": 0}
+    kept = count_not_made_again(connection, first.language)
+    of_order = {"failed": kept, "without_title": 0}
     for one in untranslated:
         if one.language == first.language:
             titles = [work for silent in one.unanswered for work in silent.titles]
             of_order = {
-                "failed": count_among(connection, one.language, one.works),
+                "failed": kept + count_among(connection, one.language, one.works),
                 "without_title": count_among(connection, one.language, titles),
             }
     return OrderNow(first.language, first, first.works - first.done, **of_order)

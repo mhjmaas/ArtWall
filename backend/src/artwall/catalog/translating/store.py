@@ -27,6 +27,7 @@ from artwall.catalog.translating.lacking import (
     count_lacking,
     count_works_lacking,
 )
+from artwall.catalog.translating.making_again import has_any_to_make_again
 from artwall.catalog.translating.named import LackingName
 from artwall.catalog.translating.names_of import among_with_names, names_of_all
 from artwall.catalog.translating.names_store import NamesInOrders
@@ -131,7 +132,11 @@ class TranslationStore:
                     for one in names_of_all(connection, language, self._hidden)
                     if one.kind != "artist"
                 ]
-                self._counted = of, replace(works, names=len(names))
+                lacking = replace(works, names=len(names))
+                if lacking.is_nothing and has_switched(connection):
+                    again = has_any_to_make_again(connection, language)
+                    lacking = replace(lacking, can_make_again=again)
+                self._counted = of, lacking
             return self._counted[1]
 
     def order(self, language: str, can_ask: CanAsk) -> None:
@@ -140,13 +145,18 @@ class TranslationStore:
             orders.order(connection, language, can_ask)
         self._changes += 1
 
-    def order_from_curator(self, language: str, can_ask: CanAsk) -> bool:
+    def order_from_curator(
+        self, language: str, can_ask: CanAsk, *, again: bool = False
+    ) -> bool:
         """Have the Curator translate all that lacks something in a language: the works,
-        and the artists, the lists, and what it proposes for those. Return whether there
-        is a new snapshot for that."""
+        and the artists, the lists, and what it proposes for those. Again tells to make
+        again what it translated before as well. Return whether there is a new snapshot
+        for that."""
         with self._writing() as connection:
             names = names_of_all(connection, language, self._hidden)
-            has_new = orders.order_from_curator(connection, language, can_ask, names)
+            has_new = orders.order_from_curator(
+                connection, language, can_ask, names, again=again
+            )
         self._changes += 1
         return has_new
 
