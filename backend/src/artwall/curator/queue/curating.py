@@ -8,6 +8,7 @@ from functools import partial
 
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.queue import Translating
 from artwall.core.busy_database import once_free
 from artwall.core.codes import told
 from artwall.curator.curating.work import NOT_THERE, WorkResult
@@ -15,11 +16,13 @@ from artwall.curator.queue.finished import GAVE_UP, Finished
 from artwall.curator.queue.now import Now
 from artwall.curator.queue.works import Busy, Ended
 from artwall.curator.steps import Step
+from artwall.curator.translating.work import Outcome
 from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 logger = logging.getLogger(__name__)
 
 Curate = Callable[[Queued, OnStep, OnDoing], Awaitable[WorkResult]]
+TranslateRest = Callable[[Translating, OnStep, OnDoing], Awaitable[Outcome]]
 
 
 class CuratingWorks:
@@ -29,6 +32,7 @@ class CuratingWorks:
         self,
         catalog: Catalog,
         curate: Curate,
+        translate_rest: TranslateRest,
         *,
         on_step: Callable[[], None],
         on_saved: Callable[[], None],
@@ -37,6 +41,7 @@ class CuratingWorks:
         self._catalog = catalog
         self._queue = catalog.queue
         self._curate = curate
+        self._translate_rest = translate_rest
         self._on_step = on_step
         self._on_saved = on_saved
         self._on_free = on_free
@@ -66,12 +71,34 @@ class CuratingWorks:
                 logger.exception("What came of a work could not be kept")
                 result = WorkResult("failed", told("went-wrong"), "error")
                 ended = await self._settle(now, work, busy, result)
+            if result.lacks is not None and not ended[1]:
+                busy.is_curated = True
+                await self._translate(now, work, result.lacks, stepped, does)
             label.ended, label.waiting = ended
         finally:
             label.running = False
             now.busy.pop(work.artwork_id, None)
             now.pace.stop(work.artwork_id)
             self._on_free()
+
+    async def _translate(
+        self, now: Now, work: Queued, language: str, on_step: OnStep, on_doing: OnDoing
+    ) -> None:
+        """Translate what a work still lacks after it was curated. Whatever goes wrong,
+        it stays curated, and an order can do the same later."""
+        find = self._catalog.translations.by_curator.left_after_curating
+        try:
+            one = await once_free(partial(find, work.artwork_id, language))
+            if one is None:
+                return
+            came = await self._translate_rest(one, on_step, on_doing)
+            if came.result == "lost":
+                await now.blame.no_answer_after_all()
+        except Exception:  # A model fails in many ways.
+            logger.exception("What a curated work lacks could not be translated")
+            return
+        if came.has_saved:
+            self._on_saved()
 
     async def _settle(
         self, now: Now, work: Queued, busy: Busy, result: WorkResult

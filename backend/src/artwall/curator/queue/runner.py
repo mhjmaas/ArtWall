@@ -30,7 +30,7 @@ from artwall.curator.exceptions import (
     NoModelError,
 )
 from artwall.curator.queue.blame import Answers, Blame
-from artwall.curator.queue.curating import Curate, CuratingWorks
+from artwall.curator.queue.curating import Curate, CuratingWorks, TranslateRest
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.now import Now
 from artwall.curator.queue.starting import StartingWorks
@@ -63,6 +63,7 @@ class CuratorQueue:
         catalog: Catalog,
         curate: Curate,
         *,
+        translate_rest: TranslateRest,
         translate: TranslateWork,
         translate_names: TranslateNames,
         connected: Callable[[], bool],
@@ -81,6 +82,7 @@ class CuratorQueue:
         self._curating = CuratingWorks(
             catalog,
             curate,
+            translate_rest,
             on_step=lambda: self.telling.send(),
             on_saved=self._changed_catalog,
             on_free=self._work_is_done,
@@ -318,7 +320,8 @@ class CuratorQueue:
         curating, translating = len(self._now.busy), len(self._now.translating)
         free = max(1, await run_in_threadpool(self._at_once)) - curating - translating
         progress = self.telling.progress
-        waiting = progress.waiting > curating
+        still_waits = sum(not one.is_curated for one in self._now.busy.values())
+        waiting = progress.waiting > still_waits
         to_translate = progress.to_translate + progress.names_to_translate
         if free <= 0 or not (waiting or to_translate):
             return

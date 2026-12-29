@@ -4,6 +4,7 @@ names that it needs, and then its texts, and saving what came of each."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Literal, NamedTuple
@@ -17,6 +18,7 @@ from artwall.core.busy_database import once_free
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import Task, TaskLimits, TaskOutcome
+from artwall.curator.translating.after_curating import LIMITS as AFTER_CURATING
 from artwall.curator.translating.evidence import gathered
 from artwall.curator.translating.fetching import (
     ChangedMeanwhileError,
@@ -68,14 +70,29 @@ class Translate:
         """Translate a work. What it saves goes to the catalog without a new snapshot;
         the queue publishes that at a limited rate."""
         run = _Run(self.curator, self.fetching, one, on_step, on_doing)
-        try:
-            result = await run.translate()
-        except NoModelError:
-            result = "no-model"
-        except ChangedMeanwhileError:
-            # The work waits to be curated now, or left the queue.
-            result = "changed"
-        return Outcome(result, run.has_saved)
+        return await _outcome(run, run.translate)
+
+    async def after_curating(
+        self,
+        one: Translating,
+        on_step: OnStep | None = None,
+        on_doing: OnDoing | None = None,
+    ) -> Outcome:
+        """Translate the texts that a work still lacks once it was curated, likewise.
+        Its names were settled by that."""
+        run = _Run(self.curator, self.fetching, one, on_step, on_doing, AFTER_CURATING)
+        return await _outcome(run, run.translate_texts)
+
+
+async def _outcome(run: _Run, translate: Callable[[], Awaitable[Result]]) -> Outcome:
+    try:
+        result = await translate()
+    except NoModelError:
+        result = "no-model"
+    except ChangedMeanwhileError:
+        # The work waits to be curated now, or left the queue.
+        result = "changed"
+    return Outcome(result, run.has_saved)
 
 
 @dataclass
@@ -87,6 +104,7 @@ class _Run:
     one: Translating
     on_step: OnStep | None
     on_doing: OnDoing | None
+    limits: TaskLimits = LIMITS
     has_saved: bool = False
 
     async def translate(self) -> Result:
@@ -98,6 +116,10 @@ class _Run:
         of_texts = await self._texts(asked)
         # Names that are still missing are a failed try, but the texts did not wait.
         return ended if of_texts == "done" else of_texts
+
+    async def translate_texts(self) -> Result:
+        """Translate only its texts, without asking the sources for its title."""
+        return await self._texts(OnceMore(silent=""))
 
     @property
     def _store(self) -> CuratorsTranslations:
@@ -149,7 +171,7 @@ class _Run:
             request=f"Translate the work into {called(one.language)}.",
             tools=(),
             extra=(save_translation_tool(translation),),
-            limits=LIMITS,
+            limits=self.limits,
             language=one.language,
             gather=partial(
                 gathered,

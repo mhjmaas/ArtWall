@@ -60,6 +60,14 @@ class Blame:
         self._left.add(thing)
         return is_repeated
 
+    async def no_answer_after_all(self) -> None:
+        """Wait for the model when it gave no answer about something that is done without
+        it, unless it is there."""
+        if await self._answers(SECONDS):
+            self._is_there()
+        else:
+            self._wait.no_answer()
+
     async def is_back(self) -> bool:
         """Tell whether the model answers again, before anything else is asked. It is
         waited for again when it does not."""

@@ -15,6 +15,7 @@ from artwall.curator.curating.task import curating_task
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import TaskOutcome
+from artwall.curator.translating.after_curating import language_lacking
 from artwall.curator.workbench import OnDoing, OnStep
 
 NO_ART = told("no-art-any-more")
@@ -39,6 +40,9 @@ class WorkResult:
     message: ToldCode
     """What a user is told of it, and for one that failed only why."""
     failure: Failure | None = None
+    lacks: str | None = None
+    """The language in which a text of the work still has to be translated, which is
+    done once this is kept."""
 
 
 def _failed(outcome: TaskOutcome) -> WorkResult:
@@ -104,6 +108,7 @@ async def curate_work(
         return WorkResult("gone", NO_ART)
     if record is None:
         return WorkResult("gone", NOT_THERE)
+    lacks = language_lacking(record, saved.curation, work.choices)
     if record.curation_status == "curated":
-        return WorkResult("curated", told("curated"))
-    return WorkResult("unable-to-match", told("no-match-found"))
+        return WorkResult("curated", told("curated"), lacks=lacks)
+    return WorkResult("unable-to-match", told("no-match-found"), lacks=lacks)

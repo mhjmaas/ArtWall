@@ -106,6 +106,7 @@ def new_queue(
 ) -> CuratorQueue:
     """A queue with a connected model that does two works at once."""
     settings: dict[str, Any] = {
+        "translate_rest": _translates_nothing,
         "translate": _translates_nothing,
         "translate_names": _translates_nothing,
         "connected": lambda: True,

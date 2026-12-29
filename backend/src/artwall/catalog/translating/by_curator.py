@@ -104,6 +104,17 @@ class CuratorsTranslations:
                 "waits": queue.waits(connection, work, language),
             }
 
+    def left_after_curating(self, artwork_id: str, language: str) -> Translating | None:
+        """Return a work that was just curated and still lacks a text, or None when it
+        is gone, is no art any more, or waits for its translation already."""
+        with open_catalog(self.data_dir, self.db_path, "BEGIN") as connection:
+            row = find_row(connection, artwork_id)
+            if row is None or row["kind"] != "art":
+                return None
+            if queue.waits(connection, row["number"], language):
+                return None
+            return Translating(row["number"], language, row["id"])
+
     def names_lacking(self, one: Translating) -> list[LackingName]:
         """Return the names that the entries of a work lack, without that of an artist
         whom the Curator may not know, or for whom a source did not answer."""

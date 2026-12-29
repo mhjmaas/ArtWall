@@ -197,6 +197,7 @@ def create_app(
     queue = CuratorQueue(
         catalog,
         partial(curate_work, curator),
+        translate_rest=translate.after_curating,
         translate=translate,
         translate_names=NamesTranslator(curator),
         connected=curator.connected,
