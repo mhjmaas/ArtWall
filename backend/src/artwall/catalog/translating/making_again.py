@@ -1,8 +1,8 @@
 """Having an order make again what the Curator translated or kept, such as with a better
 model, in SQL that runs in the caller's transaction.
 
-It takes only what the Curator made from a text in another language, and asks the sources
-again, so that theirs can take its place. What waits for that is in again.py."""
+It takes only what the Curator made from a text in another language, and asks the
+sources again, so that theirs can take its place. What waits for that is in again.py."""
 
 from __future__ import annotations
 

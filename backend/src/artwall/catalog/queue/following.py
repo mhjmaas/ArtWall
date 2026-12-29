@@ -44,8 +44,8 @@ class OrderNow:
     """The works that wait, or that it translates now."""
     failed: int = 0
     """The works of the order that could not be translated, also when they keep an
-    earlier translation. Those of an earlier order that are not in it are told of once it
-    is done."""
+    earlier translation. Those of an earlier order that are not in it are told of once
+    it is done."""
     without_title: int = 0
     """Those of the order for which a source did not answer about their title."""
 

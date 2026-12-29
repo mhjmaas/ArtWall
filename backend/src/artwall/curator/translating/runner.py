@@ -88,8 +88,8 @@ class TranslationOrders:
     async def order(self, language: str, *, again: bool = False) -> dict[str, Any]:
         """Order all that lacks something in a language, after what a user chose before.
         It goes on in that language after a switch. With a model, the Curator translates
-        what the sources do not have, and without one, only those are asked. Again has it
-        make again what it translated before, too. Raises NoModelError for that."""
+        what the sources do not have, and without one, only those are asked. Again has
+        it make again what it translated before, too. Raises NoModelError for that."""
 
         def order() -> None:
             has_model = self._connected()

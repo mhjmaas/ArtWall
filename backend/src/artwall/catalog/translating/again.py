@@ -28,8 +28,8 @@ NOTHING: PartsOfEntries = {}
 
 
 def can_be_made_again(part: str) -> str:
-    """Return the SQL that tells whether the Curator translated a part of the work with a
-    number, and has something to make it from again. A title that the Curator made is no
+    """Return the SQL that tells whether the Curator translated a part of the work with
+    a number, and has something to make it from again. A title that the Curator made is no
     original."""
     only = f"AND NOT {_BY_CURATOR}" if part == "title" else ""
     of_part = f"SELECT 1 FROM artwork_texts WHERE work = number AND part = '{part}'"
@@ -96,7 +96,8 @@ def parts_of_entries(
         for entry_id, again in connection.execute(
             "SELECT entry_id, again FROM names_to_translate WHERE language = :language"
             f" AND source = 'entry' AND again IS NOT NULL AND {NAME_WAITS}"
-            " AND (:among IS NULL OR entry_id IN (SELECT value FROM json_each(:among)))",
+            " AND (:among IS NULL"
+            " OR entry_id IN (SELECT value FROM json_each(:among)))",
             {"language": language, "among": among},
         )
     }

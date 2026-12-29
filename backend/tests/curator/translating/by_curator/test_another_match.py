@@ -1,5 +1,5 @@
-"""A work that gets another match waits by itself for the languages that it had texts in,
-and nothing else does."""
+"""A work that gets another match waits by itself for the languages that it had texts
+in, and nothing else does."""
 
 from __future__ import annotations
 
@@ -167,8 +167,8 @@ def test_new_art_that_a_user_described_is_only_curated(
 def test_who_never_switched_notices_nothing(
     before: TestClient, translator: Translator, wikidata: Wikidata
 ) -> None:
-    """A model can have written in another language by mistake, and sources give titles in
-    every language."""
+    """A model can have written in another language by mistake, and sources give titles
+    in every language."""
     found = another(at_wikidata(wikidata, "Q10"), titles={"en": "A", "nl": "B"})
     save_found(before, HARVEST, found)
     give_texts(before, "notes", HARVEST, nl=Text("Ik vond het.", CURATOR))

@@ -1,6 +1,6 @@
 """Having a work wait for its translations without an order, in SQL that runs in the
-caller's transaction. That is only after it got another match, which makes the texts that
-it had in other languages outdated."""
+caller's transaction. That is only after it got another match, which makes the texts
+that it had in other languages outdated."""
 
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ def wait_by_itself(
             continue
         connection.execute(
             "INSERT INTO translation_queue"
-            " (work, language, place, added, step, by_curator) VALUES (?, ?, ?, ?, ?, 1)"
+            " (work, language, place, added, step, by_curator)"
+            " VALUES (?, ?, ?, ?, ?, 1)"
             " ON CONFLICT (work, language) DO UPDATE"
             " SET step = excluded.step, tries = 0, put_off = 0"
             f" WHERE step = {DONE_STEP} AND by_curator",

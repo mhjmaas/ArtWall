@@ -1,5 +1,5 @@
-"""Once nothing is missing, all that the Curator translated can be made again, such as with
-a better model. Until something new is saved, the old translation stays."""
+"""Once nothing is missing, all that the Curator translated can be made again, such as
+with a better model. Until something new is saved, the old translation stays."""
 
 from __future__ import annotations
 
@@ -191,7 +191,10 @@ def test_the_name_of_an_artist_is_made_again_too(
 def test_what_a_user_types_while_it_runs_stays(
     in_dutch: TestClient, translator: Translator
 ) -> None:
-    def edits(_: Asked) -> None:
+    def edits(asked: Asked) -> None:
+        # Two tasks with names can go on at the same time.
+        if "Swell" not in asked.names:
+            return
         translator.before = lambda _: None
         mine = {"title": "Mijn brug", "description": "Zelf geschreven.\n"}
         save(in_dutch, mine, BRIDGE)

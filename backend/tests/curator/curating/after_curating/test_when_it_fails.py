@@ -1,5 +1,5 @@
-"""Whatever goes wrong with translating what a curated work lacks, it stays curated, with
-its notes and its match, and the queue goes on."""
+"""Whatever goes wrong with translating what a curated work lacks, it stays curated,
+with its notes and its match, and the queue goes on."""
 
 from __future__ import annotations
 

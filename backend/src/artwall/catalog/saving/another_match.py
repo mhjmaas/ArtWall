@@ -1,4 +1,4 @@
-"""Telling whether what the Curator found is about another match than what a work has."""
+"""Telling whether the Curator found another match than the one that a work has."""
 
 from __future__ import annotations
 

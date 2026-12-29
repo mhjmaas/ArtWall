@@ -195,8 +195,8 @@ def test_an_order_that_only_asks_a_source_that_is_off_holds_up_nothing(
     order_these(two_tags, q="Mill")
 
     until(lambda: shown(two_tags, MILL)[0] == "The Millje")
-    [left] = translations(two_tags)["orders"]
-    assert left["waits_for"] == ["Wikidata"]
+    # The mill is only done a moment after its title is there.
+    until(lambda: translations(two_tags)["orders"][0]["waits_for"] == ["Wikidata"])
 
 
 @pytest.mark.parametrize("ends", ["failed", "done"])
