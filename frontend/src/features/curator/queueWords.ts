@@ -2,7 +2,7 @@
  * from the messages, and how far it is. */
 
 import type { QueueState, QueueStatus } from "./queueApi";
-import type { TranslatingNow } from "./translatingApi";
+import type { TranslatingNow } from "@/features/curator/translating/translatingApi";
 import type { QueueWords } from "./language/queue/messages";
 
 /** What the page tells of translating first, or null when that is curating. */

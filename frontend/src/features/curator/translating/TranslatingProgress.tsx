@@ -1,10 +1,10 @@
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { followInPage } from "@/lib/navigation/routing";
-import { messages } from "./language/queue/messages";
-import type { QueueLinks } from "./QueueProgress";
-import type { QueueStatus } from "./queueApi";
-import { translatingFirst } from "./queueWords";
+import { messages } from "@/features/curator/language/queue/messages";
+import type { QueueLinks } from "@/features/curator/queueLinks";
+import type { QueueStatus } from "@/features/curator/queueApi";
+import { translatingFirst } from "@/features/curator/queueWords";
 import type { Translated } from "./translatingApi";
 
 /** What an order translated. */

@@ -4,9 +4,9 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { followInPage } from "@/lib/navigation/routing";
 import { asError, reasonOf } from "@/lib/requestErrors";
-import { messages } from "./language/queue/messages";
-import type { QueueLinks } from "./QueueProgress";
-import type { QueueStatus } from "./queueApi";
+import { messages } from "@/features/curator/language/queue/messages";
+import type { QueueLinks } from "@/features/curator/queueLinks";
+import type { QueueStatus } from "@/features/curator/queueApi";
 import { translateAgain, type Again } from "./translatingApi";
 
 /** What an order for translations could not do, each with a way to try that again. While

@@ -4,7 +4,7 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import type { FilterState } from "@/lib/wallState";
-import { messages } from "./language/queue/messages";
+import { messages } from "@/features/curator/language/queue/messages";
 import {
   requestUntranslated,
   translateSelection,

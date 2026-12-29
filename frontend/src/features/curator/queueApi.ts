@@ -22,7 +22,7 @@ import {
   type Translated,
   type TranslatingNow,
   type Untranslated,
-} from "./translatingApi";
+} from "@/features/curator/translating/translatingApi";
 
 const QUEUE = "/api/curator/queue";
 export const QUEUE_EVENTS = `${QUEUE}/events`;

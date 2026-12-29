@@ -4,8 +4,8 @@ import { followInPage } from "@/lib/navigation/routing";
 import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
-import type { CurationStatus } from "@/lib/curation";
 import QueueBar from "./QueueBar";
+import type { QueueLinks } from "./queueLinks";
 import {
   COUNTED,
   isUnderWay,
@@ -16,26 +16,12 @@ import {
 } from "./queueApi";
 import { messages, type QueueWords } from "./language/queue/messages";
 import { countedOf, heading, headingText, wikiArtWait } from "./queueWords";
-import NotTranslated from "./NotTranslated";
+import NotTranslated from "@/features/curator/translating/NotTranslated";
 import {
   TranslatedCount,
   TranslatingTally,
   WhatFollows,
-} from "./TranslatingProgress";
-
-export interface QueueLink {
-  href: string;
-  onOpen: () => void;
-}
-
-export interface QueueLinks {
-  /** The wall with the works of a status. */
-  status: (status: CurationStatus) => QueueLink;
-  /** The wall with the works that could not be translated into a language. */
-  untranslated: (language: string) => QueueLink;
-  /** The page of a work. */
-  work: (id: string) => QueueLink;
-}
+} from "@/features/curator/translating/TranslatingProgress";
 
 function about(
   work: FinishedWork,

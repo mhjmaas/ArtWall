@@ -5,7 +5,7 @@ import PickRow from "@/components/PickRow";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import type { FilterState } from "@/lib/wallState";
 import { messages, type QueueWords } from "./language/queue/messages";
-import OnlyTranslate from "./OnlyTranslate";
+import OnlyTranslate from "@/features/curator/translating/OnlyTranslate";
 import {
   addSelection,
   PARTS,

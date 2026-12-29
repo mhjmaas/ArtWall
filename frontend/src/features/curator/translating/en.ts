@@ -1,4 +1,4 @@
-import type { TranslatingNow } from "@/features/curator/translatingApi";
+import type { TranslatingNow } from "./translatingApi";
 import { named } from "@/lib/language/sources/en";
 import { about } from "@/lib/language/time/en";
 import { english } from "@/lib/language/writing";

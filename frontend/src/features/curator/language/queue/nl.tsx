@@ -1,5 +1,5 @@
 import { dutch } from "@/lib/language/writing";
-import { nl as translating } from "@/features/curator/language/translating/nl";
+import { nl as translating } from "@/features/curator/translating/nl";
 import { about } from "@/lib/language/time/nl";
 import type { en } from "./en";
 

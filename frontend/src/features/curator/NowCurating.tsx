@@ -5,7 +5,7 @@ import CuratorSteps, { doingNow } from "./CuratorSteps";
 import { messages } from "./language/queue/messages";
 import { thumbnailOf, type BusyWork, type QueueStatus } from "./queueApi";
 import { translatingFirst } from "./queueWords";
-import type { TranslatingNow } from "./translatingApi";
+import type { TranslatingNow } from "@/features/curator/translating/translatingApi";
 import WorkPicture from "./WorkPicture";
 
 /**
