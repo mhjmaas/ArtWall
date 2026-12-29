@@ -55,6 +55,11 @@ Added:
 
 Changed:
 
+- Pages make room for each other instead of taking each other's place at once. When you open
+  Settings, the Curator's page, or a picture to add, the art steps aside, and it comes back when
+  you return. After the first-time setup, your art comes in for the first time.
+- A click on the map below the wall glides along to that place. When you drag along the map, the
+  wall follows smoothly, and shows some of the art that you pass.
 - Names are in one order everywhere: names that start with a number come first on the wall too,
   "Naïve Art" comes before "Natural History" in the lists, and "Artist unknown" and "No style
   yet" are last in the filters when those are sorted from A to Z.
