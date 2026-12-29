@@ -28,6 +28,7 @@ from artwall.catalog.store import Catalog
 from artwall.catalog.translating.queue import Translating
 from artwall.core.busy_database import once_free
 from artwall.core.limited_rate import LimitedRate
+from artwall.core.repeated_failure import RepeatedFailure
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.curator.exceptions import (
     AlreadyCuratingError,
@@ -249,7 +250,10 @@ class CuratorQueue:
         for task in tuple(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
-        await self._publishing.flush()
+        try:
+            await self._publishing.flush()
+        except Exception:  # The next scan, or the next start, publishes it.
+            logger.exception("What the Curator saved could not be published")
 
     async def _need_model(self) -> None:
         if not await run_in_threadpool(self._connected):
@@ -280,11 +284,13 @@ class CuratorQueue:
         self._send()
 
     async def _run(self) -> None:
+        failure = RepeatedFailure(logger, "The Curator’s queue could not go on")
         while True:
             try:
                 await self._fill()
-            except Exception:  # The catalog may be busy or gone; it tries again.
-                logger.exception("The Curator’s queue could not go on")
+            # The catalog may be busy or gone; it tries again.
+            except Exception as error:  # noqa: BLE001
+                failure.tell(error)
             look = LOOK_SECONDS
             retry_in = self._now.model_wait.seconds_left()
             if retry_in is not None:
@@ -370,4 +376,9 @@ class CuratorQueue:
     def _spawn(self, work: Awaitable[None]) -> None:
         task = asyncio.ensure_future(work)
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        task.add_done_callback(self._ended)
+
+    def _ended(self, task: asyncio.Task[None]) -> None:
+        self._tasks.discard(task)
+        if not task.cancelled() and (error := task.exception()):
+            logger.error("A work of the Curator’s queue did not end", exc_info=error)

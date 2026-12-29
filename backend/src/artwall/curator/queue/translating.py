@@ -10,7 +10,7 @@ from functools import partial
 
 from artwall.catalog.store import Catalog
 from artwall.catalog.translating.queue import Translating
-from artwall.core.busy_database import once_free
+from artwall.core.busy_database import is_busy, once_free
 from artwall.curator.queue.now import Now
 from artwall.curator.translating.work import Outcome, Result
 
@@ -41,15 +41,20 @@ class TranslatingWorks:
         try:
             try:
                 outcome = await self._translate(work)
-            except Exception:  # A model and sources fail in many ways.
+            except Exception as error:  # A model and sources fail in many ways.
                 logger.exception("Translating an artwork failed")
-                # Its names can be saved by then.
-                outcome = Outcome("failed", has_saved=True)
+                # Its names can be saved by then. A busy catalog says nothing about it.
+                result: Result = "changed" if is_busy(error) else "failed"
+                outcome = Outcome(result, has_saved=True)
             if outcome.result == "lost":
                 now.model_wait.no_answer()
             elif outcome.result != "no-model":
                 now.model_wait.answered(started)
-            has_left = await once_free(partial(self._settle, work, outcome.result))
+            try:
+                has_left = await once_free(partial(self._settle, work, outcome.result))
+            except Exception:  # Or it would stay busy until the next start.
+                logger.exception("What came of a translation could not be kept")
+                has_left = await once_free(partial(self._settle, work, "failed"))
             # Or a page goes on to say that it waits.
             if outcome.has_saved or has_left:
                 self._on_saved()

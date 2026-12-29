@@ -47,7 +47,7 @@ async def names_of_turn(
     wikidata: Source,
     sites: WikidataSites,
     turn: Turn,
-    lets_through: tuple[type[Exception], ...],
+    lets_through: Callable[[Exception], bool],
 ) -> Told:
     """Return what the works of a turn and their artists are called.
 
@@ -86,7 +86,7 @@ class _Asking:
     wikidata: Source
     sites: WikidataSites
     splits: bool
-    lets_through: tuple[type[Exception], ...]
+    lets_through: Callable[[Exception], bool]
     told: Told = field(default_factory=Told)
     has_answer: bool = False
 

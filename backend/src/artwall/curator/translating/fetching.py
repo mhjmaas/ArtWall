@@ -14,6 +14,7 @@ from artwall.catalog.translating.queue import Translating
 from artwall.catalog.translating.saving import FoundArtist
 from artwall.catalog.translating.store import TranslationStore
 from artwall.catalog.translating.turns import Turn
+from artwall.core.busy_database import can_pass
 from artwall.curator.translating.items import Told, names_of_turn
 from artwall.curator.translating.settling import found_names
 from artwall.lookup.asking.client import BeforeAsking, SourceClient
@@ -40,8 +41,11 @@ class ChangedMeanwhileError(Exception):
     as an AI image while the request waited."""
 
 
-ENDS_THE_TURN = (ChangedMeanwhileError, sqlite3.OperationalError)
-"""What says nothing about a work: that, and that the catalog is busy."""
+def ends_the_turn(error: Exception) -> bool:
+    """Tell what says nothing about a work: that, and that the catalog cannot be used
+    now. Another error of the network is no reason, although it is an OSError too."""
+    is_of_catalog = isinstance(error, sqlite3.Error) and can_pass(error)
+    return is_of_catalog or isinstance(error, ChangedMeanwhileError)
 
 
 @dataclass
@@ -129,7 +133,7 @@ class Fetching:
 
     async def fetch(self, turn: Turn, source: Source) -> Fetched:
         """Ask for the works of a turn, and save what is told. What goes wrong with some
-        costs the others nothing. Raises one of ENDS_THE_TURN when nothing may be
+        costs the others nothing. Raises what ends the turn when nothing may be
         asked, or the catalog is busy."""
 
         async def before_asking() -> None:
@@ -150,14 +154,14 @@ class Fetching:
             if step is Step.RIJKSMUSEUM:
                 return await self._alone(turn, lambda: self._page(turn, client, source))
             told = await names_of_turn(
-                client, source, self._courtesy.wikidata, turn, ENDS_THE_TURN
+                client, source, self._courtesy.wikidata, turn, ends_the_turn
             )
             return await self._keep(turn, source, told)
 
     async def once_more(self, one: Translating, links: Sequence[str]) -> OnceMore:
         """Ask for a work what no source answered yet, and what is on the pages of its
         matches, because those have titles in more languages than a work keeps. Raises
-        one of ENDS_THE_TURN, and UnreadableSourcesError."""
+        what ends the turn, and UnreadableSourcesError."""
 
         def to_ask() -> tuple[list[ToAsk], list[Source]]:
             sites, sources = self._courtesy.wikidata, self._sources.list()
@@ -196,10 +200,10 @@ class Fetching:
         """Ask for the one work of a turn."""
         try:
             return await ask()
-        except ENDS_THE_TURN:
-            raise
         # Sources and reading them fail in many ways, which fail() logs.
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
+            if ends_the_turn(error):
+                raise
             fetched = Fetched(has_answer=not isinstance(error, SourceError))
             fetched.fail([turn.to_ask[0].work], error)
             return fetched

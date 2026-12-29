@@ -18,6 +18,7 @@ from artwall.catalog.translating.store import TranslationStore
 from artwall.core.config import Settings
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.translating.runner import TranslationOrders
+from support.busy_catalog import busy_for, failing_with
 from support.fake_wikidata import Wikidata
 from support.language_requests import speak
 from support.naming import switch_source
@@ -62,7 +63,7 @@ def busy(
     def method(self: object, *given: Any, **named: Any) -> Any:
         if len(failed) < times:
             failed.append(1)
-            raise sqlite3.OperationalError("database is locked")
+            raise failing_with(sqlite3.SQLITE_BUSY)
         return works(self, *given, **named)
 
     monkeypatch.setattr(owner, name, method)
@@ -256,3 +257,19 @@ def test_an_order_waits_for_a_source_that_is_switched_off(
     finished(client)
     assert len(wikidata.requests) > asked
     assert shown(client, BRIDGE)[0] == "De brug"
+
+
+@pytest.mark.usefixtures("three")
+def test_a_fault_in_saving_a_turn_does_not_keep_the_order_for_ever(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Such as a wrong statement, which fails for every work each time."""
+    left = busy_for(
+        monkeypatch, TranslationStore, "keep_names", 1_000, sqlite3.SQLITE_ERROR
+    )
+
+    told = fetched(client)
+
+    assert told["orders"] == []
+    assert len(left) > 990
+    assert shown(client, HARVEST)[0] == "The Harvest"

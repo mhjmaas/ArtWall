@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import time
 
 import pytest
@@ -22,7 +23,7 @@ from support.edit_requests import detail, save
 from support.queue_requests import ask as tell_queue
 from support.scripted_model import Script
 from support.translating import HARVEST, MILL, until
-from support.translating_works import ALL, ask, saving, state, translated, words
+from support.translating_works import ALL, ask, saving, state, words
 
 NO_MATCH = curating(title=None, title_language=None, style=None, tags=None)
 
@@ -137,3 +138,37 @@ def test_open_pages_hear_nothing_while_the_model_is_silent(
     tell_queue(harvest, "try-again")
     until(lambda: not state(harvest)[1])
     until(lambda: published)
+
+
+def test_a_busy_catalog_while_it_is_read_is_no_failed_try(
+    harvest: TestClient,
+    scripts: list[Script | Model],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """More often than a work is tried."""
+    left = busy_for(monkeypatch, CuratorsTranslations, "names_lacking", times=5)
+    scripts.append(Script([saving(**ALL)]))
+
+    ask(harvest)
+    until(lambda: not state(harvest)[1])
+
+    assert left == []
+    assert words(harvest) == ALL
+
+
+def test_a_fault_while_it_is_settled_ends_it_as_failed(
+    harvest: TestClient,
+    scripts: list[Script | Model],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its texts are kept by then, so at most two more turns find nothing to do."""
+    left = busy_for(
+        monkeypatch, CuratorsTranslations, "done", 1_000, sqlite3.SQLITE_ERROR
+    )
+    scripts += [Script([saving(**ALL)]), Script([]), Script([])]
+
+    ask(harvest)
+    until(lambda: not state(harvest)[1])
+
+    assert 1_000 - len(left) == 3
+    assert words(harvest) == ALL

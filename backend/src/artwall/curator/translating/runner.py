@@ -18,10 +18,16 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.store import Catalog
 from artwall.catalog.translating.turns import Turn
+from artwall.core.busy_database import can_pass
 from artwall.core.limited_rate import LimitedRate
+from artwall.core.repeated_failure import RepeatedFailure
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.curator.exceptions import NoArtworkError, NoModelError
-from artwall.curator.translating.fetching import ChangedMeanwhileError, Fetching
+from artwall.curator.translating.fetching import (
+    ChangedMeanwhileError,
+    Fetched,
+    Fetching,
+)
 from artwall.curator.translating.schemas import told_about
 from artwall.lookup.sources.source import Source
 
@@ -178,13 +184,14 @@ class TranslationOrders:
 
     async def _run(self) -> None:
         failures = 0
+        failure = RepeatedFailure(logger, "An order for translations could not go on")
         while True:
             try:
                 await self._go_on()
                 failures = 0
-            except Exception:
-                # The catalog may be busy, or the settings damaged. It tries again.
-                logger.exception("An order for translations could not go on")
+            # The catalog may be busy, or the settings damaged. It tries again.
+            except Exception as error:  # noqa: BLE001
+                failure.tell(error)
                 await asyncio.sleep(
                     RETRY_SECONDS[min(failures, len(RETRY_SECONDS) - 1)]
                 )
@@ -217,6 +224,12 @@ class TranslationOrders:
             raise
         except ChangedMeanwhileError:
             return  # The next turn is without it.
+        except Exception as error:
+            if can_pass(error):
+                raise
+            # Or the same turn would come back for ever.
+            fetched = Fetched()
+            fetched.fail([one.work for one in turn.to_ask], error)
         self._is_unpublished |= fetched.changed
         if fetched.went_wrong:
             await self._failed(turn, fetched.went_wrong, None)

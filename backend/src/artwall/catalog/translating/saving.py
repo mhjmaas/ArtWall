@@ -20,6 +20,7 @@ from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.saving.settled import Settled, with_settled_titles
 from artwall.catalog.translating.asked import note_artist_asked, note_asked
 from artwall.catalog.translating.lacking import CAN_BE_TRANSLATED
+from artwall.core.busy_database import can_pass
 from artwall.languages.offered import NOT_KNOWN, OFFERED
 
 
@@ -77,7 +78,8 @@ def save_found_names(
     connection: sqlite3.Connection, found: Sequence[FoundNames]
 ) -> SavedNames:
     """Save what sources tell about works. One that cannot be saved stays as it is, and
-    costs the others nothing, but a busy catalog ends all of it.
+    costs the others nothing, but a catalog that is busy or whose disk fails ends all of
+    it.
 
     What a work is now decides: one that is no art any more stays as it is, and so does
     one that got another match, which is asked for in its turn."""
@@ -86,10 +88,10 @@ def save_found_names(
         connection.execute("SAVEPOINT one_work")
         try:
             saved.changed |= _save_names(connection, one)
-        except sqlite3.OperationalError:
-            raise
         # Nobody knows yet what can go wrong with a work, and whoever asks logs it.
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
+            if can_pass(error):
+                raise
             connection.execute("ROLLBACK TO one_work")
             saved.failed[one.work] = error
         connection.execute("RELEASE one_work")

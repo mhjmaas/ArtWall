@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+import time
 from pathlib import Path
 
 import pytest
@@ -110,3 +112,57 @@ def test_other_works_go_on_beside_one_that_cannot_be_read(
     asyncio.run(run())
 
     assert catalog.queue.progress().counts["curated"] == 2
+
+
+def test_a_fault_while_a_work_is_settled_is_a_failed_try(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Such as a wrong statement, which is not tried again and again. The work is
+    curated in its next turn, and not left busy."""
+    catalog = art_catalog(tmp_path, ["A/1.png"])
+    curating = FakeCurating(catalog)
+    curating.answers = {"A/1.png": [WorkResult("no-model", told("model-lost"))]}
+
+    async def run() -> None:
+        queue = new_queue(catalog, curating)
+        await queue.start()
+        wrong = sqlite3.SQLITE_ERROR
+        busy_for(monkeypatch, CuratorQueueStore, "release", 1_000, wrong)
+        await queue.start_run()
+        await settled(lambda: queue.status()["state"] == "done")
+        await queue.close()
+
+    asyncio.run(run())
+
+    assert catalog.queue.progress().counts["curated"] == 1
+    assert caplog.text.count("could not be kept") == 1
+
+
+@pytest.mark.parametrize("code", [sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR])
+def test_a_disk_that_fails_does_not_hold_up_closing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    """Nor does a long wait. The work waits again at the next start."""
+    monkeypatch.setattr(busy_database, "RETRY_SECONDS", 60.0)
+    catalog = art_catalog(tmp_path, ["A/1.png"])
+    curating = FakeCurating(catalog)
+    curating.answers = {"A/1.png": [WorkResult("no-model", told("model-lost"))]}
+    took = []
+
+    async def run() -> None:
+        queue = new_queue(catalog, curating)
+        await queue.start()
+        left = busy_for(monkeypatch, CuratorQueueStore, "release", 1_000, code)
+        await queue.start_run()
+        await settled(lambda: len(left) < 1_000)
+        busy_for(monkeypatch, Catalog, "publish", 1_000, code)
+        started = time.monotonic()
+        await queue.close()
+        took.append(time.monotonic() - started)
+
+    asyncio.run(run())
+    monkeypatch.undo()
+
+    assert took[0] < 1
+    catalog.queue.release_all()
+    assert len(catalog.queue.take(5)) == 1

@@ -60,7 +60,13 @@ class CuratingWorks:
             except Exception:  # A model and sources fail in many ways.
                 logger.exception("Curating an artwork failed")
                 result = WorkResult("failed", told("went-wrong"), "error")
-            label.ended, label.waiting = await self._settle(now, work, busy, result)
+            try:
+                ended = await self._settle(now, work, busy, result)
+            except Exception:  # Or it would stay busy until the next start.
+                logger.exception("What came of a work could not be kept")
+                result = WorkResult("failed", told("went-wrong"), "error")
+                ended = await self._settle(now, work, busy, result)
+            label.ended, label.waiting = ended
         finally:
             label.running = False
             now.busy.pop(work.artwork_id, None)

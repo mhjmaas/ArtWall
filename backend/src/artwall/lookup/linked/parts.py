@@ -29,7 +29,7 @@ async def ask_in_parts(
     ask: Callable[[Sequence[K]], Awaitable[Mapping[K, V]]],
     *,
     splits: bool,
-    lets_through: tuple[type[Exception], ...] = (),
+    lets_through: Callable[[Exception], bool] = lambda _: False,
 ) -> Asked[K, V]:
     """Ask for each part, and return what was told with what went wrong.
 
@@ -44,10 +44,10 @@ async def ask_in_parts(
         for part in left:
             try:
                 asked.told.update(await ask(part))
-            except lets_through:
-                raise
             # Sources and reading them fail in many ways. Whoever asks logs it.
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
+                if lets_through(error):
+                    raise
                 failed.append((part, error))
         silent_rounds = silent_rounds + 1 if len(failed) == len(left) else 0
         goes_on = splits and silent_rounds < _ROUNDS_WITHOUT_ANSWER
