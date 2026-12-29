@@ -201,6 +201,7 @@ def create_app(
         translate_names=NamesTranslator(curator),
         connected=curator.connected,
         answers=curator.answers,
+        answer_seconds=model_limits.answer_seconds,
         at_once=curator.at_once,
         on_changed=follow_edit,
         on_state=lambda: translating.notice(),

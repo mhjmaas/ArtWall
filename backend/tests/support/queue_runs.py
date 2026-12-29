@@ -110,6 +110,7 @@ def new_queue(
         "translate_names": _translates_nothing,
         "connected": lambda: True,
         "answers": _is_away,
+        "answer_seconds": 900.0,
         "at_once": lambda: 2,
         "on_changed": lambda: None,
         **options,

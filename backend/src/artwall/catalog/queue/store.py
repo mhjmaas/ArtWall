@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Hashable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 
@@ -25,10 +25,16 @@ from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.translating.names_queue import (
     TranslatingNames,
+    any_waits,
     release_all_names,
     release_names,
 )
-from artwall.catalog.translating.queue import release, release_all
+from artwall.catalog.translating.queue import (
+    Translating,
+    release,
+    release_all,
+    waits,
+)
 from artwall.core.codes import ToldCode
 from artwall.core.database import connect_database
 
@@ -79,6 +85,24 @@ class CuratorQueueStore:
         """Return those of the works that are in the queue."""
         with self._connect() as connection:
             return entries.still_waiting(connection, artwork_ids)
+
+    def those_waiting(self, things: Collection[Hashable]) -> set[Hashable]:
+        """Return those that wait still: works to curate, by their Artwork IDs, works to
+        translate, and names of which any waits."""
+        with self._connect() as connection:
+            connection.execute("BEGIN")
+            to_curate = [one for one in things if isinstance(one, str)]
+            found: set[Hashable] = {*entries.still_waiting(connection, to_curate)}
+            for one in things:
+                if isinstance(one, Translating):
+                    is_there = waits(connection, one.work, one.language)
+                else:
+                    is_there = isinstance(one, TranslatingNames) and any_waits(
+                        connection, one
+                    )
+                if is_there:
+                    found.add(one)
+            return found
 
     def add(
         self,

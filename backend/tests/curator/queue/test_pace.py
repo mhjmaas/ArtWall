@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Collection, Hashable
 from pathlib import Path
 
 import pytest
 
 from artwall.curator.queue import pace
+from artwall.curator.queue.blame import Blame
+from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.now import Now
 from support.queue_runs import FakeCurating, art_catalog, new_queue, record, settled
 
@@ -121,7 +124,11 @@ def test_a_translation_is_said_to_take_a_quarter_until_there_was_one(
     async def answers(seconds: float) -> bool:
         return True
 
-    now = Now(None, 60.0, answers)
+    async def waiting(things: Collection[Hashable]) -> set[Hashable]:
+        return set(things)
+
+    wait = ModelWait(60.0)
+    now = Now(None, wait, Blame(wait, answers, waiting, 900.0))
     assert now.seconds_to_translate() is None
     for one, (its_pace, seconds) in enumerate(
         ((now.pace, 40.0), (now.translating_pace, 6.0))

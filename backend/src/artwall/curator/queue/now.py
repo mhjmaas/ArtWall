@@ -9,7 +9,7 @@ from typing import Literal, NamedTuple
 from artwall.catalog.store import Catalog
 from artwall.catalog.translating.names_queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
-from artwall.curator.queue.blame import Answers, Blame
+from artwall.curator.queue.blame import Blame
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import Finished
@@ -35,10 +35,13 @@ class Now:
     """One from the start of Artwall, or since it started over."""
 
     def __init__(
-        self, wikiart: WikiArtHour | None, retry_seconds: float, answers: Answers
+        self,
+        wikiart: WikiArtHour | None,
+        model_wait: ModelWait,
+        blame: Blame,
     ) -> None:
         self.wikiart_wait = WikiArtWait(wikiart)
-        self.model_wait = ModelWait(retry_seconds)
+        self.model_wait = model_wait
         self.works = Works()
         self.busy: dict[str, Busy] = {}
         # The works and names that it translates, which its page does not tell of yet.
@@ -47,7 +50,7 @@ class Now:
         self.pace = Pace()
         # Of works alone, because names go many at once.
         self.translating_pace = Pace()
-        self.blame = Blame(self.model_wait, answers)
+        self.blame = blame
         # The language that the titles of those above are in.
         self._language: str | None = None
 

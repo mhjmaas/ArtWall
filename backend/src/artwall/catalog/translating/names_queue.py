@@ -158,6 +158,17 @@ def languages_with_names(connection: sqlite3.Connection) -> set[str]:
     }
 
 
+def any_waits(connection: sqlite3.Connection, names: TranslatingNames) -> bool:
+    """Tell whether any of these names waits still."""
+    return any(
+        connection.execute(
+            f"SELECT 1 FROM names_to_translate WHERE {_WAITS} AND {_IS_ONE}",
+            (names.language, *_stored(key)),
+        ).fetchone()
+        for key in names.keys
+    )
+
+
 def count_names(connection: sqlite3.Connection, language: str | None = None) -> int:
     """Count the names that wait in a language, or in all of them."""
     count: int = connection.execute(

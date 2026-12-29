@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Hashable
+from contextlib import asynccontextmanager, suppress
 from datetime import date
 from typing import Any
 
@@ -31,8 +31,9 @@ from artwall.curator.exceptions import (
     NoArtworkError,
     NoModelError,
 )
-from artwall.curator.queue.blame import Answers
+from artwall.curator.queue.blame import Answers, Blame
 from artwall.curator.queue.curating import Curate, CuratingWorks
+from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.now import Now, TranslatingState, WaitsFor
 from artwall.curator.queue.starting import StartingWorks
 from artwall.curator.queue.status import queue_status
@@ -51,6 +52,9 @@ RETRY_SECONDS = 60.0
 FOLLOW_SECONDS = 5.0
 # How often it looks for what nobody tells it, such as a model that was connected.
 LOOK_SECONDS = 5.0
+# How long it stands still after a failure of its own, and twice as long each next time.
+PAUSE_SECONDS = 1.0
+MOST_PAUSE_SECONDS = 60.0
 
 
 class CuratorQueue:
@@ -65,6 +69,7 @@ class CuratorQueue:
         translate_names: TranslateNames,
         connected: Callable[[], bool],
         answers: Answers,
+        answer_seconds: float,
         at_once: Callable[[], int],
         on_changed: Callable[[], None],
         on_state: Callable[[], None] = lambda: None,
@@ -95,6 +100,8 @@ class CuratorQueue:
         )
         self._connected = connected
         self._answers = answers
+        # How long any request to the model may take.
+        self._answer_seconds = answer_seconds
         self._at_once = at_once
         self._on_changed = on_changed
         # Told when it starts to wait for something, or waits no more.
@@ -110,12 +117,20 @@ class CuratorQueue:
         self._progress = QueueProgress(started=False, paused=False)
         self._has_model = False
         self._wanted = asyncio.Event()
+        # A user pressed something, which ends every wait.
+        self._pressed = asyncio.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._tasks: set[asyncio.Task[None]] = set()
 
     def _begin_as_new(self) -> None:
         """Know nothing of any work, as when Artwall starts."""
-        self._now = Now(self._wikiart, self._retry_seconds, self._answers)
+        wait = ModelWait(self._retry_seconds)
+
+        async def waiting(things: Collection[Hashable]) -> set[Hashable]:
+            return await run_in_threadpool(self._queue.those_waiting, things)
+
+        blame = Blame(wait, self._answers, waiting, self._answer_seconds)
+        self._now = Now(self._wikiart, wait, blame)
 
     async def start(self) -> None:
         """Go on with the queue as it was stored. Nothing is busy after a restart."""
@@ -288,6 +303,7 @@ class CuratorQueue:
         return await self._refreshed()
 
     async def _refreshed(self) -> dict[str, Any]:
+        self._pressed.set()
         await self._refresh()
         self._wanted.set()
         return self.status()
@@ -311,20 +327,24 @@ class CuratorQueue:
 
     async def _run(self) -> None:
         failure = RepeatedFailure(logger, "The Curator’s queue could not go on")
+        pause = PAUSE_SECONDS
         while True:
+            wakes, look = self._wanted, LOOK_SECONDS
+            self._pressed.clear()
             try:
                 await self._fill()
-            # The catalog may be busy or gone; it tries again.
+                pause = PAUSE_SECONDS
+                # Nothing is left while it is paused: then it looks as it always does.
+                if retry_in := self._now.model_wait.seconds_left():
+                    look = min(look, retry_in)
+            # The catalog may be busy or gone; it tries again. Whatever else happens in
+            # Artwall meanwhile does not make that sooner.
             except Exception as error:  # noqa: BLE001
                 failure.tell(error)
-            look = LOOK_SECONDS
-            retry_in = self._now.model_wait.seconds_left()
-            if retry_in is not None:
-                look = min(look, retry_in)
-            try:
-                await asyncio.wait_for(self._wanted.wait(), look)
-            except TimeoutError:
-                pass
+                wakes, look = self._pressed, pause
+                pause = min(2 * pause, MOST_PAUSE_SECONDS)
+            with suppress(TimeoutError):
+                await asyncio.wait_for(wakes.wait(), look)
             self._wanted.clear()
 
     def _may_start(self) -> bool:

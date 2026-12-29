@@ -23,6 +23,7 @@ from support.queue_runs import FakeCurating, art_catalog, new_queue, settled
 def soon(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(busy_database, "RETRY_SECONDS", 0.01)
     monkeypatch.setattr(runner, "LOOK_SECONDS", 0.05)
+    monkeypatch.setattr(runner, "PAUSE_SECONDS", 0.01)
 
 
 @pytest.mark.parametrize(
