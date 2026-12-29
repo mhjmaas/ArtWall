@@ -1,5 +1,5 @@
 import { dutch } from "@/lib/language/writing";
-import { roughTime, type RoughTime } from "@/features/curator/queueTime";
+import { roughTime, type RoughTime } from "@/lib/roughTime";
 import type { en } from "./en";
 
 const { clockTime, counted, dayAndMonth, number } = dutch;

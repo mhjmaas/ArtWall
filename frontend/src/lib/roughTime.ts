@@ -1,4 +1,4 @@
-/** How long the queue still takes, as people say it. */
+/** How long something still takes, as people say it. */
 
 export interface RoughTime {
   /** 1 only for a minute. */

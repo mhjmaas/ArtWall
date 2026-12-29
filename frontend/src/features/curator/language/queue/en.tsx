@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { Part, QueueState } from "@/features/curator/queueApi";
-import { roughTime } from "@/features/curator/queueTime";
+import { roughTime } from "@/lib/roughTime";
 
 const { clockTime, counted, dayAndMonth, number } = english;
 
