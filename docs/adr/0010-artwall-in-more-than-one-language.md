@@ -1,6 +1,6 @@
 # Artwall in more than one language
 
-> **Status:** Accepted, on 2026-12-27, for ticket #120. It is built in parts, and each part adds what it decided here.
+> **Status:** Accepted, on 2026-12-27, for ticket #120.
 
 Artwall speaks one language for everybody who uses it, which a user can switch at any time without losing anything. English and Dutch come first. No rule is made for Dutch alone: what a language needs for itself is with that language. [`docs/languages/`](../languages/) tells what a language brings.
 
@@ -178,6 +178,9 @@ The price is that a model that sees no pictures misses a work whose title is onl
 - **An order waits for a model, and does not end without one.** Whoever connects another model removes the first one, and would lose days of waiting without a word if it did. The price is an order that can wait for ever, which Settings shows with the way to stop it.
 - **What the model breaks on is told from a model that is away by asking it.** A server that fails on one text looks the same as one that does not work. Counting each time as a failed try would empty an order during a night without the server, and waiting each time would never end one. Whether other works succeed tells nothing about the last one. So Artwall asks a tiny question, with nothing of the collection in it, and only when something had no answer. The price is that a server which is gone for a second can cost one of three tries.
 - **What failed is noted, and what still counts is looked up.** A note would have to be corrected after every way in which a work can get its text or be hidden. The price is that the wall with that filter takes longer when thousands of works failed.
+- **What is to be made again is kept with the order, and not with the texts.** Marking the texts as outdated would have done with less, but then a work would lack its Dutch from the moment that somebody presses the button, and all of them would after stopping. The price is that an order can take works that lack nothing, so every count has to say which of the two it means.
+- **A work waits by itself only for a language in which somebody wanted texts.** The Curator or a user gave it one there, and the language was switched before. Sources give titles in every language, so going by those would translate everything for who never reads it. The price is a title of an earlier match that only a source gave: it stays outdated until an order.
+- **The extra step after curating is only for what is surely in another language.** Asking for each short text of which nobody knows the language would cost a household with one language a request for each of those works.
 - **A suggestion keeps its first name as what it is known by**, with the translations beside it. So a page that was open meanwhile can still add it.
 
 ## Considered options

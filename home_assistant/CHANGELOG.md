@@ -9,8 +9,8 @@ Added:
   Titles and descriptions without a Dutch text show in English. Nothing changes until somebody
   chooses it.
 - The Curator writes in the language that you chose: the descriptions and notes of new art, and
-  its suggestions for the lists. It reads Wikipedia in that language first. What it wrote before
-  stays in English, until you have a work curated again.
+  its suggestions for the lists. It reads Wikipedia in that language first. A description in
+  another language from a sidecar file, or one that you typed, stays, and gets a translation.
 - A work that the Curator curates gets its title and the name of its artist in your language:
   from a source, from the title of your file, or translated by the Curator, and the edit form
   tells which.
@@ -21,6 +21,11 @@ Added:
   know. **Curate these** in the menu can do the same for only the works on the wall.
 - The Curator's page, the menu, and the ledge of the wall tell how far translating is, and what did
   not work afterwards. You can look at those works on the wall, and have them tried again.
+- Translations stay right by themselves: when a work gets another match, the Curator translates
+  its texts in your other language again.
+- **Translate again** under "Language" has the Curator make its translations again, such as after
+  you connected a better model. What you typed and what your sources gave stays, and each text
+  stays until the new one is there.
 - **Translate to Dutch** in the Curator's notes on a work has the Curator translate its title,
   description, and notes, with the names that it lacks. What you typed stays.
 - When Artwall is not in English, **Test the model** also has the Curator's model translate a
