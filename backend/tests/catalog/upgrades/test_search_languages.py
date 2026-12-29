@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
-from support.client import rescan
+from support.client import rescan, wait_for_initial_scan
 from support.recorded_catalog import ART, LENT_OUT, MOON, SEA, put_back
 
 # The last structure in which a search only looked for the title in English.
@@ -39,6 +39,9 @@ def test_a_work_is_found_by_its_title_in_any_language(
         old.commit()
 
     with TestClient(create_app(settings)) as client:
+        # A scan that is asked for during the first one is that one, which can have looked
+        # through the folder already.
+        wait_for_initial_scan(client)
         (settings.art_root / LENT_OUT).parent.mkdir()
         shutil.copy(MOON, settings.art_root / LENT_OUT)
         rescan(client)

@@ -18,7 +18,7 @@ from artwall.app import create_app
 from artwall.artworks.name_filters import filtered_name
 from artwall.artworks.search_text import name_key
 from artwall.core.config import Settings
-from support.client import rescan
+from support.client import rescan, wait_for_initial_scan
 from support.edit_requests import USER, detail
 from support.list_requests import entry, lists, names, saved_search
 from support.recorded_catalog import (
@@ -150,6 +150,9 @@ def test_every_work_and_saved_search_keeps_its_names(
     assert len(works) == 4
 
     with TestClient(create_app(settings)) as client:
+        # A scan that is asked for during the first one is that one, which can have looked
+        # through the folder already.
+        wait_for_initial_scan(client)
         shutil.copy(MOON, settings.art_root / "Moon.png")
         rescan(client)
         for artwork_id, before in works.items():
