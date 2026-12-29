@@ -169,7 +169,7 @@ def test_kinds_statuses_favorites_and_a_search() -> None:
             "{ selectedStatuses: ['waiting'] }": (
                 "Waiting",
                 "waiting",
-                "Wacht",
+                "Wachten",
                 "in de wachtrij",
             ),
             "{ selectedStatuses: ['curated', 'unable-to-match'] }": (

@@ -142,7 +142,7 @@ The ledge has no Dutch word, because the interface never names it.
 | English | Dutch | In a sentence |
 | --- | --- | --- |
 | Not curated | Niet gecureerd | "niet gecureerd" |
-| Waiting | Wacht | "in de wachtrij" |
+| Waiting | Wachten | "in de wachtrij" |
 | Curated | Gecureerd | "gecureerd" |
 | Unable to match | Geen match gevonden | "zonder match" |
 | Match not confirmed | Match niet bevestigd | "met een match die niet bevestigd is" |

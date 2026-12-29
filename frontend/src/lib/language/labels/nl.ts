@@ -40,7 +40,7 @@ export const nl: typeof en = {
     "match-not-confirmed": "Match niet bevestigd",
     "unable-to-match": "Geen match gevonden",
     "checked-by-you": "Door jou nagekeken",
-    waiting: "Wacht",
+    waiting: "Wachten",
     "not-curated": "Niet gecureerd",
   },
 };
