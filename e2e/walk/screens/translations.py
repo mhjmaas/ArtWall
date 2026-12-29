@@ -194,6 +194,31 @@ def translating_not_started(visit: Visit) -> None:
     _press_fetch(visit)
 
 
+def _by_itself(works: int, *languages: str, **told: Any) -> dict[str, Any]:
+    waits = {"works": works, "languages": [*languages], "curator_waits_for": None}
+    return {"has_model": True, "by_itself": {**waits, **told}}
+
+
+@TRANSLATIONS.screen
+def works_that_got_another_match(visit: Visit) -> None:
+    _shows(visit, **_by_itself(1_240, "en", "nl"))
+
+
+@TRANSLATIONS.screen
+def a_work_that_got_another_match(visit: Visit) -> None:
+    _shows(visit, **_by_itself(1, "en", curator_waits_for="paused"))
+
+
+@TRANSLATIONS.screen
+def works_that_got_another_match_behind_an_order(visit: Visit) -> None:
+    _shows(visit, orders=[CURATORS], **_by_itself(12, "de"))
+
+
+@TRANSLATIONS.screen
+def works_that_got_another_match_beside_an_offer(visit: Visit) -> None:
+    _shows(visit, **{**WORKS, **_by_itself(12, "de"), "seconds": SIX_DAYS})
+
+
 @TRANSLATIONS.screen
 def everything_is_translated(visit: Visit) -> None:
     _shows(visit, has_model=True, can_translate_again=True)

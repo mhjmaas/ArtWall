@@ -1,6 +1,6 @@
 /** What the box about translations says: what is offered, and what runs. */
 
-import type { Translations } from "./api";
+import type { ByItself, Translations } from "./api";
 import type { messages } from "./messages";
 
 type Words = (typeof messages)["en"];
@@ -10,18 +10,38 @@ export interface PartWords {
   lines: string[];
 }
 
+/** What waits without an order, when that is all. */
+function byItselfWords(
+  { works, languages, curator_waits_for: waits }: ByItself,
+  words: Words,
+): PartWords {
+  return {
+    title: words.byItself(works),
+    lines: [
+      words.byItselfTo(languages),
+      ...(waits ? [words.curatorWaits[waits]] : []),
+    ],
+  };
+}
+
 /** What runs. The language is that of the page, which can be another one since. */
 export function runningWords(
-  { orders }: Translations,
+  { orders, by_itself: byItself }: Translations,
   language: string,
   words: Words,
 ): PartWords {
   const [first, ...others] = orders;
+  if (!first) {
+    return byItself ? byItselfWords(byItself, words) : { title: "", lines: [] };
+  }
   const next = others.map((one) =>
     one.by_curator
       ? words.nextTranslated(one.language)
       : words.next(one.language),
   );
+  if (byItself) {
+    next.push(words.nextByItself(byItself.works));
+  }
   const done =
     first.works > 0
       ? words.done(first.done, first.works)

@@ -4,6 +4,7 @@ in, and nothing else does."""
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -21,6 +22,7 @@ from support.many_translations import carried_out
 from support.queue_requests import ask as tell_queue
 from support.queue_requests import queue_status
 from support.translating import (
+    CHICAGO,
     HARVEST,
     MILL,
     QUAY,
@@ -34,7 +36,7 @@ from support.translating import (
     translations,
     until,
 )
-from support.translating_works import state, words
+from support.translating_works import NOTITIES, state, words
 from support.translator import WHOLE, Translator, dutch
 from support.work_texts import give_texts, stored_texts
 
@@ -243,6 +245,38 @@ def test_stopping_takes_it_out_and_it_is_offered_again(
     speak(both, "nl")
     told = translations(both)
     assert (told["is_offered"], told["works_lacking"]) == (True, 1)
+
+
+def test_settings_hears_of_what_waits_by_itself(
+    both: TestClient, wikidata: Wikidata
+) -> None:
+    """Of both languages at the same time, and of no work for which a user asked."""
+    assert translations(both)["can_translate_again"] is False
+    tell_queue(both, "pause")
+    found = another(at_wikidata(wikidata, "Q20"))
+    save_found(both, HARVEST, found)
+    speak(both, "nl")
+
+    told = translations(both)
+
+    waits = {"works": 1, "languages": ["nl"], "curator_waits_for": "paused"}
+    assert told["by_itself"] == waits
+    # The one that lacks its Dutch is the one that waits for it.
+    assert (told["works_lacking"], told["is_offered"]) == (1, False)
+    assert told["can_translate_again"] is False
+    in_dutch = replace(another(CHICAGO), notes=NOTITIES, language="nl")
+    save_found(both, MILL, in_dutch)
+    save_found(both, HARVEST, in_dutch)
+    assert translations(both)["by_itself"] == {
+        **waits,
+        "works": 2,
+        "languages": ["en", "nl"],
+    }
+
+    told = stop(both)
+
+    assert (told["by_itself"], told["orders"]) == (None, [])
+    assert told["is_offered"]
 
 
 def test_an_order_takes_it_along_and_ends(both: TestClient, wikidata: Wikidata) -> None:

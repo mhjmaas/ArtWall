@@ -14,6 +14,7 @@ from pages.language import choice_of, speak
 from pages.lookup_panel import use_sources
 from pages.translations import (
     button_in,
+    match_otherwise,
     open_language,
     translations_box,
     with_matches,
@@ -110,3 +111,31 @@ def test_english_was_there_before_and_is_no_translation(translated: Opened) -> N
     choice_of(page, "English").check()
 
     expect(translations_box(page)).to_have_count(0)
+
+
+def test_works_that_got_another_match_can_be_stopped(
+    translated: Opened, tmp_path: Path
+) -> None:
+    """They wait for their English by themselves, without an order. With the keyboard
+    alone."""
+    page, _ = translated
+    assert page.request.post("/api/curator/queue/pause").ok
+    match_otherwise(page, tmp_path / "data")
+
+    page.reload()
+
+    box = translations_box(page)
+    expect(box).to_contain_text(
+        "De Curator vertaalt 2 werken opnieuw, omdat ze een andere match kregen."
+    )
+    expect(box).to_contain_text("Naar het Engels, na al het andere dat wacht.")
+    expect(box).to_contain_text("Het wacht, omdat de Curator gepauzeerd is.")
+    expect(box).not_to_contain_text(DONE)
+    expect(button_in(page, "De Curator openen")).to_be_visible()
+    button_in(page, "Stoppen met vertalen").focus()
+    page.keyboard.press("Enter")
+    expect(button_in(page, "Stoppen met vertalen")).to_have_count(0)
+    assert page.request.get("/api/curator/queue").json()["translating"] is None
+
+    choice_of(page, "English").check()
+    expect(box).to_contain_text("The texts of 2 works are not in English yet.")

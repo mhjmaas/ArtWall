@@ -38,6 +38,7 @@ WITHOUT_MODEL = {
     "seconds": None,
     "can_do_the_rest": False,
     "can_translate_again": False,
+    "by_itself": None,
 }
 
 

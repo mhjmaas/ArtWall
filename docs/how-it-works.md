@@ -95,7 +95,9 @@ With a model, an order goes on after the sources. It goes in three steps, and ea
 A work that gets another match waits by itself for the other languages in which the Curator or a user gave it a text (`catalog/translating/by_itself.py`). Which those are is read before the match is saved, as that replaces texts. A title that a source gave alone is no reason: sources give those in every language that they have.
 
 - **It goes after everything else**, new art included, and belongs to no order. An order that is made meanwhile takes it along, and stopping takes it out.
-- **What counts as another match** is what makes texts outdated (`catalog/saving/another_match.py`). The same work in another source is none, when the page of the earlier match is among those that were read of the new one. Neither is the first match of new art.
+- **What counts as another match** is what makes texts outdated (`catalog/saving/another_match.py`). The same work in another source is none, when the page of the earlier match is among those that were read of the new one. Neither is the first match of new art. A first match after "Unable to match" is another one, because the notes in the other languages say that nothing was found.
+- **A match that a user takes over by hand** counts by the same rule, which goes by the title and the artist. What the user left in the form says what the work is now, so that stays, and so does a translation of it. What a user typed stays in every language, and so do the notes, which tell about the Curator's run.
+- **Settings** tells how many works wait for this, with "Stop translating". A work for which a user asked on its page is not among them.
 - **Nothing waits** for who never switched, or when a user typed all of it. Without a model it leaves the queue, and its texts stay outdated until an order takes them.
 - **A description or title of the earlier match goes** when it is in the language that the Curator was asked for, and the new one came in another. Otherwise it would hide the one about the right work.
 
@@ -438,9 +440,10 @@ The Curator writes in the language that is chosen when a task begins, and keeps 
 
 **What still lacks the language after curating** is translated right away, in one short task of its own (`curator/curating/still_lacking.py`). That is a description that a file, a user, or an earlier run gave in another language. What the work got is saved and shown before that.
 
-- **It costs who uses one language nothing.** The title was settled already, and the name of an artist alone is no reason. What this run wrote in a wrong language was asked for twice, so it is left to an order. So is a short text of which Artwall cannot tell the language.
+- **It costs who uses one language nothing.** The title was settled already, and the name of an artist alone is no reason. What this run wrote in a wrong language was asked for twice, so it is left to an order. Of a short text Artwall cannot tell the language. Who has switched the language once has the model tell it, and translate the text when it is in another one. The catalog keeps that, so it is not asked for again. Who never switched would pay for each of those, so then it is left alone.
 - **Whatever goes wrong with it**, the work stays curated, without a failed try, and an order can translate it later. When the model gave no answer, Artwall asks whether it is there before the next work, as [the queue](#its-queue) does.
 - **A work that waits for its translation already** is left to that.
+- **It waits in the queue no more by then,** so a restart does not curate it again. When a user has it curated again meanwhile, that waits for the end of this.
 
 **Quotation marks** become those of the language without asking (`languages/quotation_marks.py`). Only what is certainly a pair changes, and in doubt the text stays as it was written: a single mark after an s can be a possessive, as in “the miners’ wives”, and a straight one can say inches. What is quoted within a quotation stays too.
 
@@ -506,7 +509,7 @@ The queue is in the catalog, so it survives a restart, and no work is done twice
 - **WikiArt's hour is used up:** the Curator goes on without it, with Wikipedia and the web. A match that Artwall confirmed is saved, unless it is from WikiArt itself and still lacks its details. Otherwise nothing is saved, and the work waits until WikiArt can be asked and is then curated again, while the others go on. That is no failed try. When only WikiArt is on, the model is not even asked. When WikiArt said itself that its limit is reached, one small request finds out for all works that wait whether it answers again. Which works wait is not kept: after a restart, each is tried once more.
 - **The web searches of the month are used up:** the queue goes on without them. Below the notes of a work without a match stands that it is worth curating again.
 - **Curating again** replaces only what came from the file, a source, or the Curator, and only with something better.
-- **Translating** shares all of this, but it has entries of its own (`catalog/translating/queue.py`), because an entry for curating replaces the status of a work. A work that waits is never curated and translated at the same time: `catalog/queue/taking.py` takes the next of both, and the names of an order, many at once. One that waits for both is curated first, and then only gets what is still missing.
+- **Translating** shares all of this, but it has entries of its own (`catalog/translating/queue.py`), because an entry for curating replaces the status of a work. No work is curated or translated twice at the same time, or both. The queue tells what it is still at when it takes the next ones, because a work can wait again before that ended, such as after stopping. `catalog/queue/taking.py` takes the next of both, and the names of an order, many at once. One that waits for both is curated first, and then only gets what is still missing.
 
 ### Its log
 

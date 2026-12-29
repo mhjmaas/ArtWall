@@ -19,6 +19,7 @@ from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.texts.language import has_switched, shown_language
 from artwall.catalog.translating import orders, turns
 from artwall.catalog.translating.by_curator import CuratorsTranslations
+from artwall.catalog.translating.by_itself import ByItself, read_by_itself
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
@@ -65,6 +66,8 @@ class Translations:
     lacking: Lacking | None
     """None while an order for this language is not done, because then it changes all
     the time, and counting goes through all works."""
+    by_itself: ByItself
+    """What waits without an order, after another match."""
 
 
 class TranslationStore:
@@ -104,18 +107,31 @@ class TranslationStore:
             language = shown_language(connection)
             waiting = tuple(orders.read_orders(connection, can_ask))
             is_ordered = any(one.language == language for one in waiting)
+            by_itself = read_by_itself(connection)
+            lacking = None
+            if not is_ordered:
+                waits = language in by_itself.by_language
+                lacking = self._count(connection, language, can_ask, waits=waits)
             return Translations(
                 language,
                 waiting,
                 has_switched(connection),
                 is_only_fetched(connection, language),
-                None if is_ordered else self._count(connection, language, can_ask),
+                lacking,
+                by_itself,
             )
 
     def _count(
-        self, connection: sqlite3.Connection, language: str, can_ask: CanAsk
+        self,
+        connection: sqlite3.Connection,
+        language: str,
+        can_ask: CanAsk,
+        *,
+        waits: bool,
     ) -> Lacking:
-        # Who asks while somebody counts waits for that.
+        """Count what is lacking, once for each snapshot, and once more when no work
+        waits for the language by itself any more. Who asks while somebody counts waits
+        for that."""
         with self._lock:
             of = (
                 snapshot_version(connection),
@@ -123,6 +139,7 @@ class TranslationStore:
                 self._list_changes(),
                 language,
                 can_ask,
+                waits,
             )
             if self._counted is None or self._counted[0] != of:
                 works = count_lacking(connection, language, can_ask)

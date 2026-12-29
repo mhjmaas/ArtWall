@@ -27,6 +27,13 @@ export interface Order {
   waits_for: string[];
 }
 
+export interface ByItself {
+  works: number;
+  /** The languages into which it translates them. */
+  languages: string[];
+  curator_waits_for: CuratorWaitsFor | null;
+}
+
 export interface Translations {
   /** The one that is offered, in which the server shows everything. */
   language: string;
@@ -43,6 +50,9 @@ export interface Translations {
   can_do_the_rest: boolean;
   /** Nothing is missing, and the Curator could translate again what it translated. */
   can_translate_again: boolean;
+  /** The works that the Curator translates again without an order, because they got
+   * another match. Null when none waits. */
+  by_itself: ByItself | null;
   /** There is something that no source was asked for yet. */
   can_fetch: boolean;
   /** The works that lack a name because a source did not answer. */
@@ -63,6 +73,13 @@ const isOrder = (value: unknown): value is Order =>
   Array.isArray(value.waits_for) &&
   value.waits_for.every((one: unknown) => typeof one === "string");
 
+const isByItself = (value: unknown): value is ByItself =>
+  isRecord(value) &&
+  isFiniteNumber(value.works) &&
+  Array.isArray(value.languages) &&
+  value.languages.every((one: unknown) => typeof one === "string") &&
+  WAITS_FOR.includes(value.curator_waits_for);
+
 export const isTranslations = (value: unknown): value is Translations =>
   isRecord(value) &&
   typeof value.language === "string" &&
@@ -73,6 +90,7 @@ export const isTranslations = (value: unknown): value is Translations =>
   isNullableNumber(value.seconds) &&
   typeof value.can_do_the_rest === "boolean" &&
   typeof value.can_translate_again === "boolean" &&
+  (value.by_itself === null || isByItself(value.by_itself)) &&
   typeof value.can_fetch === "boolean" &&
   Array.isArray(value.unanswered) &&
   value.unanswered.every(
@@ -83,6 +101,11 @@ export const isTranslations = (value: unknown): value is Translations =>
   ) &&
   Array.isArray(value.orders) &&
   value.orders.every(isOrder);
+
+/** Whether anything waits for a translation, or is translated now, that can be
+ * stopped. */
+export const isAnyWaiting = ({ orders, by_itself }: Translations): boolean =>
+  orders.length > 0 || by_itself !== null;
 
 /** Order all that is lacking in a language: from the sources, and from the Curator when
  * it has a model. Again has it translate once more what it translated before, too. */

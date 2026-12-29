@@ -5,6 +5,7 @@ import type { Language } from "@/lib/language/language";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import {
+  isAnyWaiting,
   isTranslations,
   orderTranslations,
   stopTranslations,
@@ -60,7 +61,7 @@ export function useTranslations(): TranslationsState {
     setProblem(null);
     try {
       // The events tell the same, and may already tell what came after this answer.
-      return (await request()).orders.length > 0;
+      return isAnyWaiting(await request());
     } catch (reason: unknown) {
       setProblem({ failed, reason: asError(reason) });
       return failed === "notStopped";

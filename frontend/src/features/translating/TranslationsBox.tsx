@@ -8,6 +8,7 @@ import {
   runningWords,
   type PartWords,
 } from "./boxWords";
+import { isAnyWaiting } from "./api";
 import { messages } from "./messages";
 import { useTranslations } from "./useTranslations";
 
@@ -39,7 +40,8 @@ export default function TranslationsBox({
   const pressedRef = useRef(false);
   const [isOrderedHere, setOrderedHere] = useState(false);
   const isRunning =
-    status !== null && status.orders.length > 0 && (!only || isOrderedHere);
+    status !== null &&
+    (only ? isOrderedHere && status.orders.length > 0 : isAnyWaiting(status));
 
   // The button that was pressed is gone by now, and the focus with it.
   useLayoutEffect(() => {
@@ -58,7 +60,8 @@ export default function TranslationsBox({
     return null;
   }
   const canOrder = status.has_model || status.can_fetch;
-  const isByCurator = status.orders.some((one) => one.by_curator);
+  const isByCurator =
+    status.by_itself !== null || status.orders.some((one) => one.by_curator);
   const press = (action: () => Promise<boolean>) => async () => {
     if (asking) {
       return;

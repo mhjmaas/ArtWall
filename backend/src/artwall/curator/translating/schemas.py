@@ -60,7 +60,12 @@ def told_about(
     Translations are only offered to who switched the language of works that were there:
     works can lack a text in the only language that somebody ever used."""
     lacking = now.lacking
-    is_offered = now.has_switched and bool(lacking and (lacking.works or lacking.names))
+    # Without a model, nothing waits by itself: the queue lets go of it soon.
+    waits_itself = has_model and now.by_itself.works > 0
+    waiting_here = now.by_itself.by_language.get(now.language, 0) if waits_itself else 0
+    is_offered = now.has_switched and bool(
+        lacking and (lacking.works > waiting_here or lacking.names)
+    )
     each = curator.seconds_a_work
     # The queue only looks once in a while whether it has a model.
     waits_for = curator.waits_for if has_model else "no-model"
@@ -79,7 +84,17 @@ def told_about(
         # The Curator can do what is left of an order that only asked the sources.
         "can_do_the_rest": is_offered and has_model and now.is_only_fetched,
         # Nothing is missing, and the Curator could make its translations again.
-        "can_translate_again": lacking is not None and lacking.can_make_again,
+        "can_translate_again": lacking is not None
+        and lacking.can_make_again
+        and not waits_itself,
+        # What the Curator translates again without an order, after another match.
+        "by_itself": {
+            "works": now.by_itself.works,
+            "languages": list(now.by_itself.by_language),
+            "curator_waits_for": waits_for,
+        }
+        if waits_itself
+        else None,
         "can_fetch": lacking is not None and lacking.can_fetch,
         "unanswered": []
         if lacking is None

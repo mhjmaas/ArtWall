@@ -7,6 +7,10 @@ const { all, counted, languageName, number, plural } = dutch;
 
 const WORKS = { one: "werk", other: "werken" };
 const ARE = { one: "is", other: "zijn" };
+const GOT_ANOTHER = {
+  one: "het een andere match kreeg",
+  other: "ze een andere match kregen",
+};
 
 const meanwhile = (language: string) =>
   language === "en" ? "in de taal die ze hebben" : "in het Engels";
@@ -31,6 +35,12 @@ export const nl: typeof en = {
     `Bij ${counted(works, WORKS)} ontbreekt nog een naam, omdat ${named(source)} geen antwoord gaf.`,
   fetch: "Titels en kunstenaars ophalen",
   connect: "Model verbinden",
+  byItself: (works) =>
+    `De Curator vertaalt ${counted(works, WORKS)} opnieuw, omdat ${plural(works, GOT_ANOTHER)}.`,
+  byItselfTo: (languages) =>
+    `Naar ${all(languages.map((one) => `het ${languageName(one)}`))}, na al het andere dat wacht.`,
+  nextByItself: (works) =>
+    `Daarna vertaalt de Curator ${counted(works, WORKS)} opnieuw, omdat ${plural(works, GOT_ANOTHER)}.`,
   allDone: (language) => `Alles is in het ${languageName(language)}.`,
   betterModel:
     "Voor als je een beter model hebt verbonden. Het vervangt alleen wat de Curator vertaalde.",

@@ -7,6 +7,10 @@ const { all, counted, languageName, number, plural } = english;
 
 const WORKS = { one: "work", other: "works" };
 const ARE = { one: "is", other: "are" };
+const GOT_ANOTHER = {
+  one: "it got another match",
+  other: "they got another match",
+};
 
 /** What a text shows in as long as it is not in a language. English goes before every
  * other one, and without it, that depends on the work. */
@@ -48,6 +52,15 @@ export const en = {
     `${counted(works, WORKS)} still ${plural(works, { one: "lacks", other: "lack" })} a name, because ${named(source)} did not answer.`,
   fetch: "Fetch titles and artists",
   connect: "Connect a model",
+  /** The heading while works wait without an order, and nothing else does. */
+  byItself: (works: number) =>
+    `The Curator translates ${counted(works, WORKS)} again, because ${plural(works, GOT_ANOTHER)}.`,
+  /** Below that, with the languages. */
+  byItselfTo: (languages: string[]) =>
+    `To ${all(languages.map(languageName))}, after everything else that waits.`,
+  /** The same after an order that runs. */
+  nextByItself: (works: number) =>
+    `After that, it translates ${counted(works, WORKS)} again, because ${plural(works, GOT_ANOTHER)}.`,
   /** Once nothing is missing, for who had works translated. */
   allDone: (language: string) => `Everything is in ${languageName(language)}.`,
   /** Below that, with a model. */

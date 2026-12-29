@@ -53,6 +53,23 @@ def match_as_before(
         catalog.save_curation(item["id"], Curation("curated", "Found it.", fields))
 
 
+def match_otherwise(page: Page, data_dir: Path) -> None:
+    """Give all works another match, as the Curator does while Artwall is in Dutch."""
+    catalog = Catalog(data_dir)
+    items = page.request.get("/api/art?limit=100").json()["items"]
+    for number, item in enumerate(items, start=1):
+        link = f"https://www.metmuseum.org/art/collection/search/{number}"
+        museum, title = Origin("source", "The Met", link), f"De zee {number}"
+        fields: dict[Any, Any] = {
+            "title": (title, museum),
+            "artist": ("Rembrandt", museum),
+        }
+        notes = "Dit is een ander schilderij dan het eerste, en dat is nu goed."
+        titles = {"nl": title}
+        found = Curation("curated", notes, fields, titles=titles, language="nl")
+        catalog.save_curation(item["id"], found)
+
+
 def an_order(language: str = "nl", **told: Any) -> dict[str, Any]:
     """Return what the page hears of an order, of the Curator unless told otherwise."""
     return {
@@ -120,6 +137,7 @@ def tell_translations(page: Page, **told: Any) -> None:
         "seconds": None,
         "can_do_the_rest": False,
         "can_translate_again": False,
+        "by_itself": None,
         "can_fetch": False,
         "unanswered": [],
         "orders": [],
