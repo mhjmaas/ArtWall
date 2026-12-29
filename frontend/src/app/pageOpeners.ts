@@ -89,6 +89,8 @@ interface PageOpenersOptions {
   setView: Dispatch<SetStateAction<View>>;
   /** The browser is on its way back, so no other way out is taken. */
   goingBackRef: RefObject<boolean>;
+  /** Change to another page than the wall, a moment later. */
+  turn: (change: () => void) => void;
 }
 
 /**
@@ -102,6 +104,7 @@ export function pageOpeners({
   openPage,
   setView,
   goingBackRef,
+  turn,
 }: PageOpenersOptions) {
   const openSetup = () => openPage(setupPath(filters), { setup: SETUP_START });
   const openCurator = () =>
@@ -113,33 +116,37 @@ export function pageOpeners({
   /** Add a picture, also in the place of the work that the last one became. */
   const openAdding = () => {
     if (view.detail) {
-      replaceEntry(
-        { openedFromWall: wasOpenedFromWall() },
-        addingPath(filters),
-      );
-      setView({ ...WALL, adding: true });
+      turn(() => {
+        replaceEntry(
+          { openedFromWall: wasOpenedFromWall() },
+          addingPath(filters),
+        );
+        setView({ ...WALL, adding: true });
+      });
     } else {
       openPage(addingPath(filters), { adding: true });
     }
   };
 
   /** Add a picture from a step of the first-time setup, and come back to that. */
-  const openAddingInSetup = () => {
-    pushEntry({ openedFromFirstSetup: true }, firstAddingPath(filters));
-    setView({ ...WALL, adding: true, addingInSetup: true });
-  };
+  const openAddingInSetup = () =>
+    turn(() => {
+      pushEntry({ openedFromFirstSetup: true }, firstAddingPath(filters));
+      setView({ ...WALL, adding: true, addingInSetup: true });
+    });
 
   /** Add a picture once the first-time setup is finished, as from the wall. */
-  const openAddingAfterSetup = () => {
-    if (!wasOpenedFromWall()) {
-      // Back from the picture leads to the wall, which was never opened yet.
-      replaceEntry({ anchor: null }, wallPath(filters));
-      pushEntry({ openedFromWall: true }, addingPath(filters));
-    } else {
-      replaceEntry({ openedFromWall: true }, addingPath(filters));
-    }
-    setView({ ...WALL, adding: true });
-  };
+  const openAddingAfterSetup = () =>
+    turn(() => {
+      if (!wasOpenedFromWall()) {
+        // Back from the picture leads to the wall, which was never opened yet.
+        replaceEntry({ anchor: null }, wallPath(filters));
+        pushEntry({ openedFromWall: true }, addingPath(filters));
+      } else {
+        replaceEntry({ openedFromWall: true }, addingPath(filters));
+      }
+      setView({ ...WALL, adding: true });
+    });
 
   /** Go to where adding was opened from when there was no picture to go on with after
    * all. */
@@ -149,40 +156,52 @@ export function pageOpeners({
   };
 
   /** Close Settings over a page that waits behind it, after Back went past both. */
-  const uncover = () => setView((latest) => ({ ...latest, setup: null }));
-
-  /** Open the first-time setup in the place of the wall, as on a first visit. */
-  const startFirstSetup = () => {
-    replaceEntry({ openedFromWall: false }, firstSetupPath(filters));
-    setView({ ...WALL, firstSetup: true });
-  };
-
-  /** Go back to the first-time setup, now that the picture hangs. */
-  const returnToFirstSetup = () => {
-    // First, so that the page of the picture does not ask about what is saved now.
-    flushSync(() => setView({ ...WALL, firstSetup: true }));
-    if (wasOpenedFromFirstSetup()) {
-      goingBackRef.current = true;
-      window.history.back();
-    } else {
-      startFirstSetup();
+  const uncover = () => {
+    if (view.setup) {
+      turn(() => setView((latest) => ({ ...latest, setup: null })));
     }
   };
 
-  /** Open the Curator's page in the place of Settings or the first-time setup. */
-  const openCuratorInPlace = () => {
-    replaceEntry({ openedFromWall: wasOpenedFromWall() }, curatorPath(filters));
-    setView({ ...WALL, curator: true });
+  /** Open the first-time setup in the place of the wall, as on a first visit. */
+  const showFirstSetup = () => {
+    replaceEntry({ openedFromWall: false }, firstSetupPath(filters));
+    setView({ ...WALL, firstSetup: true });
   };
+  const startFirstSetup = () => turn(showFirstSetup);
+
+  /** Go back to the first-time setup, now that the picture hangs. */
+  const returnToFirstSetup = () =>
+    turn(() => {
+      // First, so that the page of the picture does not ask about what is saved now.
+      flushSync(() => setView({ ...WALL, firstSetup: true }));
+      if (wasOpenedFromFirstSetup()) {
+        goingBackRef.current = true;
+        window.history.back();
+      } else {
+        showFirstSetup();
+      }
+    });
+
+  /** Open the Curator's page in the place of Settings or the first-time setup. */
+  const openCuratorInPlace = () =>
+    turn(() => {
+      replaceEntry(
+        { openedFromWall: wasOpenedFromWall() },
+        curatorPath(filters),
+      );
+      setView({ ...WALL, curator: true });
+    });
 
   /** Open Settings at one of its parts, in the place of the Curator's page. */
   const openSetupFromCurator = (part: string) => {
     const place = { part, level: null };
-    replaceEntry(
-      { openedFromWall: wasOpenedFromWall() },
-      setupPath(filters, place),
-    );
-    setView({ ...WALL, setup: place });
+    turn(() => {
+      replaceEntry(
+        { openedFromWall: wasOpenedFromWall() },
+        setupPath(filters, place),
+      );
+      setView({ ...WALL, setup: place });
+    });
   };
 
   /** Open a part of Settings over the artwork, which waits as it is, and so does the
@@ -191,8 +210,10 @@ export function pageOpeners({
     const artworkId = view.detail?.artworkId;
     if (artworkId) {
       const place = { part, level: null };
-      artworkEntry.openSetup(artworkId, setupPath(filters, place));
-      setView({ ...view, setup: place });
+      turn(() => {
+        artworkEntry.openSetup(artworkId, setupPath(filters, place));
+        setView({ ...view, setup: place });
+      });
     }
   };
 
@@ -200,8 +221,10 @@ export function pageOpeners({
    * is with its details. */
   const openSetupFromAdding = (part: string) => {
     const place = { part, level: null };
-    pushEntry({ openedFromAdding: true }, setupPath(filters, place));
-    setView({ ...view, setup: place });
+    turn(() => {
+      pushEntry({ openedFromAdding: true }, setupPath(filters, place));
+      setView({ ...view, setup: place });
+    });
   };
 
   return {

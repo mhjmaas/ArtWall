@@ -1,0 +1,75 @@
+/* The way from one page to another. pageTurn.ts sets data-turn for as long as the browser
+   shows pictures of what leaves, and pageParts.ts moves them. The wall and the ledge take
+   no part, so the ledge changes at once and keeps working. What comes is no picture, so
+   that it can be pressed on its way. */
+
+@layer components {
+  :root[data-turn] {
+    view-transition-name: none;
+  }
+
+  /* Everything leaves behind the ledge. */
+  :root[data-turn]::view-transition {
+    clip-path: inset(
+      0 0 calc(var(--ledge-height) + var(--safe-bottom)) 0
+    );
+  }
+
+  /* pageParts.ts has a motion for each part, except for the light. */
+  :root[data-turn]::view-transition-old(*) {
+    animation: none;
+  }
+
+  :root[data-turn] [data-leaves]::before {
+    view-transition-name: turn-light;
+  }
+
+  :root[data-turn]::view-transition-old(turn-light) {
+    animation: turn-light-goes var(--duration-quick) ease-out both;
+  }
+
+  /* Once the art has begun to clear the middle. An empty wall has none to wait for, so
+     this goes on by itself. */
+  :is(
+    .setup-main,
+    .curator-main,
+    .first-setup-main,
+    .detail-side,
+    .detail-main > .wall-message,
+    .adding-label,
+    .adding-work > :not(.adding-hung)
+  )[data-arrives] {
+    animation: turn-labels-come calc(var(--duration-aside) * 0.8)
+      var(--ease-settle) calc(var(--duration-aside) * 0.4) backwards;
+  }
+
+  :is(.detail-picture, .adding-picture)[data-arrives] {
+    animation: turn-comes-closer var(--duration-approach) var(--ease-settle)
+      var(--duration-quick) backwards;
+  }
+
+  .logo-corner[data-arrives],
+  :is(.detail-hanging, .adding-frame, .adding-hung)[data-arrives]::before {
+    animation: appear var(--duration-lift) var(--duration-ink) ease-out backwards;
+  }
+
+  @keyframes turn-labels-come {
+    from {
+      opacity: 0;
+      translate: 0 20px;
+    }
+  }
+
+  @keyframes turn-comes-closer {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+
+  @keyframes turn-light-goes {
+    to {
+      opacity: 0;
+    }
+  }
+}

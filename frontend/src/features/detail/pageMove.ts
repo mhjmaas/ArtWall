@@ -1,5 +1,6 @@
-/** What moves on the detail page, as the root element's data attribute names it. */
-type Move = "slide" | "edit";
+/** What moves, as the root element's data attribute names it: things on the detail page,
+ * or all of a page as it makes room for another one. */
+type Move = "slide" | "edit" | "turn";
 
 const underWay: Partial<Record<Move, ViewTransition>> = {};
 
@@ -22,7 +23,7 @@ export function startMove(
   change: () => void | Promise<void>,
   /** The move is over, and no other of its kind has taken its place. */
   onEnd?: () => void,
-): void {
+): ViewTransition {
   const root = document.documentElement;
   root.dataset[move] = direction;
   const transition = document.startViewTransition(change);
@@ -38,4 +39,5 @@ export function startMove(
     }
   };
   transition.finished.then(end, end);
+  return transition;
 }

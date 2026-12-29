@@ -5,6 +5,8 @@
 
 import {
   AT_REST,
+  besideScreen,
+  delayAt,
   EASE_SETTLE,
   endMotions,
   frameOf,
@@ -30,30 +32,12 @@ const GLIDE = { duration: 600, easing: "cubic-bezier(0.5, 0, 0.2, 1)" };
 const GO_ON = { duration: 600, easing: EASE_SETTLE };
 // As --duration-lift.
 const FADE_IN = { duration: 350, easing: "ease-out", delay: 250 };
-// Neighbors start a little after each other, as if by hand.
-const STAGGER_MS = 35;
-const STAGGERED = 4;
-// What hangs just off the screen still throws its shadow on it.
-const SHADOW = 60;
 
 interface MovingCopy {
   copy: HTMLElement;
   /** Where its frame is now. */
   from: DOMRect;
   moving: boolean;
-}
-
-/** Where a frame is just past the side of the screen that is nearest to it. */
-function besideScreen({ left, top, width }: Box): Box {
-  const middle = left + width / 2;
-  return {
-    left:
-      middle < window.innerWidth / 2
-        ? -width - SHADOW
-        : window.innerWidth + SHADOW,
-    top,
-    width,
-  };
 }
 
 function distance(one: Box, other: Box): number {
@@ -70,10 +54,6 @@ function nearestCopy(
     .filter(({ copy }) => artworkId && copy.dataset.standsFor === artworkId)
     .sort((one, other) => distance(one.from, to) - distance(other.from, to))
     .at(0);
-}
-
-function delayAt(index: number): number {
-  return (index % STAGGERED) * STAGGER_MS;
 }
 
 /** Fade the words over, except those that say the same in the same place. */

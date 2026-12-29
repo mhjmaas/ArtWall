@@ -2,30 +2,26 @@ import { useEffect, useRef } from "react";
 import {
   zoomIn,
   zoomOut,
-  zoomOutOfAdding,
+  zoomOutUnplaced,
   type Zoom,
 } from "@/features/detail/detailZoom";
+import { turnPage } from "./pageTurn";
 import { inHomeAssistant } from "@/lib/navigation/homeAssistantFrame";
-import { centered, type View } from "@/lib/navigation/navigationView";
+import { centered, pageOf, type View } from "@/lib/navigation/navigationView";
 import {
-  isWall,
   wallPath,
   type AppLocation,
 } from "@/lib/navigation/routing";
 import { positionOf, type HungWall } from "@/lib/wallPlaces";
 import type { FilterState } from "@/lib/wallState";
 
-const ON_THE_WALL: Pick<AppLocation, "detail" | "setup"> = {
-  detail: null,
-  setup: null,
-};
-
 // Every browser on an iPhone or iPad has Safari's engine too, and this vendor.
 const isSafari = navigator.vendor.startsWith("Apple");
 
 /**
  * Zoom in from the wall to an artwork, and out again to the wall. After going on
- * to other artworks, the wall comes back with the last one on the screen.
+ * to other artworks, the wall comes back with the last one on the screen. Between other
+ * pages, what hangs on the one makes room for what is on the next.
  */
 export function useWallReturn(
   view: View,
@@ -34,12 +30,12 @@ export function useWallReturn(
 ) {
   // The artwork to bring onto the screen when the wall comes back, if it is not.
   const revealRef = useRef<number | null>(null);
-  // Opening waits a frame for the zoom, and a second press would open it twice.
-  const openingRef = useRef(false);
+  // The page changes a frame after the press, and a second one would do it twice.
+  const changingRef = useRef(false);
   const wallSeenRef = useRef(false);
-  const { detail, setup, curator, firstSetup, adding } = view;
-  const onWall = !detail && !setup && !curator && !firstSetup && !adding;
-  const wallShows = onWall && wall.batches.size > 0;
+  const { detail } = view;
+  const page = pageOf(view);
+  const wallShows = page === "wall" && wall.batches.size > 0;
   useEffect(() => {
     if (wallShows) {
       wallSeenRef.current = true;
@@ -64,24 +60,36 @@ export function useWallReturn(
     }
   };
 
-  /** The artwork whose page closes for the wall at this address, if one does. */
-  const leftFor = ({
-    detail,
-    setup,
-  }: Pick<AppLocation, "detail" | "setup">): string | null =>
-    detail || setup || view.editing || view.setup
-      ? null
-      : (view.detail?.artworkId ?? null);
+  /** The artwork whose page closes when the wall comes next. A form with its details has
+   * no zoom, and nobody would see one behind Settings. */
+  const left =
+    page === "artwork" && !view.editing ? (detail?.artworkId ?? null) : null;
 
-  /** Leave a picture that was not added for the wall. */
-  const leaveAdding = (change: () => void) => {
-    // Nobody would see it move behind Settings.
-    if (view.setup || !canZoomOut()) {
+  /** Do something that changes the page a moment later, once. */
+  const once = (start: (change: () => void) => void, change: () => void) => {
+    if (changingRef.current) {
+      return;
+    }
+    changingRef.current = true;
+    start(() => {
+      changingRef.current = false;
       change();
+    });
+  };
+
+  /** Change to the wall from something that has no place on it. */
+  const toWall = (change: () => void) => {
+    if (!canZoomOut()) {
+      change();
+    } else if (page === "adding" || left) {
+      zoomOutUnplaced(change);
     } else {
-      zoomOutOfAdding(change);
+      turnPage(change, page === "first-setup" ? "first-art" : "usual");
     }
   };
+
+  /** Open another page than the wall, once. */
+  const turn = (change: () => void) => once(turnPage, change);
 
   /** On the same wall, the artwork gone on to is where the wall comes back. */
   const reveal = (artworkId: string, wallFilters: FilterState) => {
@@ -112,53 +120,63 @@ export function useWallReturn(
     change: () => void,
     atOnce = false,
   ): Promise<unknown> => {
-    if (openingRef.current) {
+    if (changingRef.current) {
       return Promise.resolve();
     }
     if (atOnce) {
       change();
       return Promise.resolve();
     }
-    openingRef.current = true;
+    changingRef.current = true;
     return zoomIn(artworkId, position, () => {
-      openingRef.current = false;
+      changingRef.current = false;
       change();
     }).finished;
   };
 
-  /** Follow Back or Forward, and zoom out when it leaves an artwork for the wall. */
+  /** Follow Back or Forward, with the motion between the page that shows and the next. */
   const followHistory = (
     event: PopStateEvent,
     location: AppLocation,
     follow: () => void,
   ) => {
-    const left = leftFor(location);
-    if (left) {
+    const next = pageOf(location);
+    if (left && next === "wall") {
       reveal(left, location.filters);
     }
     // A swipe back has its own motion in some browsers, which already shows it.
-    if (left && !event.hasUAVisualTransition) {
-      leave(left, follow);
-    } else if (adding && isWall(location) && !event.hasUAVisualTransition) {
-      leaveAdding(follow);
-    } else {
+    if (event.hasUAVisualTransition || next === page) {
       follow();
+    } else if (next !== "wall") {
+      turnPage(follow);
+    } else if (left) {
+      leave(left, follow);
+    } else {
+      toWall(follow);
     }
   };
 
-  /** Close an artwork, or a picture that was not added, for the wall without going back
-   * in history. */
+  /** Close what is open for the wall, without going back in history. */
   const close = (change: () => void) => {
-    const left = leftFor(ON_THE_WALL);
     if (left) {
       reveal(left, filters);
       leave(left, change);
-    } else if (adding) {
-      leaveAdding(change);
     } else {
-      change();
+      closeUnplaced(change);
     }
   };
 
-  return { revealRef, wayOut, open, leave, followHistory, close };
+  /** The same for what does not hang on the wall, also when it is an artwork. */
+  const closeUnplaced = (change: () => void) => once(toWall, change);
+
+  return {
+    revealRef,
+    wayOut,
+    open,
+    turn,
+    leave,
+    followHistory,
+    close,
+    closeUnplaced,
+  };
 }

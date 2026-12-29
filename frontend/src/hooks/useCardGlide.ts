@@ -160,13 +160,21 @@ export function useCardGlide(
     if (card.parentElement) {
       observer.observe(card.parentElement);
     }
-    const noteScroll = () => {
+    const notePlace = () => {
       placeRef.current &&= placeOf(card);
     };
-    window.addEventListener("scroll", noteScroll, { passive: true });
+    window.addEventListener("scroll", notePlace, { passive: true });
+    // The page around it can rise as it comes in (turn.css), which is no glide.
+    const noteArrival = ({ target }: AnimationEvent) => {
+      if (target instanceof Node && target !== card && target.contains(card)) {
+        notePlace();
+      }
+    };
+    window.addEventListener("animationend", noteArrival);
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", noteScroll);
+      window.removeEventListener("scroll", notePlace);
+      window.removeEventListener("animationend", noteArrival);
     };
   }, []);
 }

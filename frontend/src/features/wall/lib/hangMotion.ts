@@ -4,6 +4,12 @@
 export const EASE_SETTLE = "cubic-bezier(0.16, 1, 0.3, 1)";
 export const AT_REST: Keyframe = { transformOrigin: "0 0", transform: "none" };
 
+// Neighbors start a little after each other, as if by hand.
+const STAGGER_MS = 35;
+const STAGGERED = 4;
+// What hangs just off the screen still throws its shadow on it.
+const SHADOW = 60;
+
 // Names them among an element's animations, so that one can take over from another.
 const MOTION_ID = "hang";
 
@@ -20,6 +26,24 @@ export interface Box {
   left: number;
   top: number;
   width: number;
+}
+
+/** Where a frame is just past the side of the screen that is nearest to it. */
+export function besideScreen({ left, top, width }: Box): Box {
+  const middle = left + width / 2;
+  return {
+    left:
+      middle < window.innerWidth / 2
+        ? -width - SHADOW
+        : window.innerWidth + SHADOW,
+    top,
+    width,
+  };
+}
+
+/** How long an artwork waits for the neighbors that start before it. */
+export function delayAt(index: number): number {
+  return (index % STAGGERED) * STAGGER_MS;
 }
 
 /** An artwork at rest: its place, and the frame that hangs in the middle of it. */

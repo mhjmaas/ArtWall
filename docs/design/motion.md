@@ -90,7 +90,29 @@ The menu grows out of the middle of its button in 200ms, from nine tenths of its
 
 In Settings the label of a part stays, and only its words move. Choosing another part has the ink in the menu glide to its row in 250ms, while the new words drift in 20px and fade in within 300ms: from below for a part further down in the menu, and from above for one further up. The foot of the label glides to its new height in the same time. Only what is drawn glides, with the buttons at the foot: the label has its new height at once, because Safari jerks words that move in a label whose height changes.
 
-A level deeper comes 44px from the right in 350ms, and the way up from the left, also between the menu and its parts where one level shows at a time. Nothing waits for that, and opening or closing Settings has no motion.
+A level deeper comes 44px from the right in 350ms, and the way up from the left, also between the menu and its parts where one level shows at a time. Nothing waits for that. Settings itself opens and closes as [every page](#from-page-to-page) does.
+
+## From page to page
+
+Settings, the Curator's page, the first-time setup, and adding a picture hang on the same wall as the art. So the wall and the ledge stay, the ledge changes at once, and only what hangs there makes room for what is next (`pageTurn.ts`). It goes the same way with the browser's Back and Forward.
+
+**What leaves:**
+
+- **Art on the wall**, and the artworks beside an open one, step aside: each past the nearest side of the screen in 450ms, neighbors 35ms after each other.
+- **An open artwork, or a picture that is added,** steps aside in the same way when it waits behind Settings. When it closes, it recedes instead: it shrinks to six tenths and fades out in the same time.
+- **Labels** sink 8px and fade out in 150ms. The words on the wall, and a menu or a panel that was open, only fade.
+
+**What comes:**
+
+- **Art** comes in from the sides from 100ms on, once the labels are mostly gone, in the same 450ms.
+- **An artwork or a picture that opens** comes closer in 600ms, from six tenths of its size, and fades in.
+- **Labels** rise 20px and fade in from 180ms on, in 360ms, behind the art that leaves. Words on the wall fade in from 250ms on, in 350ms.
+
+What has to load first comes in once it is there. The logo stays when both pages have it in the same place. What comes can be pressed on its way: a part of Settings, or an artwork.
+
+**After the first-time setup** the art comes in for the first time, so it takes 1 second, with neighbors 70ms after each other. It waits beside the screen until its pictures are there, for at most 600ms.
+
+Between the wall and an artwork is [the zoom](#opening-and-closing-an-artwork), and a picture that was not added [leaves for the wall](#adding-a-picture) with it. So does an artwork that does not hang on the wall: its frame shrinks where it hangs and fades out, while the wall comes back. "Start over" has no motion, because the page loads anew.
 
 ## The first-time setup
 

@@ -205,7 +205,7 @@ export default function App() {
             setAdded(picture);
             navigation.openAdded(picture.artwork.id);
           }}
-          onOpenWork={navigation.openAdded}
+          onOpenWork={navigation.openKnown}
           onUncover={navigation.uncover}
           onClose={navigation.closePage}
         />

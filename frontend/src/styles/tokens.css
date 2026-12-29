@@ -102,6 +102,8 @@
   --duration-zoom: 800ms;
   --duration-edit: 550ms;
   --duration-drawer: 450ms;
+  --duration-aside: 450ms;
+  --duration-first-art: 1000ms;
   --duration-filled: 1600ms;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* Starts gently, for what travels across the screen. */
@@ -158,6 +160,8 @@
       --duration-zoom: 0s;
       --duration-edit: 0s;
       --duration-drawer: 0s;
+      --duration-aside: 0s;
+      --duration-first-art: 0s;
       --duration-filled: 0s;
       --hover-lift: 0px;
     }

@@ -73,7 +73,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | `App`, the screens that put features together (the wall, an artwork's page, its edit panels, the ledge, the menu, Settings, and in `adding/` the pages for adding a picture), the hooks that follow the address and history, the trip along the wall to a random work, the way from an artwork to a wall with other filters, and `index.css` |
+| `app/` | `App`, the screens that put features together (the wall, an artwork's page, its edit panels, the ledge, the menu, Settings, and in `adding/` the pages for adding a picture), the hooks that follow the address and history, the trip along the wall to a random work, the way from one page to another, with what leaves and what comes in, the way from an artwork to a wall with other filters, and `index.css` |
 | `features/wall/` | The infinite artwork wall: its hang, map, menu, groups, steps, rearranging the art when something else hangs, light and dark, and scans |
 | `features/random-work/` | Random work, and loading its pictures ahead |
 | `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
@@ -95,7 +95,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, what a failed request tells, the wall's state, its sections, and its filters as its headings tell them, the periods and the words for what has no name, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/language/` holds the languages, how each writes numbers, times, and lists, and the messages of the shared parts and of the server's codes; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, following the names in its filters, and the wall's place, also for the next visit |
-| `styles/` | Global CSS: keeping a field in its place, fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, words that fade in, and frames |
+| `styles/` | Global CSS: keeping a field in its place, fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, the motion from page to page, words that fade in, and frames |
 
 ## Coding standards
 

@@ -72,6 +72,38 @@ export const WALL: View = {
   editing: false,
 };
 
+/** Which page shows, by what is in front of the rest. */
+export type Page =
+  | "wall"
+  | "artwork"
+  | "setup"
+  | "curator"
+  | "first-setup"
+  | "adding";
+
+/** The page of a view, or of an address. */
+export function pageOf({
+  detail,
+  setup,
+  curator,
+  firstSetup,
+  adding,
+}: Pick<
+  View,
+  "detail" | "setup" | "curator" | "firstSetup" | "adding"
+>): Page {
+  if (setup) {
+    return "setup";
+  }
+  if (adding) {
+    return "adding";
+  }
+  if (detail) {
+    return "artwork";
+  }
+  return curator ? "curator" : firstSetup ? "first-setup" : "wall";
+}
+
 /** An artwork in the middle of the wall. Its position may not be known yet. */
 export function centered(
   artworkId: string,

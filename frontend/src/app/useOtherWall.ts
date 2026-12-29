@@ -118,7 +118,7 @@ export function useOtherWall({
       // It does not hang on the wall behind it, but it does on the next one.
       wallReturn.leave(artworkId, () => openAtOnce(next));
     } else {
-      openAtOnce(next);
+      wallReturn.closeUnplaced(() => openAtOnce(next));
     }
   };
 
