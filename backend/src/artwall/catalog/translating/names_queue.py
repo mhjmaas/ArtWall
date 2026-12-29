@@ -9,7 +9,7 @@ from typing import NamedTuple, cast
 
 from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.catalog.queue.places import CHOSEN
-from artwall.catalog.translating.names import EntryKey, ListedKey, ProposedKey, Source
+from artwall.catalog.translating.named import EntryKey, ListedKey, ProposedKey, Source
 
 MOST_TRIES = 3
 _AT_ONCE = {"artist": 50, "entry": 20, "suggestion": 15, "proposal": 15}

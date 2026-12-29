@@ -12,12 +12,14 @@ from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating import names_queue
-from artwall.catalog.translating.names import (
+from artwall.catalog.translating.named import (
     EntryKey,
     GivenName,
     LackingName,
     ListedKey,
     ProposedKey,
+)
+from artwall.catalog.translating.names import (
     keep_given_names,
     of_entries,
     of_proposed,

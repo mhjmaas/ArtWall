@@ -11,7 +11,7 @@ from pydantic_ai.models import Model
 
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.texts import Text
-from artwall.catalog.translating.names import ListedKey
+from artwall.catalog.translating.named import ListedKey
 from artwall.curator.translating.names import Names, names_task
 from support.artist_names import catalog_of
 from support.client import rescan

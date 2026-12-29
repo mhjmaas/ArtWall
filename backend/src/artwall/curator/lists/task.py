@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic_ai import Tool
 
-from artwall.catalog.lists.proposing.suggestions import SuggestedBefore
+from artwall.catalog.lists.proposing.suggested_before import SuggestedBefore
 from artwall.curator.lists.tool import Accepted, propose_lists_tool
 from artwall.curator.suggested_before import told_before
 from artwall.curator.task import Task, TaskLimits

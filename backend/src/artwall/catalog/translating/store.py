@@ -26,7 +26,7 @@ from artwall.catalog.translating.lacking import (
     count_lacking,
     count_works_lacking,
 )
-from artwall.catalog.translating.names import LackingName, ListedKey
+from artwall.catalog.translating.named import LackingName, ListedKey
 from artwall.catalog.translating.names_of import names_of_all, names_of_works
 from artwall.catalog.translating.names_store import NamesInOrders
 from artwall.catalog.translating.orders import Order, is_only_fetched

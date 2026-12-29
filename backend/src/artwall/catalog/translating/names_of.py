@@ -9,10 +9,8 @@ from collections.abc import Collection
 
 from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.snapshot_cache import SnapshotCache
-from artwall.catalog.translating.names import (
-    LackingName,
-    texts_lacking,
-)
+from artwall.catalog.translating.named import LackingName
+from artwall.catalog.translating.names import texts_lacking
 from artwall.catalog.translating.proposed import has_proposed, proposed_lacking
 
 

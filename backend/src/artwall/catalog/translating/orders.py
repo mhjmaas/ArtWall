@@ -19,7 +19,7 @@ from artwall.catalog.translating.lacking import (
     all_to_ask,
     count_lacking,
 )
-from artwall.catalog.translating.names import LackingName
+from artwall.catalog.translating.named import LackingName
 from artwall.catalog.translating.names_queue import add_names, count_names
 from artwall.catalog.translating.queue import (
     CURATORS_STEP,

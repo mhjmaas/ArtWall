@@ -39,13 +39,15 @@ from artwall.catalog.lists.proposing.replacing import (
     plan_replacement,
     replace_lists,
 )
+from artwall.catalog.lists.proposing.suggested_before import (
+    SuggestedBefore,
+    suggested_before,
+)
 from artwall.catalog.lists.proposing.suggestions import (
     ShownSuggestions,
-    SuggestedBefore,
     add_suggestion,
     dismiss_suggestion,
     shown_suggestions,
-    suggested_before,
 )
 from artwall.catalog.lists.same_names import keep_apart
 from artwall.catalog.lists.shown import ListEntry, read_entries, read_in

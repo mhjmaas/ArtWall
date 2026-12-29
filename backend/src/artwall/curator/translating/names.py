@@ -14,7 +14,7 @@ from pydantic_ai import RunContext, Tool
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import words_of
 from artwall.catalog.saving.edit import MAX_LENGTHS
-from artwall.catalog.translating.names import (
+from artwall.catalog.translating.named import (
     EntryKey,
     GivenName,
     LackingName,

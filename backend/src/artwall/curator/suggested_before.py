@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.proposing.suggestions import SuggestedBefore
+from artwall.catalog.lists.proposing.suggested_before import SuggestedBefore
 from artwall.curator.tools.lists import PLURALS
 
 BEFORE = (
