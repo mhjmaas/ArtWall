@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
-from support.client import rescan
+from support.client import rescan, wait_for_initial_scan
 from support.edit_requests import USER, detail
 from support.language_requests import speak
 from support.recorded_catalog import (
@@ -134,6 +134,9 @@ def test_each_text_gets_the_language_that_it_most_likely_has(
         assert titled(client, path) == {language: "Boats"}
         assert described(client, path) == {language: "Many boats."}
         assert not stored_texts(client, "title", path)[language].from_name
+        # A scan that is asked for during the first one is that one, which can have looked
+        # through the folder already.
+        wait_for_initial_scan(client)
         shutil.copy(MOON, _made(settings.art_root / LENT_OUT))
         rescan(client)
         work = detail(client, path)
