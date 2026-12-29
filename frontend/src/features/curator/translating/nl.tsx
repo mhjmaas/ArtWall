@@ -18,9 +18,13 @@ const could = (count: number) => plural(count, { one: "kon", other: "konden" });
 const inThe = (language: string) => `in het ${languageName(language)}`;
 const to = (language: string) => `naar het ${languageName(language)}`;
 
+const stay = (language: string) =>
+  language === "en" ? " in de eigen taal." : " in het Engels.";
+
 export const nl: typeof en = {
   working: "De Curator vertaalt",
   done: "Het vertalen is klaar",
+  nothing: "Er is niets vertaald",
   more: {
     now: ({
       language,
@@ -43,6 +47,10 @@ export const nl: typeof en = {
         ? `${start}. Na de eerste werken zie je hoelang het nog duurt.`
         : `${start}, nog ${about(left)}`;
     },
+    finishing: (language) =>
+      `Naar het ${languageName(language)}. Waar de Curator nu mee bezig is, komt nog af. Daarna stopt het.`,
+    nothing: (language) =>
+      `Er was niets meer te vertalen ${to(language)}, of het lukte niet.`,
     pausing: (language) =>
       `Waar de Curator mee bezig is, komt nog af. Daarna stopt het vertalen ${to(language)}.`,
     paused: (language) =>
@@ -54,9 +62,21 @@ export const nl: typeof en = {
     lost: (language, why) =>
       `De Curator was aan het vertalen ${to(language)}. ${why}`,
   },
-  countedWorks: (count) => plural(count, { one: "werk", other: "werken" }),
-  countedNames: (count) => plural(count, { one: "naam", other: "namen" }),
-  ofNames: (of) => `van ${names(of)}`,
+  countedWorks: (count, small) => (
+    <>
+      {number(count)} {small(plural(count, { one: "werk", other: "werken" }))}
+    </>
+  ),
+  countedNames: (count, small) => (
+    <>
+      {number(count)} {small(plural(count, { one: "naam", other: "namen" }))}
+    </>
+  ),
+  ofNames: (done, of, small) => (
+    <>
+      {number(done)} {small(`van ${names(of)}`)}
+    </>
+  ),
   namesDone: (done, of) => `${number(done)} van ${names(of)}`,
   tally: {
     done: "Klaar",
@@ -84,7 +104,7 @@ export const nl: typeof en = {
     },
     texts: "Vertaalt de teksten",
     names: "Namen van kunstenaars en in je lijsten",
-    fetching: "Wordt nu opgehaald",
+    fetching: "Worden nu opgehaald",
     fromSources: "Titels en kunstenaars uit je bronnen",
   },
   translated: "Vertaald",
@@ -96,12 +116,12 @@ export const nl: typeof en = {
     names: (count) => `${namesOf(count)} ${could(count)} niet worden vertaald.`,
     namesTo: (count, language) =>
       `${namesOf(count)} ${could(count)} niet ${to(language)} worden vertaald.`,
-    keep: (count, language) => {
-      const stay = plural(count, { one: "Het blijft", other: "Ze blijven" });
-      return language === "en"
-        ? `${stay} in de eigen taal.`
-        : `${stay} in het Engels.`;
-    },
+    keepWorks: (count, language) =>
+      plural(count, { one: "Het blijft", other: "Ze blijven" }) +
+      stay(language),
+    keepNames: (count, language) =>
+      plural(count, { one: "Die blijft", other: "Ze blijven" }) +
+      stay(language),
     unanswered: (count, titles, language, source) => {
       const lack = plural(count, { one: "heeft", other: "hebben" });
       const why = `omdat ${named(source)} geen antwoord gaf.`;
@@ -112,11 +132,13 @@ export const nl: typeof en = {
         ? `${works(count)} ${lack} geen naam van de kunstenaar ${inThe(language)}, ${why}`
         : `${works(count)} ${lack} geen titel of geen naam van de kunstenaar ${inThe(language)}, ${why}`;
     },
-    again: (count) =>
+    againWorks: (count) =>
       plural(count, {
         one: "Dit opnieuw proberen",
         other: "Deze opnieuw proberen",
       }),
+    // "Deze naam", also for one.
+    againNames: () => "Deze opnieuw proberen",
     show: () => "Tonen",
     notOrdered: (why) => `Het vertalen kon niet beginnen. ${why}`,
   },
@@ -125,7 +147,18 @@ export const nl: typeof en = {
     percent === null ? "Vertalen" : `Vertalen, ${number(percent)}%`,
   noModel: {
     title: "De Curator heeft geen model",
-    text: (language) =>
-      `Het vertalen ${to(language)} gaat verder zodra er een model is verbonden.`,
+    text: (language, curates, translatesFirst) => {
+      const once = "zodra er een model is verbonden.";
+      if (!curates) {
+        return `Het vertalen ${to(language)} gaat verder ${once}`;
+      }
+      const many = counted(curates, {
+        one: "nieuw werk",
+        other: "nieuwe werken",
+      });
+      return translatesFirst
+        ? `Het vertalen ${to(language)} gaat verder ${once} Daarna cureert de Curator ${many}.`
+        : `De Curator gaat ${many} cureren ${once} Daarna gaat het vertalen ${to(language)} verder.`;
+    },
   },
 };

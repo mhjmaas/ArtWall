@@ -1,9 +1,12 @@
+import type { ReactNode } from "react";
 import type { TranslatingNow } from "./translatingApi";
 import { named } from "@/lib/language/sources/en";
 import { about } from "@/lib/language/time/en";
 import { english } from "@/lib/language/writing";
 
 const { counted, languageName, number, plural } = english;
+
+type Small = (words: string) => ReactNode;
 
 const works = (count: number) =>
   counted(count, { one: "work", other: "works" });
@@ -23,12 +26,17 @@ const keep = (count: number, language: string) => {
   return language === "en" ? `${own} own language.` : `${own} English.`;
 };
 
+const again = (count: number) =>
+  plural(count, { one: "Try this again", other: "Try these again" });
+
 /** What the Curator's page, the ledge, and the menu say while it translates, and
  * afterwards. A language is a code. */
 export const en = {
   /** The headings of the page. */
   working: "The Curator is translating",
   done: "Translating is done",
+  /** In its place when no work or name got anything. */
+  nothing: "Nothing was translated",
   /** Below the heading. */
   more: {
     /** How far it is, before the time that is left can be told. */
@@ -53,6 +61,12 @@ export const en = {
         ? `${to}. It works out how long this takes from the first works.`
         : `${to}, ${about(left)} left`;
     },
+    /** After stopping, while it was busy with something. */
+    finishing: (language: string) =>
+      `To ${languageName(language)}. It finishes what it is at, and then stops.`,
+    /** Below the heading for that. */
+    nothing: (language: string) =>
+      `Nothing was left to translate to ${languageName(language)}, or it did not work.`,
     pausing: (language: string) =>
       `It finishes what it is busy with, then stops translating to ${languageName(language)}.`,
     paused: (language: string) =>
@@ -66,13 +80,23 @@ export const en = {
     lost: (language: string, why: string) =>
       `It was translating to ${languageName(language)}. ${why}`,
   },
-  /** What an order translated, behind the large number. */
-  countedWorks: (count: number) =>
-    plural(count, { one: "work", other: "works" }),
-  countedNames: (count: number) =>
-    plural(count, { one: "name", other: "names" }),
-  /** Behind the large number, for an order of names alone. */
-  ofNames: (of: number) => `of ${names(of)}`,
+  /** What an order translated, with everything but the number small. */
+  countedWorks: (count: number, small: Small): ReactNode => (
+    <>
+      {number(count)} {small(plural(count, { one: "work", other: "works" }))}
+    </>
+  ),
+  countedNames: (count: number, small: Small): ReactNode => (
+    <>
+      {number(count)} {small(plural(count, { one: "name", other: "names" }))}
+    </>
+  ),
+  /** The same for how far an order of names alone is. */
+  ofNames: (done: number, of: number, small: Small): ReactNode => (
+    <>
+      {number(done)} {small(`of ${names(of)}`)}
+    </>
+  ),
   namesDone: (done: number, of: number) => `${number(done)} of ${names(of)}`,
   tally: {
     done: "Done",
@@ -117,7 +141,8 @@ export const en = {
     names: (count: number) => `${namesOf(count)} could not be translated.`,
     namesTo: (count: number, language: string) =>
       `${namesOf(count)} could not be translated to ${languageName(language)}.`,
-    keep,
+    keepWorks: keep,
+    keepNames: keep,
     /** Works without a title or the name of their artist, with how many lack a title. */
     unanswered: (
       count: number,
@@ -135,8 +160,8 @@ export const en = {
         ? `${works(count)} ${lack} no ${name} name of the artist, ${why}`
         : `${works(count)} ${lack} no ${name} title or name of the artist, ${why}`;
     },
-    again: (count: number) =>
-      plural(count, { one: "Try this again", other: "Try these again" }),
+    againWorks: again,
+    againNames: again,
     show: (count: number) =>
       plural(count, { one: "Show it", other: "Show them" }),
     notOrdered: (why: string) => `The translation could not be started. ${why}`,
@@ -149,7 +174,17 @@ export const en = {
   /** Without a model, while an order waits for one. */
   noModel: {
     title: "The Curator has no model",
-    text: (language: string) =>
-      `It goes on translating to ${languageName(language)} once a model is connected.`,
+    /** With how many works wait to be curated, and which of the two goes first. */
+    text: (language: string, curates: number, translatesFirst: boolean) => {
+      const to = `translating to ${languageName(language)}`;
+      const once = "once a model is connected.";
+      if (!curates) {
+        return `It goes on ${to} ${once}`;
+      }
+      const many = counted(curates, { one: "new work", other: "new works" });
+      return translatesFirst
+        ? `It goes on ${to} ${once} Then it curates ${many}.`
+        : `It curates ${many} ${once} Then it goes on ${to}.`;
+    },
   },
 };

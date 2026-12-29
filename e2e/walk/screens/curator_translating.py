@@ -28,6 +28,7 @@ def an_order(**more: Any) -> dict[str, Any]:
             "done": 12_480,
             "to_do": 61_000,
             "failed": 3,
+            "without_title": 41,
             "names": 6_500,
             "names_done": 6_500,
             "seconds_left": 5 * DAY,
@@ -129,6 +130,21 @@ def before_the_first_run(visit: Visit) -> None:
 
 
 @CURATOR_TRANSLATES.screen
+def finishing_after_all_was_stopped(visit: Visit) -> None:
+    stopped = an_order(
+        is_order=False, works=0, done=0, to_do=0, names=0, seconds_left=None
+    )
+    shows_page(visit, "working", **stopped, busy=_busy(visit)[:1])
+
+
+@CURATOR_TRANSLATES.screen
+def some_works_of_many_that_failed(visit: Visit) -> None:
+    """What failed before is told once the order is done."""
+    order = an_order(works=1, done=0, to_do=1, failed=0, without_title=0)
+    shows_page(visit, "working", **order, untranslated=[missed()])
+
+
+@CURATOR_TRANSLATES.screen
 def pausing(visit: Visit) -> None:
     shows_page(visit, "pausing", **an_order(), busy=_busy(visit))
 
@@ -158,6 +174,12 @@ def curating_goes_before_names(visit: Visit) -> None:
 @CURATOR_TRANSLATES.screen
 def done(visit: Visit) -> None:
     shows_page(visit, "done", **_ended())
+
+
+@CURATOR_TRANSLATES.screen
+def done_without_translating_anything(visit: Visit) -> None:
+    ended = _ended(works=0, names=0)
+    shows_page(visit, "done", **ended, untranslated=[missed(3, titles=0)])
 
 
 @CURATOR_TRANSLATES.screen
@@ -212,12 +234,32 @@ def not_tried_again(visit: Visit) -> None:
     progress(visit.page).get_by_role("alert").wait_for()
 
 
+def _without_a_model(visit: Visit, waiting: int, leads: str = "translating") -> None:
+    connected(visit)
+    status = visit.page.request.get("/api/curator/queue").json()
+    told_now = {
+        **status,
+        **an_order(),
+        "leads": leads,
+        "state": "no-model",
+        "counts": {**status["counts"], "waiting": waiting},
+    }
+    no_model_page(visit.page, told_now)
+
+
 @CURATOR_TRANSLATES.screen
 def without_a_model(visit: Visit) -> None:
-    connected(visit)
-    shows_page(visit, "paused")
-    told_now = {**visit.page.request.get("/api/curator/queue").json(), **an_order()}
-    no_model_page(visit.page, {**told_now, "state": "no-model"})
+    _without_a_model(visit, 0)
+
+
+@CURATOR_TRANSLATES.screen
+def without_a_model_when_works_wait_too(visit: Visit) -> None:
+    _without_a_model(visit, 12)
+
+
+@CURATOR_TRANSLATES.screen
+def without_a_model_when_works_go_first(visit: Visit) -> None:
+    _without_a_model(visit, 1, "curating")
 
 
 @CURATOR_TRANSLATES.screen

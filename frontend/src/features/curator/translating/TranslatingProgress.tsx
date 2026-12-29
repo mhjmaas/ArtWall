@@ -10,23 +10,20 @@ import type { Translated } from "./translatingApi";
 /** What an order translated. */
 export function TranslatedCount({ translated }: { translated: Translated }) {
   const { translating } = useMessages(messages);
-  const { number } = useMessages(sharedMessages);
   const { works, names } = translated;
-  const areNames = works === 0 && names > 0;
+  const small = (words: string) => <span>{words}</span>;
   return (
     <p className="queue-count">
-      {number(areNames ? names : works)}{" "}
-      <span>
-        {areNames
-          ? translating.countedNames(names)
-          : translating.countedWorks(works)}
-      </span>
+      {works === 0 && names > 0
+        ? translating.countedNames(names, small)
+        : translating.countedWorks(works, small)}
     </p>
   );
 }
 
-/** How the works of an order are divided. Only those that failed have a wall of their
- * own. */
+/** How the works of an order are divided. All of these count only its own works. What
+ * failed before it is told once it is done, of the whole language, so as long as that is
+ * more, there is no link to the wall, which has all of them. */
 export function TranslatingTally({
   status,
   links,
@@ -40,14 +37,10 @@ export function TranslatingTally({
   if (!now?.works) {
     return null;
   }
-  const missed = status.untranslated.find(
+  const { failed } = now;
+  const onWall = status.untranslated.find(
     ({ language }) => language === now.language,
-  );
-  const titles = (missed?.unanswered ?? []).reduce(
-    (sum, one) => sum + one.titles,
-    0,
-  );
-  const failed = missed?.works ?? 0;
+  )?.works;
   const link = links.untranslated(now.language);
   const failedCount = (
     <>
@@ -59,13 +52,13 @@ export function TranslatingTally({
     <div className="queue-tally">
       <p>
         {words.tally.done}
-        <b>{number(now.done - now.failed)}</b>
+        <b>{number(now.done - failed)}</b>
       </p>
       <p>
         {words.tally.toDo}
         <b>{number(now.to_do)}</b>
       </p>
-      {failed ? (
+      {failed > 0 && failed === onWall ? (
         <a href={link.href} onClick={followInPage(link.onOpen)}>
           {failedCount}
         </a>
@@ -74,7 +67,7 @@ export function TranslatingTally({
       )}
       <p>
         {words.tally.noTitle}
-        <b>{number(titles)}</b>
+        <b>{number(now.without_title)}</b>
       </p>
     </div>
   );

@@ -15,7 +15,13 @@ import {
   type QueueStatus,
 } from "./queueApi";
 import { messages, type QueueWords } from "./language/queue/messages";
-import { countedOf, heading, headingText, wikiArtWait } from "./queueWords";
+import {
+  countedOf,
+  heading,
+  headingText,
+  isNothing,
+  wikiArtWait,
+} from "./queueWords";
 import NotTranslated from "@/features/curator/translating/NotTranslated";
 import {
   TranslatedCount,
@@ -84,21 +90,18 @@ export default function QueueProgress({
       {counted && (
         <>
           <p className="queue-count">
-            {counted.areNames ? (
-              <>
-                {number(counted.done)}{" "}
-                <span>{words.translating.ofNames(counted.of)}</span>
-              </>
-            ) : (
-              progress.done(counted.done, counted.of, (small) => (
+            {(counted.areNames ? words.translating.ofNames : progress.done)(
+              counted.done,
+              counted.of,
+              (small) => (
                 <span>{small}</span>
-              ))
+              ),
             )}
           </p>
           <QueueBar counted={counted} />
         </>
       )}
-      {isTranslating && status.translated && (
+      {isTranslating && status.translated && !isNothing(status.translated) && (
         <TranslatedCount translated={status.translated} />
       )}
       {waits && (

@@ -37,7 +37,7 @@ export default function NotTranslated({
     return null;
   }
 
-  const again = (language: string, count: number, what: Again) => (
+  const again = (language: string, label: string, what: Again) => (
     <button
       type="button"
       className="text-link"
@@ -54,7 +54,7 @@ export default function NotTranslated({
           .finally(() => setAsking(false));
       }}
     >
-      {words.again(count)}
+      {label}
     </button>
   );
   return (
@@ -69,9 +69,9 @@ export default function NotTranslated({
                 what={
                   isShown ? words.works(works) : words.worksTo(works, language)
                 }
-                more={words.keep(works, language)}
+                more={words.keepWorks(works, language)}
               >
-                {again(language, works, { what: "failed" })}
+                {again(language, words.againWorks(works), { what: "failed" })}
                 <a
                   href={link.href}
                   className="text-link"
@@ -86,9 +86,9 @@ export default function NotTranslated({
                 what={
                   isShown ? words.names(names) : words.namesTo(names, language)
                 }
-                more={words.keep(names, language)}
+                more={words.keepNames(names, language)}
               >
-                {again(language, names, { what: "names" })}
+                {again(language, words.againNames(names), { what: "names" })}
               </Problem>
             )}
             {unanswered.map(({ source, works: count, titles }) => (
@@ -96,7 +96,10 @@ export default function NotTranslated({
                 key={source}
                 what={words.unanswered(count, titles, language, source)}
               >
-                {again(language, count, { what: "unanswered", source })}
+                {again(language, words.againWorks(count), {
+                  what: "unanswered",
+                  source,
+                })}
               </Problem>
             ))}
           </div>

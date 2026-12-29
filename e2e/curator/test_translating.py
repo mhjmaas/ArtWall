@@ -20,6 +20,7 @@ from pages.wall_menu import open_menu
 from support.fake_model import FakeModel, open_model
 from support.fake_source import Museum
 from support.folder_walls import DESKTOP, PHONE
+from support.waiting import wait_until
 
 WORKS = ("The Bridge", "The Harvest", "The Quay")
 Opened = tuple[Page, FakeModel]
@@ -180,3 +181,28 @@ def test_an_order_without_a_model_leads_to_connecting_one(switched: Opened) -> N
     )
     page.get_by_role("button", name="Connect a model").click()
     expect(page).to_have_url("/setup/model")
+
+
+def test_after_stopping_nothing_says_that_it_curates(switched: Opened) -> None:
+    """While it finishes the work that it was at."""
+    page, model = switched
+    model.hold_before = 0
+    page.goto("/curator", wait_until="domcontentloaded")
+    heading(page, "The Curator has not started yet")
+    before = len(model.requests)
+    order(page)
+    wait_until(page, lambda: len(model.requests) > before, "a request to the model")
+    heading(page, "The Curator is translating")
+
+    assert page.request.delete("/api/translations").ok
+
+    expect(progress(page)).to_contain_text(
+        "To Dutch. It finishes what it is at, and then stops."
+    )
+    heading(page, "The Curator is translating")
+    page.goto("/", wait_until="domcontentloaded")
+    wait_for_artwork(page)
+    expect(chip(page)).to_have_text("Translating")
+    expect(open_menu(page)).to_contain_text("Translating")
+    model.gate.set()
+    expect(chip(page)).to_have_count(0, timeout=20_000)

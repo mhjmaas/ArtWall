@@ -12,14 +12,18 @@ export interface TranslatingNow {
   /** Titles and artists come from the sources first, then the names of artists and lists
    * are translated, and then the works. */
   step: (typeof STEPS)[number];
-  /** Without an order, only works wait for which a user asked on their pages. */
+  /** Without an order, only works wait for which a user asked on their pages. When none
+   * does, all of it was stopped, and it finishes what it was at. */
   is_order: boolean;
   /** The works of the order, and those that wait for nothing more, also because they
    * failed. */
   works: number;
   done: number;
   to_do: number;
+  /** Of the works of the order, those that failed, and those for which a source did not
+   * answer about their title. */
   failed: number;
+  without_title: number;
   /** The artists, styles, tags, collections, and suggestions of it. */
   names: number;
   names_done: number;
@@ -55,6 +59,7 @@ export const isTranslatingNow = (value: unknown): value is TranslatingNow =>
   isFiniteNumber(value.done) &&
   isFiniteNumber(value.to_do) &&
   isFiniteNumber(value.failed) &&
+  isFiniteNumber(value.without_title) &&
   isFiniteNumber(value.names) &&
   isFiniteNumber(value.names_done) &&
   isNullableNumber(value.seconds_left) &&

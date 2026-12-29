@@ -68,7 +68,7 @@ export default function CuratorPage({
   // The model is read once, and the queue tells when it is gone since.
   const noModel =
     model !== null && (!model.connected || status?.state === "no-model");
-  const waiting = status?.translating;
+  const order = status?.translating?.is_order ? status.translating : null;
   const shown = noModel || status?.state === "no-model" ? null : status;
   const action = shown && ACTIONS[shown.state];
 
@@ -132,13 +132,17 @@ export default function CuratorPage({
           <WallWords
             heading="h1"
             title={
-              waiting?.is_order
+              order
                 ? words.translating.noModel.title
                 : page.noModel.title
             }
             text={
-              waiting?.is_order
-                ? words.translating.noModel.text(waiting.language)
+              order
+                ? words.translating.noModel.text(
+                    order.language,
+                    status?.counts.waiting ?? 0,
+                    status?.leads === "translating",
+                  )
                 : page.noModel.text
             }
             action={{ label: page.noModel.connect, run: onOpenModel }}

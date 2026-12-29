@@ -2,7 +2,10 @@
  * from the messages, and how far it is. */
 
 import type { QueueState, QueueStatus } from "./queueApi";
-import type { TranslatingNow } from "@/features/curator/translating/translatingApi";
+import type {
+  Translated,
+  TranslatingNow,
+} from "@/features/curator/translating/translatingApi";
 import type { QueueWords } from "./language/queue/messages";
 
 /** What the page tells of translating first, or null when that is curating. */
@@ -42,12 +45,18 @@ export function shareDone({ done, of }: Counted): number {
   return of ? Math.round((done / of) * 1000) / 10 : 0;
 }
 
+/** Tell whether an order was done without translating anything. */
+export const isNothing = ({ works, names }: Translated) =>
+  works === 0 && names === 0;
+
 /** The heading of the page. */
 export function heading(status: QueueStatus, words: QueueWords): string {
   const { translating, headings } = words;
   if (status.leads === "translating") {
-    if (!status.translating) {
-      return translating.done;
+    if (status.translated) {
+      return isNothing(status.translated)
+        ? translating.nothing
+        : translating.done;
     }
     if (status.state === "working") {
       return translating.working;
@@ -78,7 +87,9 @@ function translatingText(
     case "lost":
       return translating.more.lost(now.language, more.lost);
     default:
-      return translating.more.now(now);
+      return now.is_order || now.to_do
+        ? translating.more.now(now)
+        : translating.more.finishing(now.language);
   }
 }
 
@@ -90,7 +101,10 @@ export function headingText(status: QueueStatus, words: QueueWords): string {
   }
   if (status.leads === "translating" && status.translated) {
     const { language, seconds } = status.translated;
-    return words.translating.more.done(language, seconds);
+    const { done, nothing } = words.translating.more;
+    return isNothing(status.translated)
+      ? nothing(language)
+      : done(language, seconds);
   }
   switch (status.state) {
     case "working":

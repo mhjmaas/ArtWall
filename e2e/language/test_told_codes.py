@@ -74,7 +74,8 @@ def test_only_a_code_with_its_values_has_words() -> None:
 def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> None:
     """With the values of codes.json: the last name of a folder, and small numbers as
     they are. Seconds can be told as minutes, and a value with values has
-    words of its own, as the parts of a work have. A language is told by its name in the language of the page."""
+    words of its own, as the parts of a work have. A language is told by its name in
+    the language of the page."""
     said = run_in_frontend(
         """
         const { default: list } = await load("/../backend/src/artwall/core/codes.json");
