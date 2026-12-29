@@ -21,6 +21,7 @@ from support.curating import saving as curating
 from support.curating import start, statuses
 from support.edit_requests import detail, save
 from support.queue_requests import ask as tell_queue
+from support.queue_requests import queue_until
 from support.scripted_model import Script
 from support.translating import HARVEST, MILL, until
 from support.translating_works import ALL, ask, saving, state, words
@@ -130,7 +131,8 @@ def test_open_pages_hear_nothing_while_the_model_is_silent(
     monkeypatch.setattr(Catalog, "publish", counted)
     scripts.append(FunctionModel(silent))
     ask(harvest)
-    until(lambda: not scripts)
+    # Then it was asked whether it is there too, which the next script would answer.
+    queue_until(harvest, lambda now: now["state"] == "lost")
     time.sleep(0.3)  # Only to see that nothing is told.
     assert published == []
 

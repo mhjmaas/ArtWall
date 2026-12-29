@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from artwall.catalog.saving.curation import Curation, Suggested
 from artwall.core.config import Settings
-from artwall.curator.queue.pace import Pace
+from artwall.curator.queue.now import Now
 from support.curator_runs import stored
 from support.language_requests import speak
 from support.list_requests import add, id_of
@@ -24,10 +24,11 @@ def offer(client: TestClient) -> dict[str, Any]:
     return {name: told[name] for name in names}
 
 
-def test_the_time_is_a_quarter_of_that_of_curating(
+def test_the_time_is_that_of_a_work_for_each_that_lacks_something(
     dutch_wall: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Until works were translated. Without a measurement, nobody knows."""
+    """Without a measurement, nobody knows. How long a work takes is in the tests of the
+    pace."""
     assert offer(dutch_wall) == {
         "is_offered": True,
         "works_lacking": 3,
@@ -35,18 +36,9 @@ def test_the_time_is_a_quarter_of_that_of_curating(
         "has_model": True,
         "seconds": None,
     }
-    paces: list[Pace] = []
 
-    def seconds(self: Pace) -> float | None:
-        if self not in paces:
-            paces.append(self)
-        return None if paces.index(self) == 0 else 40.0
+    monkeypatch.setattr(Now, "seconds_to_translate", lambda _: 8.0)
 
-    monkeypatch.setattr(Pace, "seconds_a_work", seconds)
-    # First that of translating is asked for, which has none yet.
-    assert offer(dutch_wall)["seconds"] == 30
-
-    monkeypatch.setattr(Pace, "seconds_a_work", lambda _: 8.0)
     assert offer(dutch_wall)["seconds"] == 24
 
 

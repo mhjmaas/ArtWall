@@ -131,9 +131,10 @@ def test_it_joins_the_order_for_everything_and_the_other_way_round(
 
 
 def test_two_languages_wait_together_also_for_the_same_work(
-    two_tags: TestClient, translator: Translator
+    two_tags: TestClient, here: Settings, translator: Translator
 ) -> None:
     """Each in the order in which they were asked for."""
+    stored(here.data_dir, at_once=1)
     entry_id = id_of(two_tags, "tags", "Foam")
     add(two_tags, "tags", "Mist boven zee")
     save(two_tags, {"tags": ["Mist boven zee"]}, HARVEST)

@@ -13,6 +13,7 @@ import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from inspect import isawaitable
 from typing import Any
 
 from pydantic_ai.exceptions import ModelHTTPError
@@ -148,7 +149,7 @@ def next_of(scripts: list[Script | Model]) -> FunctionModel:
     """Return a model that takes the next script, or model, at its first request about
     a task. It answers the tiny question as long as any waits: without one, it is
     away."""
-    taken: list[Model] = []
+    taken: list[Callable[..., Any]] = []
 
     async def answer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         if asks_whether_it_is_there(messages):
@@ -157,9 +158,13 @@ def next_of(scripts: list[Script | Model]) -> FunctionModel:
             return ModelResponse(parts=[TextPart("Ready.")])
         if not taken:
             one = scripts.pop(0)
-            taken.append(one.model() if isinstance(one, Script) else one)
-        return await taken[0].request(
-            messages, info.model_settings, info.model_request_parameters
-        )
+            model = one.model() if isinstance(one, Script) else one
+            assert isinstance(model, FunctionModel)
+            assert model.function is not None
+            # Not the model itself, which would count the words of every request again.
+            taken.append(model.function)
+        said = taken[0](messages, info)
+        found: ModelResponse = await said if isawaitable(said) else said
+        return found
 
     return FunctionModel(answer)

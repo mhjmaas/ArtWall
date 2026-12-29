@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from artwall.curator.queue import pace
+from artwall.curator.queue.now import Now
 from support.queue_runs import FakeCurating, art_catalog, new_queue, record, settled
 
 A_NIGHT = 8 * 60 * 60.0
@@ -112,3 +113,24 @@ def test_a_try_that_has_to_be_done_again_takes_time_but_is_no_work(
         measured.stop("1")
 
     assert measured.seconds_a_work() == pytest.approx(45, abs=1)
+
+
+def test_a_translation_is_said_to_take_a_quarter_until_there_was_one(
+    clock: Clock,
+) -> None:
+    async def answers(seconds: float) -> bool:
+        return True
+
+    now = Now(None, 60.0, answers)
+    assert now.seconds_to_translate() is None
+    for one, (its_pace, seconds) in enumerate(
+        ((now.pace, 40.0), (now.translating_pace, 6.0))
+    ):
+        its_pace.start(one)
+        clock.skip(seconds)
+        its_pace.count(one)
+        its_pace.stop(one)
+
+        told = now.seconds_to_translate()
+
+        assert told == pytest.approx((10.0, 6.0)[one], abs=0.5)
