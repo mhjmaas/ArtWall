@@ -89,10 +89,12 @@ _MISSED: dict[str, ToldCode] = {
 }
 
 
-async def _answers(model: Model) -> str:
-    result = await Agent(model).run(
-        "Answer with one word: ready.", usage_limits=FEW_REQUESTS
-    )
+READY_PROMPT = "Answer with one word: ready."
+
+
+async def say_ready(model: Model) -> str:
+    """Ask the shortest question that there is, and return the answer."""
+    result = await Agent(model).run(READY_PROMPT, usage_limits=FEW_REQUESTS)
     return result.output
 
 
@@ -173,7 +175,7 @@ async def try_model(
         model = chat_model(connection, client)
         started = time.monotonic()
         try:
-            await _answers(model)
+            await say_ready(model)
         except FAILURES as error:
             found = await problem_of(error, connection, limits)
             return TrialResult(

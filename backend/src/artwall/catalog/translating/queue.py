@@ -15,6 +15,9 @@ from artwall.catalog.queue.places import FIRST
 
 CURATORS_STEP = 10
 """The step of a work that waits for the Curator, after all that ask the sources."""
+DONE_STEP = 20
+"""That of a work which waits for nothing more, as long as its order runs: the order
+counts it, and never twice when it is asked for again."""
 MOST_TRIES = 3
 
 
@@ -115,21 +118,36 @@ def note_failed_try(connection: sqlite3.Connection, one: Translating) -> bool:
         " WHERE work = ? AND language = ?",
         (one.work, one.language),
     )
-    cursor = connection.execute(
-        "DELETE FROM translation_queue WHERE work = ? AND language = ? AND tries >= ?",
-        (one.work, one.language, MOST_TRIES),
-    )
-    return cursor.rowcount > 0
+    which = "work = ? AND language = ? AND tries >= ?"
+    return _leave(connection, which, (one.work, one.language, MOST_TRIES)) > 0
 
 
 def leave(
     connection: sqlite3.Connection, language: str, works: Collection[int]
 ) -> None:
     """Take works out that wait for nothing more in a language."""
-    connection.executemany(
-        "DELETE FROM translation_queue WHERE work = ? AND language = ?",
-        [(work, language) for work in works],
+    _leave(
+        connection,
+        "language = ? AND work IN (SELECT value FROM json_each(?))",
+        (language, json.dumps(list(works))),
     )
+
+
+def _leave(
+    connection: sqlite3.Connection, which: str, values: tuple[object, ...]
+) -> int:
+    """Take out the works for which some SQL holds, and return how many. Those of an
+    order stay as done until it ends."""
+    connection.execute(
+        f"DELETE FROM translation_queue WHERE NOT in_order AND {which}", values
+    )
+    [gone] = connection.execute("SELECT changes()").fetchone()
+    done = connection.execute(
+        f"UPDATE translation_queue SET step = {DONE_STEP}, busy = 0"
+        f" WHERE in_order AND step != {DONE_STEP} AND {which}",
+        values,
+    )
+    return int(gone) + done.rowcount
 
 
 def leave_without_model(connection: sqlite3.Connection) -> int:
@@ -147,23 +165,33 @@ def leave_when_no_art(
 ) -> None:
     """Take out the works that are gone or no art any more, of all or only this one, and
     those that became art again, which nobody curated since."""
-    only = (
-        ""
-        if artwork_id is None
-        else " AND work = (SELECT number FROM artworks WHERE id = :id)"
-    )
-    connection.execute(
-        "DELETE FROM translation_queue WHERE NOT EXISTS (SELECT 1 FROM artworks"
+    which = (
+        "NOT EXISTS (SELECT 1 FROM artworks"
         " WHERE number = work AND kind = 'art' AND curation_status != 'not-curated')"
-        f"{only}",
-        {"id": artwork_id},
     )
+    if artwork_id is None:
+        _leave(connection, which, ())
+        return
+    which += " AND work = (SELECT number FROM artworks WHERE id = ?)"
+    _leave(connection, which, (artwork_id,))
 
 
 def count_waiting(connection: sqlite3.Connection) -> int:
     """Count the works that wait for the Curator to translate them, busy ones too."""
     count: int = connection.execute(
         "SELECT count(*) FROM translation_queue WHERE step = ?", (CURATORS_STEP,)
+    ).fetchone()[0]
+    return count
+
+
+def count_in_order(
+    connection: sqlite3.Connection, language: str, *, waiting: bool = False
+) -> int:
+    """Count the works of an order, or only those that wait."""
+    count: int = connection.execute(
+        "SELECT count(*) FROM translation_queue WHERE language = ? AND in_order"
+        " AND step <= ?",
+        (language, CURATORS_STEP if waiting else DONE_STEP),
     ).fetchone()[0]
     return count
 
@@ -184,7 +212,7 @@ def waits(connection: sqlite3.Connection, work: int, language: str) -> bool:
     sources are still asked for it."""
     row = connection.execute(
         "SELECT 1 FROM translation_queue WHERE work = ? AND language = ?"
-        " AND by_curator",
-        (work, language),
+        " AND by_curator AND step <= ?",
+        (work, language, CURATORS_STEP),
     ).fetchone()
     return row is not None

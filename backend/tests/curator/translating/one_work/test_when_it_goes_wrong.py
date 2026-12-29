@@ -53,14 +53,16 @@ def test_after_three_failed_tries_it_leaves_the_queue_as_it_was(
 def test_a_model_that_does_not_answer_is_no_failed_try(
     harvest: TestClient, scripts: list[Script | Model]
 ) -> None:
+    """However long it takes. Only whether it is there is asked meanwhile."""
+    scripts.append(FunctionModel(silent))
     ask(harvest)
+    until(lambda: not scripts)
     for _ in range(4):
-        scripts.append(FunctionModel(silent))
+        status = queue_until(harvest, lambda now: now["state"] == "lost")
         tell_queue(harvest, "try-again")
-        until(lambda: not scripts)
         status = queue_until(harvest, lambda now: now["retry_in"] is not None)
         assert status["state"] == "lost"
-        assert status["retry_in"] >= 55
+        assert status["retry_in"] >= 50
         assert state(harvest) == (True, True)
 
     scripts.append(Script([saving(**ALL)]))

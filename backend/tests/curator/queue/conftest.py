@@ -19,7 +19,7 @@ from support.curating import ENTRANCE, LA_ROCHELLE, LA_ROCHELLE_PICTURE
 from support.curator_runs import mark_folders, only_sources, seeing, stored
 from support.fake_source import Museum
 from support.lookup_requests import picture
-from support.scripted_model import Script
+from support.scripted_model import Script, next_of
 
 
 @pytest.fixture
@@ -36,8 +36,7 @@ def client(
 
     @asynccontextmanager
     async def connect(connection: Connection) -> AsyncIterator[Model]:
-        next_one = scripts.pop(0)
-        yield next_one.model() if isinstance(next_one, Script) else next_one
+        yield next_of(scripts)
 
     museum.answers["/search"] = {"data": [LA_ROCHELLE, ENTRANCE]}
     museum.answers[LA_ROCHELLE_PICTURE] = picture()

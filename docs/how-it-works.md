@@ -70,9 +70,9 @@ With a model, an order goes on after the sources. It goes in three steps, and ea
 - **What the Curator never hears of:** artists and entries that only AI images and other pictures have, what was dismissed, a suggestion for hidden works alone, and any part of a suggestion or a proposal that names something hidden, by the rule of [its notes](#translating-a-work). That is looked up when the names have their turn, and once more before each request.
 - **Suggestions and proposals** keep the text that the Curator wrote, with the translations beside it (`list_suggestion_texts`, and in the proposal itself). Adding one gives its works the entry, with its names in every language. Two proposed names that would be the same in the language stay apart: the second one keeps its first name.
 - **Without a model** the order waits, and says so. An order can be days of work, and somebody who removes a model often connects another one. Only stopping ends it. A single work that somebody asked for on its page leaves the queue, as nobody would think of it later.
-- **A model that does not answer** is waited for, and that is no try. What it did not answer about goes behind the others of the order. When it answers about those and not about that one again, or its server refuses the same request again, that is a failed try. So one text that is too long for a model does not hold up thousands of others.
+- **A model that does not answer** is waited for, and that is no try. What had no answer goes behind the others of the order. Whether the model is away or breaks on that very text is [asked of the model](#its-queue).
 - **How long it takes** is how long the latest translations took, for each work. Before there are any, it is a quarter of what curating took, and without that nobody knows.
-- **With 50,000 works and 6,500 names**, making the order takes 0.7 seconds, taking the next work 2 ms, and telling how far it is 10 to 15 ms. An edit meanwhile takes as long as without an order.
+- **With 50,000 works and 6,500 names**, making the order takes 0.7 seconds, taking the next work 2 ms, and telling how far it is 15 to 21 ms. An edit meanwhile takes as long as without an order.
 
 ### Translating a work
 
@@ -470,12 +470,12 @@ Before there were codes, the catalog had the English sentences. The upgrade made
 
 The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again or to translate go first, then those that a user chose or added, then the rest in the order of the wall. **Works at the same time** says how many run at once.
 
-- **The model does not answer:** the queue waits, and tries again every minute.
+- **The model does not answer about something:** Artwall asks it a tiny question right away, "Answer with one word: ready." (`curator/queue/blame.py`). When it answers that, it is there, so that work, translation, or name is to blame. That is a failed try, and the queue goes on. When it does not, the model is away. The queue waits, asks the tiny question again every minute, and goes on once that has an answer. However long it takes, that costs nobody a try. A slow computer can still be busy with the text that it did not finish. So something is to blame too when it had no answer, the model answered after the wait, and then the same happens again.
 - **A task fails:** it is tried three times. Then the work is "Unable to match", or keeps the match that it had. Its notes stay, with the reason below them until a run succeeds. When the picture of a work without a match changes, the work waits again, because the Curator may have seen a damaged one.
 - **WikiArt's hour is used up:** the Curator goes on without it, with Wikipedia and the web. A match that Artwall confirmed is saved, unless it is from WikiArt itself and still lacks its details. Otherwise nothing is saved, and the work waits until WikiArt can be asked and is then curated again, while the others go on. That is no failed try. When only WikiArt is on, the model is not even asked. When WikiArt said itself that its limit is reached, one small request finds out for all works that wait whether it answers again. Which works wait is not kept: after a restart, each is tried once more.
 - **The web searches of the month are used up:** the queue goes on without them. Below the notes of a work without a match stands that it is worth curating again.
 - **Curating again** replaces only what came from the file, a source, or the Curator, and only with something better.
-- **Translating** shares all of this, but it has entries of its own (`catalog/translating/queue.py`), because an entry for curating replaces the status of a work. A work is never curated and translated at the same time: `catalog/queue/taking.py` takes the next works of both. One that waits for both is curated first, and then only gets what is still missing.
+- **Translating** shares all of this, but it has entries of its own (`catalog/translating/queue.py`), because an entry for curating replaces the status of a work. A work is never curated and translated at the same time: `catalog/queue/taking.py` takes the next of both, and the names of an order, many at once. One that waits for both is curated first, and then only gets what is still missing.
 
 ### Its log
 

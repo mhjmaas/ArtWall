@@ -3,54 +3,24 @@ lack, which is offered below the choice of the language in Settings."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, expect
 
 from pages.language import choice_of, speak
 from pages.setup import title
-from pages.translations import button_in, match_as_before, translations_box
+from pages.translations import (
+    button_in,
+    open_language,
+    translations_box,
+    with_matches,
+)
 from pages.wall import wait_for_artwork
-from support.fake_wikidata import Wikidata, open_wikidata
-from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE
-from support.server import running_server
 from support.waiting import wait_until
 
 FETCH = "Titels en kunstenaars ophalen"
-
-
-@contextmanager
-def with_matches(
-    browser: Browser,
-    tmp_path: Path,
-    *titles: str,
-    screen: dict[str, int] = DESKTOP,
-) -> Iterator[tuple[Page, Wikidata, str]]:
-    """Open an Artwall in English, with matches from before for its works."""
-    for number, name in enumerate(titles):
-        make_image(tmp_path / "art" / f"{name}.png", (40 * number, 90, 160))
-    data_dir = tmp_path / "data"
-    with (
-        open_wikidata() as wikidata,
-        running_server(tmp_path / "art", data_dir, wikidata.base) as url,
-    ):
-        page = browser.new_page(base_url=url, viewport=screen)
-        page.goto("/", wait_until="domcontentloaded")
-        wait_for_artwork(page)
-        # As the works hang.
-        match_as_before(page, data_dir, wikidata, sorted(titles))
-        pace = {"per_minute": 6_000, "at_once": 1}
-        assert page.request.put("/api/sources/wikidata", data=pace).ok
-        yield page, wikidata, url
-
-
-def open_language(page: Page) -> None:
-    page.goto("/setup/language", wait_until="domcontentloaded")
-    title(page).wait_for()
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE])

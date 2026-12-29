@@ -4,16 +4,22 @@ the offer below the choice of the language in Settings."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Locator, Page, Route
+from playwright.sync_api import Browser, Locator, Page, Route
 
 from artwall.artworks.origins import Origin
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
-from support.fake_wikidata import Wikidata, item_id, name, work
+from pages.setup import title as title_of_part
+from pages.wall import wait_for_artwork
+from support.fake_wikidata import Wikidata, item_id, name, open_wikidata, work
+from support.files import make_image
+from support.folder_walls import DESKTOP
+from support.server import running_server
 
 PAINTER = "Q5598"
 IN_DUTCH = {
@@ -33,13 +39,15 @@ def match_as_before(
     catalog = Catalog(data_dir)
     catalog.folder_marks.mark("", "art")
     items = page.request.get("/api/art?limit=100").json()["items"]
-    for number, (title, item) in enumerate(zip(titles, items, strict=False), start=100):
-        dutch = {"nl": IN_DUTCH[title]} if title in IN_DUTCH else {}
-        labels = {"en": title, **dutch}
+    for number, (english, item) in enumerate(
+        zip(titles, items, strict=False), start=100
+    ):
+        dutch = {"nl": IN_DUTCH[english]} if english in IN_DUTCH else {}
+        labels = {"en": english, **dutch}
         wikidata.items[f"Q{number}"] = work(labels, P170=[item_id(PAINTER)])
         found = Origin("source", "Wikidata", f"{wikidata.base}/wiki/Q{number}")
         fields: dict[Any, Any] = {
-            "title": (title, found),
+            "title": (english, found),
             "artist": ("Rembrandt", found),
         }
         catalog.save_curation(item["id"], Curation("curated", "Found it.", fields))
@@ -59,6 +67,36 @@ def an_order(language: str = "nl", **told: Any) -> dict[str, Any]:
         "curator_waits_for": None,
         **told,
     }
+
+
+@contextmanager
+def with_matches(
+    browser: Browser,
+    tmp_path: Path,
+    *titles: str,
+    screen: dict[str, int] = DESKTOP,
+) -> Iterator[tuple[Page, Wikidata, str]]:
+    """Open an Artwall in English, with matches from before for its works."""
+    for number, called in enumerate(titles):
+        make_image(tmp_path / "art" / f"{called}.png", (40 * number, 90, 160))
+    data_dir = tmp_path / "data"
+    with (
+        open_wikidata() as wikidata,
+        running_server(tmp_path / "art", data_dir, wikidata.base) as url,
+    ):
+        page = browser.new_page(base_url=url, viewport=screen)
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        # As the works hang.
+        match_as_before(page, data_dir, wikidata, sorted(titles))
+        pace = {"per_minute": 6_000, "at_once": 1}
+        assert page.request.put("/api/sources/wikidata", data=pace).ok
+        yield page, wikidata, url
+
+
+def open_language(page: Page) -> None:
+    page.goto("/setup/language", wait_until="domcontentloaded")
+    title_of_part(page).wait_for()
 
 
 def translations_box(page: Page) -> Locator:

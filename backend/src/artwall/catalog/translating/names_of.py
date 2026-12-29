@@ -11,7 +11,6 @@ from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.names import (
     LackingName,
-    entries_known,
     texts_lacking,
 )
 from artwall.catalog.translating.proposed import has_proposed, proposed_lacking
@@ -23,7 +22,7 @@ def names_of_all(
     """Return all that is lacking in a language of the artists and the lists, and of the
     suggestions and the proposal that wait, as far as the Curator may hear of it."""
     entries = [one for (one,) in connection.execute("SELECT id FROM list_entries")]
-    found = _known(connection, texts_lacking(connection, language, entries))
+    found = texts_lacking(connection, language, entries)
     if has_proposed(connection):
         found += proposed_lacking(connection, language, hidden.read(connection))
     return found
@@ -47,13 +46,4 @@ def names_of_works(
             (json.dumps(list(works)),),
         )
     ]
-    return _known(connection, texts_lacking(connection, language, entries))
-
-
-def _known(
-    connection: sqlite3.Connection, lacking: list[LackingName]
-) -> list[LackingName]:
-    known = entries_known(
-        connection, [one.key for one in lacking if isinstance(one.key, int)]
-    )
-    return [one for one in lacking if one.key in known]
+    return texts_lacking(connection, language, entries)

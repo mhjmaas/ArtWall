@@ -146,6 +146,10 @@ def test_two_languages_wait_together_also_for_the_same_work(
 
     told = translations(two_tags)
     assert [one["language"] for one in told["orders"]] == ["nl", "en"]
+    # Once the sources were asked for both.
+    until(
+        lambda: {one["step"] for one in translations(two_tags)["orders"]} == {"names"}
+    )
     tell_queue(two_tags, "continue")
     finished(two_tags)
     assert id_of(two_tags, "tags", "Mist boven zeeje")
@@ -192,3 +196,50 @@ def test_an_order_that_only_asks_a_source_that_is_off_holds_up_nothing(
     until(lambda: shown(two_tags, MILL)[0] == "The Millje")
     [left] = translations(two_tags)["orders"]
     assert left["waits_for"] == ["Wikidata"]
+
+
+@pytest.mark.parametrize("ends", ["failed", "done"])
+def test_a_work_that_is_asked_for_again_counts_once(
+    two_tags: TestClient, translator: Translator, ends: str
+) -> None:
+    """While its order still runs, after it failed or was done. The same goes for its
+    names."""
+    if ends == "failed":
+        translator.breaks_on = {"shows The Harvest"}
+    translator.holds = lambda asked: "shows The Mill" in asked.text
+    order(two_tags)
+    until(lambda: translations(two_tags)["orders"][0]["done"] == 2)
+    if ends == "done":
+        speak(two_tags, "en")
+        save(two_tags, {"description": "Something else."}, HARVEST)
+        speak(two_tags, "nl")
+    [before] = translations(two_tags)["orders"]
+    tell_queue(two_tags, "pause")
+
+    assert order_these(two_tags, q="oogst") == 1
+
+    [now] = translations(two_tags)["orders"]
+    assert (now["works"], now["done"]) == (3, 1)
+    assert (now["names"], now["names_done"]) == (before["names"], before["names"])
+    translator.breaks_on = set()
+    translator.gate.set()
+    tell_queue(two_tags, "continue")
+    assert finished(two_tags)["works_lacking"] == 0
+
+
+def test_a_name_that_failed_and_is_asked_for_again_counts_once(
+    two_tags: TestClient, translator: Translator
+) -> None:
+    translator.refuses = {"Swell"}
+    translator.holds = lambda asked: asked.about != "names"
+    order(two_tags)
+    assert translator.held.wait(10)
+    [before] = translations(two_tags)["orders"]
+    assert before["names"] == before["names_done"]
+    tell_queue(two_tags, "pause")
+
+    order_these(two_tags, q="Mill")
+
+    [now] = translations(two_tags)["orders"]
+    assert (now["names"], now["names_done"]) == (before["names"], before["names"] - 1)
+    translator.gate.set()

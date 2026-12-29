@@ -59,7 +59,7 @@ export function offeredWords(status: Translations, words: Words): PartWords {
   if (works === 0) {
     return {
       title: words.namesLacking(language),
-      lines: [words.curatorCan(language)],
+      lines: [words.namesUntil(language)],
     };
   }
   const title = words.lacking(works, language);
@@ -67,7 +67,7 @@ export function offeredWords(status: Translations, words: Words): PartWords {
     return {
       title,
       lines: [
-        `${words.curatorCan(language)} ${words.namesFirst}`,
+        words.worksUntil(language),
         words.takes(status.seconds, language),
         ...silent,
       ],
@@ -80,4 +80,14 @@ export function offeredWords(status: Translations, words: Words): PartWords {
       ...silent,
     ],
   };
+}
+
+/** What is left of an order without a model, beside the one that is connected now. */
+export function restWords(
+  { language, works_lacking }: Translations,
+  words: Words,
+): PartWords {
+  return works_lacking
+    ? { title: words.rest.title(language), lines: [words.rest.canDo] }
+    : { title: words.namesLacking(language), lines: [words.rest.canDoNames] };
 }

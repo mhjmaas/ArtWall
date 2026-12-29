@@ -167,3 +167,31 @@ def test_who_switches_without_an_order_sees_a_proposal_as_it_was(
 
     assert now["language"] == "en"
     assert [one["name"] for one in now["styles"]] == ["Pointillism", "Baroque"]
+
+
+@pytest.mark.parametrize("how", ["add", "dismiss"])
+def test_the_first_name_goes_before_what_another_one_is_called(
+    before: TestClient, translator: Translator, how: str
+) -> None:
+    """“Arts” is Dutch for a doctor, and an English word of its own."""
+    both = (
+        Suggested("tag", "Doctor", "Anyone who heals the sick people."),
+        Suggested("tag", "Arts", "All of the arts and crafts here."),
+    )
+    save_found(before, HARVEST, Curation("curated", "Found it.", suggestions=both))
+    speak(before, "nl")
+    translator.called = {"Doctor": "Arts", "Arts": "Kunsten"}
+    carried_out(before)
+    before.delete(
+        "/api/lists/suggestions/tags", params={"name": "Doctor"}
+    ).raise_for_status()
+    assert suggestion(before)["name"] == "Kunsten"
+
+    if how == "add":
+        answer = before.post("/api/lists/suggestions/tags", json={"name": "Arts"})
+    else:
+        answer = before.delete("/api/lists/suggestions/tags", params={"name": "Arts"})
+
+    answer.raise_for_status()
+    assert proposal(before)["suggestions"]["tags"] == []
+    assert ("Kunsten" in names(lists(before), "tags")) == (how == "add")

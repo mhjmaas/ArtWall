@@ -8,7 +8,7 @@ hidden since are left out, by the same rule as its notes on a work (for_curator/
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import replace
 
 from artwall.artworks.search_text import name_key
@@ -120,7 +120,9 @@ def hides_proposed(
 
 
 def keep_proposed(
-    connection: sqlite3.Connection, language: str, given: Sequence[GivenName]
+    connection: sqlite3.Connection,
+    language: str,
+    given: Mapping[ProposedKey, GivenName],
 ) -> bool:
     """Keep what the Curator made of suggestions and of the proposal, where they still
     are what it translated. Return whether anything changed.
@@ -130,9 +132,7 @@ def keep_proposed(
     waiting = _waiting(connection)
     in_proposal: dict[ProposedKey, ProposedTexts] = {}
     changed = False
-    for one in given:
-        key = one.of.key
-        assert isinstance(key, ProposedKey)
+    for key, one in given.items():
         entry = waiting.get(key)
         if entry is None:
             continue

@@ -164,7 +164,7 @@ def note_failed(
     that after the first time, and are asked for once more when they have their turn."""
     rows = connection.execute(
         "SELECT work, tries, by_curator FROM translation_queue"
-        " WHERE language = :language AND step != :curators"
+        " WHERE language = :language AND step < :curators"
         " AND (work IN (SELECT value FROM json_each(:works)) OR :all_of_step"
         " AND (tries, step) = (SELECT tries, step FROM translation_queue"
         " WHERE language = :language AND work IN (SELECT value FROM json_each(:works))"

@@ -12,7 +12,6 @@ import pytest
 from artwall.core.codes import told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.exceptions import NoModelError
-from artwall.curator.queue.runner import LOOK_SECONDS
 from support.queue_runs import FakeCurating, art_catalog, new_queue, settled
 
 
@@ -102,41 +101,6 @@ def test_a_pause_holds_after_a_restart_and_no_work_is_done_twice(
     # The two that were busy when Artwall stopped ran again, as nothing was saved.
     assert curating.started == [f"A/{n}.png" for n in (1, 2, 1, 2, 3, 4, 5)]
     assert catalog.queue.progress().counts["curated"] == 5
-
-
-def test_without_an_answer_from_the_model_it_keeps_the_queue_and_tries_again(
-    tmp_path: Path,
-) -> None:
-    catalog = art_catalog(tmp_path, ["A/1.png", "A/2.png"])
-    lost = WorkResult("lost", told("model-lost"))
-    gate = asyncio.Event()
-    curating = FakeCurating(catalog, answers={"A/1.png": [lost, lost]}, gate=gate)
-
-    async def run() -> None:
-        gate.set()
-        queue = new_queue(catalog, curating, at_once=lambda: 1, retry_seconds=0.2)
-        await queue.start()
-        await queue.start_run()
-        await settled(lambda: queue.status()["state"] == "lost")
-        assert queue.status()["retry_in"] in (0, 1)
-        assert queue.status()["counts"]["waiting"] == 2
-
-        # It tries again by itself, and the model still does not answer.
-        await settled(lambda: len(curating.started) == 2)
-        # The next time it does, but only once the test has seen the queue until then.
-        gate.clear()
-        assert queue.status()["state"] == "lost"
-        assert (await queue.try_again())["state"] == "lost"
-        gate.set()
-        # Sooner than it would look again by itself.
-        await settled(
-            lambda: queue.status()["state"] == "done", timeout=LOOK_SECONDS - 1
-        )
-        await queue.close()
-
-    asyncio.run(run())
-
-    assert curating.started == ["A/1.png", "A/1.png", "A/1.png", "A/2.png"]
 
 
 def test_a_work_that_fails_three_times_is_unable_to_match_and_the_queue_goes_on(

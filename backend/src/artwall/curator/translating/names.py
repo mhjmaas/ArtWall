@@ -18,6 +18,7 @@ from artwall.catalog.translating.names import (
     EntryKey,
     GivenName,
     LackingName,
+    ListedKey,
     Original,
 )
 from artwall.catalog.translating.proposed import keys_of
@@ -193,7 +194,9 @@ def names_task(
             workbench.tells_of([known], with_notes=False)
         names.look_up(await run_in_threadpool(look_up))
         left = names.left.values()
-        workbench.tells_of_entries(one.key for one in left if isinstance(one.key, int))
+        workbench.tells_of_entries(
+            one.key.entry_id for one in left if isinstance(one.key, ListedKey)
+        )
         workbench.tells_of_proposed(keys_of(left))
         if not names.left:
             workbench.is_over = True

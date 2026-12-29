@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from artwall.catalog.lists.starters import add_starter_entries
@@ -29,6 +31,18 @@ def create_tables(connection: sqlite3.Connection, first: str = "") -> None:
         f" PRAGMA application_id = {STRUCTURE_VERSION};"
     )
     add_starter_entries(connection)
+
+
+@contextmanager
+def open_catalog(
+    data_dir: Path, db_path: Path, begin: str = "BEGIN IMMEDIATE"
+) -> Iterator[sqlite3.Connection]:
+    """Open the catalog for one transaction, made or upgraded first when that is needed.
+    One that only reads begins with a plain BEGIN."""
+    initialize_database(data_dir, db_path)
+    with connect_database(data_dir, db_path) as connection:
+        connection.execute(begin)
+        yield connection
 
 
 def initialize_database(data_dir: Path, db_path: Path) -> None:

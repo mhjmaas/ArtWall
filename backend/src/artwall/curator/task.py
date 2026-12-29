@@ -151,9 +151,6 @@ class TaskOutcome:
     waits: bool = False
     # The full record, for the Curator's log.
     entries: tuple[Entry, ...] = ()
-    # The problem is that its server refused this very request, such as one that is too
-    # long for the model. It answers others then.
-    was_refused: bool = False
 
     @property
     def done(self) -> bool:

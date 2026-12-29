@@ -14,6 +14,8 @@ from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from support.scripted_model import asks_whether_it_is_there
+
 _WORDS = [
     "de",
     "zee",
@@ -66,6 +68,11 @@ class Translator:
     """What it calls some names."""
     refuses: set[str] = field(default_factory=set)
     breaks_on: set[str] = field(default_factory=set)
+    fails_by: Exception | None = None
+    """How it breaks, when that is not by an error of its server."""
+    stays_busy: bool = False
+    """What breaks it keeps its server busy for a while, so that it does not answer the
+    tiny question right after it."""
     is_silent: bool = False
     before: Callable[[Asked], None] = lambda _: None
     """Runs before it answers, such as to hide something."""
@@ -75,6 +82,9 @@ class Translator:
     gate: threading.Event = field(default_factory=threading.Event)
     held: threading.Event = field(default_factory=threading.Event)
     connected: int = 0
+    asked_whether_there: int = 0
+    """How often it got the tiny question."""
+    _is_busy: bool = False
 
     def model(self) -> FunctionModel:
         self.connected += 1
@@ -83,6 +93,12 @@ class Translator:
     async def _answer(
         self, messages: list[ModelMessage], info: AgentInfo
     ) -> ModelResponse:
+        if asks_whether_it_is_there(messages):
+            self.asked_whether_there += 1
+            if self.is_silent or self._is_busy:
+                self._is_busy = False
+                raise ModelHTTPError(503, "fake", "Unavailable")
+            return ModelResponse(parts=[TextPart("Ready.")])
         text = _first_text(messages)
         tools = {tool.name for tool in info.function_tools}
         of_names = [one for one in tools if one.startswith("save_names")]
@@ -100,7 +116,10 @@ class Translator:
         if self.is_silent:
             raise ModelHTTPError(503, "fake", "Unavailable")
         if any(word in text for word in self.breaks_on):
-            raise ModelHTTPError(400, "fake", "Bad words")
+            self._is_busy = self.stays_busy
+            if self.fails_by is not None:
+                raise self.fails_by
+            raise ModelHTTPError(500, "fake", "Broke")
         if len(messages) > 1:
             return ModelResponse(parts=[TextPart("Done.")])
         if of_names:

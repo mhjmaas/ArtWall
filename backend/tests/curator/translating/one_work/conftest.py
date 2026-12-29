@@ -19,7 +19,7 @@ from support.curator_runs import only_sources, stored
 from support.edit_requests import save
 from support.language_requests import speak
 from support.naming import switch_source
-from support.scripted_model import Script
+from support.scripted_model import Script, next_of
 from support.translating import HARVEST, Opened, match
 from support.translating_works import MUSEUM, in_english
 
@@ -42,8 +42,7 @@ def opened(here: Settings, scripts: list[Script | Model]) -> Opened:
 
     @asynccontextmanager
     async def connect(_: Connection) -> AsyncIterator[Model]:
-        next_one = scripts.pop(0)
-        yield next_one.model() if isinstance(next_one, Script) else next_one
+        yield next_of(scripts)
 
     @contextmanager
     def open_app() -> Iterator[TestClient]:

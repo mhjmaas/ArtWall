@@ -8,8 +8,9 @@ from fastapi.testclient import TestClient
 from artwall.artworks.origins import USER
 from artwall.artworks.texts import Text
 from artwall.catalog.lists.texts import EntryTexts, add_texts, read_texts
-from artwall.catalog.translating import names_queue
+from artwall.core.config import Settings
 from support.artist_names import catalog_of
+from support.curator_runs import stored
 from support.edit_requests import detail, save
 from support.language_requests import speak
 from support.list_requests import id_of, lists, names
@@ -19,7 +20,6 @@ from support.translating import (
     HARVEST,
     MILL,
     QUAY,
-    done_without_minutes,
     order,
     translations,
     until,
@@ -85,8 +85,7 @@ def test_a_task_that_breaks_on_one_costs_the_others_nothing(
 ) -> None:
     translator.breaks_on = {many[3]}
 
-    order(client)
-    told = done_without_minutes(client)
+    told = carried_out(client)
 
     # At most those that are asked for together with it for the last time.
     assert told["names_lacking"] == 1
@@ -183,17 +182,16 @@ def test_what_the_name_of_an_unknown_language_is_in_is_kept(
     }
 
 
-def test_thousands_are_taken_in_parts_of_one_kind(
-    client: TestClient, many: list[str], translator: Translator
+def test_tasks_at_the_same_time_have_other_names(
+    client: TestClient, here: Settings, many: list[str], translator: Translator
 ) -> None:
-    """With several tasks at once, no two have the same names."""
-    client.put("/api/curator/model", json={"at_once": 3})
+    stored(here.data_dir, at_once=4)
     translator.holds = lambda asked: asked.about == "names"
     order(client)
-    until(lambda: translator.held.is_set())
+    # All of them wait for their answers together: the artists, and the tags in two.
+    until(lambda: len(translator.asked) == 3)
     translator.gate.set()
     until(lambda: not translations(client)["orders"])
 
     asked = translator.names_asked()
-    assert sorted(asked) == sorted(set(asked))
-    assert names_queue.MOST_TRIES == 3
+    assert len(asked) == len(set(asked)) == len(many) + 2

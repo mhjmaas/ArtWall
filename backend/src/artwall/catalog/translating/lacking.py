@@ -15,6 +15,7 @@ from typing import Any, NamedTuple, get_args
 
 from artwall.artworks.record import WorkPart
 from artwall.catalog.translating.lacking_artists import lacking_artists
+from artwall.catalog.translating.queue import DONE_STEP
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 CAN_BE_TRANSLATED = (
@@ -147,13 +148,15 @@ def add_lacking_to_queue(
     *,
     place: int,
     added: int,
-    curators_step: int | None,
+    step_without_source: int,
+    by_curator: bool,
 ) -> None:
     """Have the works that lack something wait in the queue as part of the order for
     their language, each for the first step in which a source can be asked for it. The
-    others wait for the step of the Curator, or for nothing when there is none.
+    others go to another step.
 
-    A work that waits already keeps its place and its step."""
+    A work that waits already keeps its place and its step, and one that was done in the
+    same order waits again."""
     only = "" if among is None else _ONLY
     values = (
         _values(connection, language, can_ask)
@@ -164,16 +167,27 @@ def add_lacking_to_queue(
         f"""INSERT INTO translation_queue
             (work, language, place, added, step, by_curator, in_order)
         {_FOUND.format(only=only)}
-        SELECT number, :language, :place, :added, coalesce(step, :curators_step),
-            :curators_step IS NOT NULL, 1
+        SELECT number, :language, :place, :added, coalesce(step, :other_step),
+            :by_curator, 1
         FROM lacking LEFT JOIN (
             SELECT number AS asked, min(step) AS step FROM to_ask GROUP BY number
         ) ON asked = number
-        WHERE coalesce(step, :curators_step) IS NOT NULL
+        WHERE true
         ON CONFLICT (work, language) DO UPDATE SET in_order = 1,
-            by_curator = max(by_curator, excluded.by_curator)
+            by_curator = max(by_curator, excluded.by_curator),
+            place = iif(step = {DONE_STEP}, excluded.place, place),
+            added = iif(step = {DONE_STEP}, excluded.added, added),
+            tries = iif(step = {DONE_STEP}, 0, tries),
+            put_off = iif(step = {DONE_STEP}, 0, put_off),
+            step = iif(step = {DONE_STEP}, excluded.step, step)
         """,
-        {**values, "place": place, "added": added, "curators_step": curators_step},
+        {
+            **values,
+            "place": place,
+            "added": added,
+            "other_step": step_without_source,
+            "by_curator": by_curator,
+        },
     )
 
 

@@ -13,9 +13,6 @@ const ARE = { one: "is", other: "are" };
 const meanwhile = (language: string) =>
   language === "en" ? "in the language that they have" : "in English";
 
-const time = (seconds: number) =>
-  seconds < 60 ? "less than a minute" : about(seconds);
-
 const curatorWaits: Record<CuratorWaitsFor, string> = {
   "no-model": "It goes on once a model is connected again.",
   "no-answer": "It waits, because the model does not answer.",
@@ -30,13 +27,15 @@ export const en = {
   /** The heading when the works lack nothing themselves. */
   namesLacking: (language: string) =>
     `Some names in your lists are not in ${languageName(language)} yet.`,
-  /** Below either, with a model. */
-  curatorCan: (language: string) =>
+  /** Below that. */
+  namesUntil: (language: string) =>
     `You see them ${meanwhile(language)} until the Curator translates them.`,
-  namesFirst: "Titles and artists come first.",
+  /** With a model, below the heading about works. */
+  worksUntil: (language: string) =>
+    `You see them ${meanwhile(language)} until the Curator translates them. Titles and artists come first.`,
   /** How long it takes, or null while nobody knows. */
   takes: (seconds: number | null, language: string) =>
-    `${seconds === null ? "It runs in the background." : `It takes ${time(seconds)}, in the background.`} AI images and other pictures are left out, and new art is in ${languageName(language)} right away.`,
+    `${seconds === null ? "It runs in the background." : `It takes ${about(seconds)}, in the background.`} AI images and other pictures are left out, and new art is in ${languageName(language)} right away.`,
   translate: (language: string) =>
     `Translate them to ${languageName(language)}`,
   /** Without a model, while the sources can still be asked for something. */
@@ -56,6 +55,8 @@ export const en = {
         ? "These works have their titles, but their descriptions are still in another language."
         : "These works have their titles, but their descriptions are still in English.",
     canDo: "Your model can translate the rest.",
+    /** When only names in the lists are left, below the heading for those. */
+    canDoNames: "Your model can translate them.",
     translate: (language: string) => `Translate to ${languageName(language)}`,
   },
   /** The heading while the Curator translates, in the language that Artwall is in. */

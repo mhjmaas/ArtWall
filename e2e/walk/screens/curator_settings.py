@@ -283,17 +283,27 @@ def more_art_to_curate(visit: Visit) -> None:
     page.get_by_role("button", name="Not now").wait_for()
 
 
-@CURATOR_SETTINGS.screen
-def model_that_can_translate_the_rest(visit: Visit) -> None:
+def _with_a_rest(visit: Visit, **lacking: int) -> None:
     """After an order that only asked the sources."""
     connected(visit)
 
     def show() -> None:
         language = language_of(visit.page) or "en"
-        rest = {"has_model": True, "can_do_the_rest": True, "works_lacking": 61_000}
-        tell_translations(visit.page, language=language, is_offered=True, **rest)
+        rest = {"is_offered": True, "has_model": True, "can_do_the_rest": True}
+        tell_translations(visit.page, language=language, **rest, **lacking)
         to_settings(visit, "/setup/model")
         translations_box(visit.page).wait_for()
 
     visit.again = show
     show()
+
+
+@CURATOR_SETTINGS.screen
+def model_that_can_translate_the_rest(visit: Visit) -> None:
+    _with_a_rest(visit, works_lacking=61_000, names_lacking=12)
+
+
+@CURATOR_SETTINGS.screen
+def model_that_can_translate_names(visit: Visit) -> None:
+    """The works lack nothing themselves."""
+    _with_a_rest(visit, works_lacking=0, names_lacking=12)

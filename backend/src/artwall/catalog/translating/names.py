@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal, NamedTuple
 
@@ -33,16 +33,25 @@ from artwall.languages.offered import NOT_KNOWN
 from artwall.languages.telling import language_of
 
 
+class ListedKey(NamedTuple):
+    """An artist, or an entry of the lists."""
+
+    list_name: EntryType
+    entry_id: int
+
+
+Source = Literal["suggestion", "proposal"]
+
+
 class ProposedKey(NamedTuple):
     """An entry that the Curator proposes and nobody added yet, by its first name."""
 
-    source: Literal["suggestion", "proposal"]
+    source: Source
     list_name: ListName
     name_key: str
 
 
-EntryKey = int | ProposedKey
-"""An entry by its ID, or one that is only proposed."""
+EntryKey = ListedKey | ProposedKey
 
 
 class Original(NamedTuple):
@@ -108,7 +117,17 @@ def entries_of_work(connection: sqlite3.Connection, work: int) -> list[int]:
 def names_lacking(
     connection: sqlite3.Connection, language: str, entry_ids: Collection[int]
 ) -> list[LackingName]:
-    """Return those of the entries that have a name, but none in a language."""
+    """Return those of the entries that have a name, but none in a language, as far as
+    the Curator may hear of them."""
+    known = entries_known(connection, entry_ids)
+    return _names_lacking(
+        connection, language, [one for one in entry_ids if one in known]
+    )
+
+
+def _names_lacking(
+    connection: sqlite3.Connection, language: str, entry_ids: Collection[int]
+) -> list[LackingName]:
     kinds = {
         entry_id: kind
         for entry_id, kind in connection.execute(
@@ -129,7 +148,8 @@ def names_lacking(
         if original is None or (kind == "artist" and entry_id not in artists_lacking):
             continue
         about = text_to_show(texts[entry_id].sentences, language)
-        found.append(LackingName(entry_id, kind, original[1].text, original[0], about))
+        key = ListedKey(kind, entry_id)
+        found.append(LackingName(key, kind, original[1].text, original[0], about))
     return found
 
 
@@ -138,7 +158,9 @@ def texts_lacking(
 ) -> list[LackingName]:
     """Return the same with the sentences of styles, tags, and collections, also of
     those that only lack that."""
-    by_id = {one.key: one for one in names_lacking(connection, language, entry_ids)}
+    known = entries_known(connection, entry_ids)
+    entry_ids = [one for one in entry_ids if one in known]
+    by_id = {one.key: one for one in _names_lacking(connection, language, entry_ids)}
     kinds: dict[int, EntryType] = dict(
         connection.execute(
             "SELECT id, list_name FROM list_entries WHERE list_name != 'artist'"
@@ -153,15 +175,16 @@ def texts_lacking(
         sentence = _sentence_to_translate(texts[entry_id].sentences, language)
         if sentence is None:
             continue
-        named = by_id.get(entry_id) or LackingName(
-            entry_id,
+        key = ListedKey(kind, entry_id)
+        named = by_id.get(key) or LackingName(
+            key,
             kind,
             text_to_show(texts[entry_id].names, language),
             language,
             lacks_name=False,
         )
-        by_id[entry_id] = replace(named, about="", sentence=sentence)
-    return [by_id[one] for one in dict.fromkeys(entry_ids) if one in by_id]
+        by_id[key] = replace(named, about="", sentence=sentence)
+    return list(by_id.values())
 
 
 def _sentence_to_translate(sentences: Texts, language: str) -> Original | None:
@@ -199,16 +222,27 @@ def entries_known(
     return of_lists | (ids_of_known_artists(connection) & set(entry_ids))
 
 
+def of_entries(given: Iterable[GivenName]) -> dict[int, GivenName]:
+    """Return what was made of artists and entries of the lists, by their IDs."""
+    return {
+        one.of.key.entry_id: one for one in given if isinstance(one.of.key, ListedKey)
+    }
+
+
+def of_proposed(given: Iterable[GivenName]) -> dict[ProposedKey, GivenName]:
+    """Return what was made of what is only proposed."""
+    return {one.of.key: one for one in given if isinstance(one.of.key, ProposedKey)}
+
+
 def keep_given_names(
-    connection: sqlite3.Connection, language: str, given: Sequence[GivenName]
+    connection: sqlite3.Connection, language: str, given: Mapping[int, GivenName]
 ) -> bool:
-    """Keep what the Curator made of entries in a language, where they still lack it and
-    still have the text that it translated. Nothing becomes one with something else by
-    that. Return whether anything changed."""
+    """Keep what the Curator made of entries in a language, by their IDs, where they
+    still lack it and still have the text that it translated. Nothing becomes one with
+    something else by that. Return whether anything changed."""
     changed = False
-    for one in given:
-        assert isinstance(one.of.key, int)  # The others are kept in proposed.py.
-        before = read_texts(connection, [one.of.key]).get(one.of.key)
+    for entry_id, one in given.items():
+        before = read_texts(connection, [entry_id]).get(entry_id)
         if before is None:
             continue
         original = text_to_translate(before.names, language)
@@ -218,13 +252,13 @@ def keep_given_names(
         )
         if one.name is not None and is_same:
             if one.of.kind == "artist":
-                _keep_artist(connection, one.of.key, language, one, one.name)
+                _keep_artist(connection, entry_id, language, one, one.name)
             else:
-                _keep_name(connection, one.of.key, language, one, one.name, before)
+                _keep_name(connection, entry_id, language, one, one.name, before)
             changed = True
         if one.sentence is not None and one.of.sentence is not None:
             sentence = one.of.sentence.text, one.sentence
-            changed |= _keep_sentence(connection, one.of.key, language, *sentence)
+            changed |= _keep_sentence(connection, entry_id, language, *sentence)
     return changed
 
 

@@ -1,7 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
-import { offeredWords, runningWords, type PartWords } from "./boxWords";
+import {
+  offeredWords,
+  restWords,
+  runningWords,
+  type PartWords,
+} from "./boxWords";
 import { messages } from "./messages";
 import { useTranslations } from "./useTranslations";
 
@@ -66,9 +71,7 @@ export default function TranslationsBox({
       {words.connect}
     </button>
   );
-  const offer = only
-    ? { title: words.rest.title(language), lines: [words.rest.canDo] }
-    : offeredWords(status, words);
+  const offer = only ? restWords(status, words) : offeredWords(status, words);
   const orderWords = only
     ? words.rest.translate(language)
     : status.has_model

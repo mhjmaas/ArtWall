@@ -11,19 +11,17 @@ const ARE = { one: "is", other: "zijn" };
 const meanwhile = (language: string) =>
   language === "en" ? "in de taal die ze hebben" : "in het Engels";
 
-const time = (seconds: number) =>
-  seconds < 60 ? "minder dan een minuut" : about(seconds);
-
 export const nl: typeof en = {
   lacking: (works, language) =>
     `De teksten bij ${counted(works, WORKS)} zijn nog niet in het ${languageName(language)}.`,
   namesLacking: (language) =>
     `Sommige namen in je lijsten zijn nog niet in het ${languageName(language)}.`,
-  curatorCan: (language) =>
+  namesUntil: (language) =>
     `Je ziet ze ${meanwhile(language)}, tot de Curator ze vertaalt.`,
-  namesFirst: "Titels en kunstenaars komen het eerst.",
+  worksUntil: (language) =>
+    `Je ziet ze ${meanwhile(language)}, tot de Curator ze vertaalt. Titels en kunstenaars komen het eerst.`,
   takes: (seconds, language) =>
-    `${seconds === null ? "Het gebeurt op de achtergrond." : `Het duurt ${time(seconds)}, op de achtergrond.`} AI-afbeeldingen en overige afbeeldingen doen niet mee, en nieuwe kunst is meteen in het ${languageName(language)}.`,
+    `${seconds === null ? "Het gebeurt op de achtergrond." : `Het duurt ${about(seconds)}, op de achtergrond.`} AI-afbeeldingen en overige afbeeldingen doen niet mee, en nieuwe kunst is meteen in het ${languageName(language)}.`,
   translate: (language) => `Vertalen naar het ${languageName(language)}`,
   sourcesKnow: (language) =>
     `Je bronnen kennen de titels en kunstenaars van veel werken in het ${languageName(language)}. Beschrijvingen blijven ${meanwhile(language)}, want die kan alleen de Curator vertalen.`,
@@ -39,6 +37,7 @@ export const nl: typeof en = {
         ? "De titels bij deze werken zijn er al, maar de beschrijvingen zijn nog in een andere taal."
         : "De titels bij deze werken zijn er al, maar de beschrijvingen zijn nog in het Engels.",
     canDo: "Je model kan de rest vertalen.",
+    canDoNames: "Je model kan ze vertalen.",
     translate: (language) => `Vertalen naar het ${languageName(language)}`,
   },
   translating: (language) =>

@@ -10,9 +10,6 @@ const works = (count: number) =>
 const worksOfArt = (count: number) =>
   counted(count, { one: "kunstwerk", other: "kunstwerken" });
 
-const left = (seconds: number) =>
-  seconds < 60 ? "minder dan een minuut" : about(seconds);
-
 const LOST =
   "Artwall probeert het elke minuut opnieuw. De wachtrij blijft bewaard en er wordt niets overgeslagen.";
 
@@ -28,7 +25,7 @@ export const nl: typeof en = {
   },
   more: {
     working: (seconds, eachWork) =>
-      `Nog ${left(seconds)}, met ${counted(eachWork, { one: "seconde", other: "seconden" })} per werk`,
+      `Nog ${about(seconds)}, met ${counted(eachWork, { one: "seconde", other: "seconden" })} per werk`,
     workingOut: "Na de eerste werken zie je hoelang het nog duurt.",
     pausing: "De werken waar de Curator mee bezig is, komen nog af.",
     paused: "De Curator gaat straks verder waar die stopte.",
@@ -114,7 +111,7 @@ export const nl: typeof en = {
     noModel: "Nog geen model verbonden",
     notStarted: "Nog niet begonnen",
     working: (seconds) =>
-      seconds === null ? "Bezig" : `Bezig, nog ${left(seconds)}`,
+      seconds === null ? "Bezig" : `Bezig, nog ${about(seconds)}`,
     pausing: "Pauzeert na de werken van nu",
     paused: "Gepauzeerd",
     done: (model) => `Helemaal bij, met ${model}`,

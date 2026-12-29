@@ -257,6 +257,12 @@ CREATE TABLE IF NOT EXISTS list_suggestions (
 );
 -- The works for which the Curator suggested an entry while curating, which get it
 -- once the user adds it.
+CREATE TABLE IF NOT EXISTS list_suggestion_works (
+    list_name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    artwork_id TEXT NOT NULL,
+    PRIMARY KEY (list_name, name_key, artwork_id)
+);
 -- What a suggestion is in other languages, once the Curator translated it.
 CREATE TABLE IF NOT EXISTS list_suggestion_texts (
     list_name TEXT NOT NULL,
@@ -270,12 +276,6 @@ CREATE TABLE IF NOT EXISTS list_suggestion_texts (
     reason TEXT,
     PRIMARY KEY (list_name, name_key, language)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS list_suggestion_works (
-    list_name TEXT NOT NULL,
-    name_key TEXT NOT NULL,
-    artwork_id TEXT NOT NULL,
-    PRIMARY KEY (list_name, name_key, artwork_id)
-);
 -- The works of art that wait for the Curator, until it saved what it found or
 -- gave up on them. Their status is Waiting meanwhile.
 CREATE TABLE IF NOT EXISTS curator_queue (
@@ -320,26 +320,30 @@ CREATE TABLE IF NOT EXISTS translation_orders (
 );
 -- The languages of which only the sources were asked for all works, until an order has
 -- the Curator translate the rest.
-CREATE TABLE IF NOT EXISTS only_fetched (
+CREATE TABLE IF NOT EXISTS languages_only_fetched (
     language TEXT PRIMARY KEY
 ) WITHOUT ROWID;
 -- What the Curator is to translate for an order before the works, many at once.
 CREATE TABLE IF NOT EXISTS names_to_translate (
     language TEXT NOT NULL,
-    -- An entry by its ID, or one of the Curator's suggestions or of its proposal by the
-    -- key of its first name.
+    -- "entry", or "suggestion" or "proposal" for what the Curator proposes.
     source TEXT NOT NULL,
     list_name TEXT NOT NULL,
-    name TEXT NOT NULL,
+    -- That of an entry, or 0 for what is only proposed.
+    entry_id INTEGER NOT NULL,
+    -- That of the first name of what is proposed, or nothing for an entry.
+    name_key TEXT NOT NULL,
     -- As in translation_queue, among what a user chose.
     added INTEGER NOT NULL,
-    -- After the last one it waits no more, and stays until the order ends, so that no
-    -- work of the order asks for it again.
+    -- After the last one it waits no more.
     tries INTEGER NOT NULL DEFAULT 0,
+    -- Those that are done and those that failed stay until the order ends: it counts
+    -- them, and no work of it asks for a name again that failed.
+    is_done INTEGER NOT NULL DEFAULT 0,
     busy INTEGER NOT NULL DEFAULT 0,
     -- As in translation_queue.
     put_off INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (language, source, list_name, name)
+    PRIMARY KEY (language, source, list_name, entry_id, name_key)
 ) WITHOUT ROWID;
 -- The works that wait for a translation, by their numbers and the language. This
 -- changes no status, and a work can wait for the Curator to curate it as well.
@@ -355,7 +359,8 @@ CREATE TABLE IF NOT EXISTS translation_queue (
     -- How often its step failed.
     tries INTEGER NOT NULL DEFAULT 0,
     -- What is done next for it: what is asked first of the sources, which puts works
-    -- together that are asked for together, or 10 when it waits for the Curator.
+    -- together that are asked for together, 10 when it waits for the Curator, or 20
+    -- when it waits for nothing more and stays until its order ends, which counts it.
     -- What it still lacks is looked up when it has its turn.
     step INTEGER NOT NULL,
     -- The Curator translates what the sources do not have.

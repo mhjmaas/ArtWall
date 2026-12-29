@@ -12,6 +12,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from copy import copy
 
 from fastapi.concurrency import run_in_threadpool
+from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.models import Model
 
 from artwall.core.codes import told
@@ -20,8 +21,9 @@ from artwall.curator.engine import run_task
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.log import CuratorLog, LoggedTask
 from artwall.curator.model.connection import Connection, Limits, chat_model, open_client
-from artwall.curator.model.store import ModelStore, StoredModel
-from artwall.curator.model.trial import TrialResult
+from artwall.curator.model.problems import FAILURES
+from artwall.curator.model.store import ModelStore, StoredModel, UnreadableModelError
+from artwall.curator.model.trial import TrialResult, say_ready
 from artwall.curator.steps import Step
 from artwall.curator.task import Task, TaskOutcome, Ways
 from artwall.curator.workbench import Doing, Library, OnDoing, OnStep
@@ -140,6 +142,32 @@ class Curator:
     def connected(self) -> bool:
         """Tell whether there is a model to run tasks on."""
         return self._store.get().connection.complete
+
+    async def answers(self, seconds: float) -> bool:
+        """Tell whether the stored model answers a tiny question in so many seconds,
+        beside whatever else it does. Nothing of the collection is in it."""
+        try:
+            stored = await run_in_threadpool(self._store.get)
+        except (OSError, UnreadableModelError):
+            return False  # Settings tells what is wrong.
+        if not stored.connection.complete:
+            return False
+        try:
+            async with (
+                asyncio.timeout(seconds),
+                self._connect(stored.connection) as model,
+            ):
+                await say_ready(model)
+        except UnexpectedModelBehavior:
+            return True  # It said something, which is all that counts.
+        except (*FAILURES, TimeoutError):
+            return False
+        except Exception:  # Whoever asks has to go on, whatever goes wrong here.
+            logger.exception(
+                "The Curator’s model could not be asked whether it is there"
+            )
+            return False
+        return True
 
     def at_once(self) -> int:
         """Tell how many works the user wants curated at the same time."""

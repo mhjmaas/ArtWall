@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import sqlite3
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
+from itertools import product
+from typing import NamedTuple
 
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.search_text import name_key
@@ -134,35 +136,55 @@ def _planned(
     """Tell which entry of the proposal one is that the user chose. By its name it is
     that, in every language, also when the user wrote another description. With another
     name it is one of their own."""
-    shown = [page, proposal.language, *proposal.translated_into]
-    for language in dict.fromkeys(shown):
-        now = proposal.shown_in(language)
-        for lists, now_lists in (
-            (proposal.lists, now.lists),
-            (proposal.left_out, now.left_out),
-        ):
-            for entry, there in zip(
-                lists.get(list_name, ()), now_lists.get(list_name, ()), strict=True
-            ):
-                if name_key(there.name) != name_key(one.name):
-                    continue
-                if there.description == one.description:
-                    return Planned(
-                        entry.name,
-                        entry.description,
-                        entry.language,
-                        entry.language,
-                        entry.translations,
-                    )
-                if entry.translations:
-                    return Planned(
-                        entry.name,
-                        one.description,
-                        entry.language,
-                        language,
-                        _names_alone(entry),
-                    )
-    return Planned(one.name, one.description, page, page)
+    there = next(
+        (
+            shown
+            for shown in _shown_entries(list_name, proposal, page)
+            if name_key(shown.name) == name_key(one.name)
+            and (shown.description == one.description or shown.entry.translations)
+        ),
+        None,
+    )
+    if there is None:
+        return Planned(one.name, one.description, page, page)
+    entry = there.entry
+    if there.description == one.description:
+        return Planned(
+            entry.name,
+            entry.description,
+            entry.language,
+            entry.language,
+            entry.translations,
+        )
+    return Planned(
+        entry.name,
+        one.description,
+        entry.language,
+        there.language,
+        _names_alone(entry),
+    )
+
+
+class _Shown(NamedTuple):
+    """An entry of the proposal as it shows in a language."""
+
+    name: str
+    description: str
+    language: str
+    entry: ProposedEntry
+
+
+def _shown_entries(
+    list_name: ListName, proposal: Proposal, page: str
+) -> Iterator[_Shown]:
+    """Return the entries of a list, first as the page had them and then as they are in
+    other languages."""
+    languages = dict.fromkeys([page, proposal.language, *proposal.translated_into])
+    for language, lists in product(languages, (proposal.lists, proposal.left_out)):
+        for entry in lists.get(list_name, ()):
+            is_shown = language in proposal.translated_into
+            now = entry.shown_in(list_name, language) if is_shown else entry
+            yield _Shown(now.name, now.description, language, entry)
 
 
 def _names_alone(entry: ProposedEntry) -> dict[str, ProposedTexts]:

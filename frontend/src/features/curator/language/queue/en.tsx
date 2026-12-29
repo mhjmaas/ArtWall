@@ -31,8 +31,6 @@ const parts: Record<Part, { name: string; detail?: string }> = {
   collections: { name: "Collections" },
 };
 
-const isShort = (seconds: number) => seconds < 60;
-
 const LOST =
   "Artwall tries again every minute. The queue is safe, and nothing is skipped.";
 
@@ -41,9 +39,8 @@ export const en = {
   /** What the heading says more. */
   more: {
     working: (left: number, eachWork: number) => {
-      const start = isShort(left)
-        ? "Less than a minute left"
-        : `A${about(left).slice(1)} left`;
+      const time = about(left);
+      const start = `${time[0].toUpperCase()}${time.slice(1)} left`;
       return `${start}, at ${counted(eachWork, { one: "second", other: "seconds" })} a work`;
     },
     workingOut: "It works out how long this takes from the first works.",
@@ -145,9 +142,7 @@ export const en = {
       if (left === null) {
         return "Working";
       }
-      return isShort(left)
-        ? "Working, less than a minute left"
-        : `Working, ${about(left)} left`;
+      return `Working, ${about(left)} left`;
     },
     pausing: "Pausing, after the works it is busy with",
     paused: "Paused",

@@ -109,11 +109,16 @@ def new_queue(
         "translate": _translates_nothing,
         "translate_names": _translates_nothing,
         "connected": lambda: True,
+        "answers": _is_away,
         "at_once": lambda: 2,
         "on_changed": lambda: None,
         **options,
     }
     return CuratorQueue(catalog, curating, **settings)
+
+
+async def _is_away(seconds: float) -> bool:
+    return False
 
 
 async def _translates_nothing(work: object) -> Outcome:

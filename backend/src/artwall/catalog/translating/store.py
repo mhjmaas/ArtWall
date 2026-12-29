@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.saved_searches import SavedSearchStore
-from artwall.catalog.schema import initialize_database
+from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.texts.language import has_switched, shown_language
@@ -26,10 +26,11 @@ from artwall.catalog.translating.lacking import (
     count_lacking,
     count_works_lacking,
 )
-from artwall.catalog.translating.names import LackingName
+from artwall.catalog.translating.names import LackingName, ListedKey
 from artwall.catalog.translating.names_of import names_of_all, names_of_works
 from artwall.catalog.translating.names_store import NamesInOrders
 from artwall.catalog.translating.orders import Order, is_only_fetched
+from artwall.catalog.translating.queue import CURATORS_STEP
 from artwall.catalog.translating.saving import (
     FoundArtist,
     FoundNames,
@@ -38,7 +39,6 @@ from artwall.catalog.translating.saving import (
     save_found_names,
 )
 from artwall.catalog.translating.turns import Turn
-from artwall.core.database import connect_database
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,7 @@ class TranslationStore:
         data_dir: Path,
         saved_searches: SavedSearchStore,
         hidden: SnapshotCache[HiddenNames],
+        list_changes: Callable[[], int],
     ) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
@@ -71,25 +72,19 @@ class TranslationStore:
         self.names = NamesInOrders(data_dir, hidden)
         self._saved_searches = saved_searches
         self._hidden = hidden
+        # What changes in the lists without a new snapshot, such as a sentence.
+        self._list_changes = list_changes
         self._lock = threading.Lock()
         self._counted: tuple[object, Lacking] | None = None
         # Goes up once an order starts or ends, which changes what can be asked without
         # a new snapshot. What it finds counts once that is published.
         self._changes = 0
 
-    @contextmanager
-    def _reading(self) -> Iterator[sqlite3.Connection]:
-        initialize_database(self.data_dir, self.db_path)
-        with connect_database(self.data_dir, self.db_path) as connection:
-            connection.execute("BEGIN")
-            yield connection
+    def _reading(self) -> AbstractContextManager[sqlite3.Connection]:
+        return open_catalog(self.data_dir, self.db_path, "BEGIN")
 
-    @contextmanager
-    def _writing(self) -> Iterator[sqlite3.Connection]:
-        initialize_database(self.data_dir, self.db_path)
-        with connect_database(self.data_dir, self.db_path) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            yield connection
+    def _writing(self) -> AbstractContextManager[sqlite3.Connection]:
+        return open_catalog(self.data_dir, self.db_path)
 
     def read(self, can_ask: CanAsk) -> Translations:
         """Return what is lacking and what is ordered. The works are only counted again
@@ -111,7 +106,13 @@ class TranslationStore:
     ) -> Lacking:
         # Who asks while somebody counts waits for that.
         with self._lock:
-            of = (snapshot_version(connection), self._changes, language, can_ask)
+            of = (
+                snapshot_version(connection),
+                self._changes,
+                self._list_changes(),
+                language,
+                can_ask,
+            )
             if self._counted is None or self._counted[0] != of:
                 works = count_lacking(connection, language, can_ask)
                 # An artist without a name counts with the works.
@@ -177,9 +178,11 @@ class TranslationStore:
         ]
         names = names_of_works(connection, language, works)
         lacking = [
-            one.key
+            one.key.entry_id
             for one in names
-            if one.lacks_name and one.kind != "artist" and isinstance(one.key, int)
+            if one.lacks_name
+            and one.kind != "artist"
+            and isinstance(one.key, ListedKey)
         ]
         return Among(works, lacking), names
 
@@ -213,7 +216,8 @@ class TranslationStore:
         with self._reading() as connection:
             [count] = connection.execute(
                 "SELECT count(*) FROM artworks JOIN translation_queue ON work = number"
-                f" WHERE language = ? AND number IN ({marks}) AND {CAN_BE_TRANSLATED}",
+                f" WHERE language = ? AND step <= {CURATORS_STEP}"
+                f" AND number IN ({marks}) AND {CAN_BE_TRANSLATED}",
                 (turn.language, *works),
             ).fetchone()
         return bool(count == len(works))

@@ -80,10 +80,11 @@ class CuratingWorks:
         it waits in the queue again."""
         artwork_id = work.artwork_id
         if result.result == "lost":
-            now.model_wait.no_answer()
             now.pace.forget()
-        else:
-            now.model_wait.answered(busy.started)
+            if await now.blame.is_on(work.artwork_id):
+                result = WorkResult("failed", told("went-wrong"), "error")
+        elif result.result != "no-model":
+            await now.blame.answered(work.artwork_id)
         failed: Ended = {"result": "failed", "message": result.message}
         if result.result == "waits":
             now.wikiart_wait.add(artwork_id)

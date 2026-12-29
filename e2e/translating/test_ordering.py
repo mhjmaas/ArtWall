@@ -14,13 +14,17 @@ from pages.curator_model import connect_seeing
 from pages.language import choice_of, speak
 from pages.lookup_panel import use_sources
 from pages.setup import title
-from pages.translations import button_in, translations_box
+from pages.translations import (
+    button_in,
+    open_language,
+    translations_box,
+    with_matches,
+)
 from pages.wall import wait_for_artwork
 from pages.wall_menu import open_menu
 from support.fake_model import FakeModel, open_model
 from support.fake_source import Museum
 from support.folder_walls import DESKTOP, PHONE
-from translating.test_fetching import open_language, with_matches
 
 TRANSLATE = "Vertalen naar het Nederlands"
 STOP = "Stoppen met vertalen"

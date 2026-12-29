@@ -7,13 +7,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.catalog.saving.curation import Curation, Suggested
 from artwall.core.config import Settings
 from artwall.curator.queue.pace import Pace
 from support.curator_runs import stored
 from support.language_requests import speak
-from support.list_requests import add
+from support.list_requests import add, id_of
 from support.many_translations import carried_out
-from support.translating import finished, order, stop, translations
+from support.proposing import waiting
+from support.translating import HARVEST, finished, order, save_found, stop, translations
 
 
 def offer(client: TestClient) -> dict[str, Any]:
@@ -91,3 +93,55 @@ def test_who_had_a_model_all_along_is_not_told_of_the_rest(
 
     assert told["is_offered"]
     assert not told["can_do_the_rest"]
+
+
+@pytest.fixture
+def with_suggestions(before: TestClient) -> TestClient:
+    """The Curator suggested clouds, and proposed waves for the lists."""
+    clouds = Suggested("tag", "Clouds", "Any sky with many clouds in it.")
+    found = Curation("curated", "Found it.", suggestions=(clouds,))
+    save_found(before, HARVEST, found)
+    waiting(before, tags=["Waves"])
+    speak(before, "nl")
+    return before
+
+
+def test_the_names_are_counted_again_after_a_suggestion_is_dismissed(
+    with_suggestions: TestClient,
+) -> None:
+    before = offer(with_suggestions)["names_lacking"]
+
+    with_suggestions.delete(
+        "/api/lists/suggestions/tags", params={"name": "Clouds"}
+    ).raise_for_status()
+
+    assert offer(with_suggestions)["names_lacking"] == before - 1
+
+
+def test_the_names_are_counted_again_after_a_proposal(
+    with_suggestions: TestClient,
+) -> None:
+    """Also when the Curator makes another one."""
+    before = offer(with_suggestions)["names_lacking"]
+
+    with_suggestions.delete("/api/lists/proposal").raise_for_status()
+    assert offer(with_suggestions)["names_lacking"] == before - 1
+
+    waiting(with_suggestions, tags=["Waves", "Surf"])
+    assert offer(with_suggestions)["names_lacking"] == before + 1
+
+
+def test_the_names_are_counted_again_after_a_sentence_changes(
+    with_suggestions: TestClient,
+) -> None:
+    """Which open walls need not hear of."""
+    entry_id = id_of(with_suggestions, "tags", "Swell")
+    before = offer(with_suggestions)["names_lacking"]
+    in_dutch = {"id": entry_id, "to": "Deining", "language": "nl"}
+    with_suggestions.post("/api/lists/tags/rename", json=in_dutch).raise_for_status()
+    assert offer(with_suggestions)["names_lacking"] == before
+
+    told = {"id": entry_id, "description": "De zee.", "language": "nl"}
+    with_suggestions.patch("/api/lists/tags", json=told).raise_for_status()
+
+    assert offer(with_suggestions)["names_lacking"] == before - 1

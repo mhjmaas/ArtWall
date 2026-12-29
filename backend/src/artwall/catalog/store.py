@@ -122,7 +122,10 @@ class Catalog:
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self.translations = TranslationStore(
-            data_dir, self.saved_searches, self.curators_art.hidden_names
+            data_dir,
+            self.saved_searches,
+            self.curators_art.hidden_names,
+            lambda: self.lists.changes,
         )
         self._sections = SnapshotCache(folder_sections)
         self._grouped = GroupedWalls(self.saved_searches)

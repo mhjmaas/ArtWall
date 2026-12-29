@@ -186,8 +186,15 @@ def _record(folder: Path) -> None:
         for table, row in {
             # Since structure 27 the Curator carries it out, first with the names.
             "translation_orders": ("nl", 1, 2, 1, 1),
-            "only_fetched": ("nl",),
-            "names_to_translate": ("nl", "suggestion", "tag", "waves", 1, 0, 0, 0),
+            "languages_only_fetched": ("nl",),
+            "names_to_translate": (
+                "nl",
+                "suggestion",
+                "tag",
+                0,
+                "waves",
+                *(1, 0, 0, 0, 0),
+            ),
             "list_suggestion_texts": ("tag", "golven", "en", "Swell", "swell", *NONE),
             # Since structure 26 with its place, and that it belongs to that order.
             "translation_queue": (sea, "nl", 1, 1, 0, 0, 1, 1, 0, 0),

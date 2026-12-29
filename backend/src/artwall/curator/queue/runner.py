@@ -31,13 +31,14 @@ from artwall.curator.exceptions import (
     NoArtworkError,
     NoModelError,
 )
+from artwall.curator.queue.blame import Answers
 from artwall.curator.queue.curating import Curate, CuratingWorks
 from artwall.curator.queue.now import Now, TranslatingState, WaitsFor
 from artwall.curator.queue.starting import StartingWorks
 from artwall.curator.queue.status import queue_status
 from artwall.curator.queue.translating import (
-    Translate,
     TranslateNames,
+    TranslateWork,
     TranslatingWorks,
 )
 from artwall.curator.wikiart_hour import WikiArtHour
@@ -60,9 +61,10 @@ class CuratorQueue:
         catalog: Catalog,
         curate: Curate,
         *,
-        translate: Translate,
+        translate: TranslateWork,
         translate_names: TranslateNames,
         connected: Callable[[], bool],
+        answers: Answers,
         at_once: Callable[[], int],
         on_changed: Callable[[], None],
         on_state: Callable[[], None] = lambda: None,
@@ -85,12 +87,14 @@ class CuratorQueue:
             translate,
             translate_names,
             on_saved=self._changed_catalog,
+            on_progress=on_state,
             on_free=self._work_is_done,
         )
         self._starting = StartingWorks(
             catalog, self._curating, self._translating, self._spawn
         )
         self._connected = connected
+        self._answers = answers
         self._at_once = at_once
         self._on_changed = on_changed
         # Told when it starts to wait for something, or waits no more.
@@ -111,7 +115,7 @@ class CuratorQueue:
 
     def _begin_as_new(self) -> None:
         """Know nothing of any work, as when Artwall starts."""
-        self._now = Now(self._wikiart, self._retry_seconds)
+        self._now = Now(self._wikiart, self._retry_seconds, self._answers)
 
     async def start(self) -> None:
         """Go on with the queue as it was stored. Nothing is busy after a restart."""
@@ -338,6 +342,11 @@ class CuratorQueue:
                 self._changed_catalog()
         if not self._may_start():
             return
+        if self._now.model_wait.lost:
+            is_back = await self._now.blame.is_back()
+            await self._refresh()
+            if not (is_back and self._may_start()):
+                return
         # Before any work starts. A user can pause the queue meanwhile.
         if await self._now.wikiart_wait.try_again():
             await self._refresh()

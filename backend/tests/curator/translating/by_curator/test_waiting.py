@@ -25,7 +25,6 @@ from support.translating import (
     HARVEST,
     MILL,
     Opened,
-    done_without_minutes,
     finished,
     order,
     shown,
@@ -138,27 +137,6 @@ def test_pages_hear_nothing_again_and_again_while_there_is_no_model(
     assert published == []
 
 
-def test_a_model_that_is_silent_costs_no_try(
-    dutch_wall: TestClient, translator: Translator
-) -> None:
-    translator.is_silent = True
-    order(dutch_wall)
-    until(lambda: translator.asked)
-    until(lambda: waits_for(dutch_wall) == "no-answer")
-    for _ in range(4):
-        count = len(translator.asked)
-        until(
-            lambda count=count: (
-                tell_queue(dutch_wall, "try-again") and len(translator.asked) > count
-            )
-        )
-    translator.is_silent = False
-
-    done_without_minutes(dutch_wall)
-
-    in_dutch(dutch_wall)
-
-
 def test_a_source_that_is_silent_ends_the_order_all_the_same(
     dutch_wall: TestClient, wikidata: Wikidata
 ) -> None:
@@ -227,14 +205,12 @@ def test_one_bad_work_costs_no_other(
 ) -> None:
     translator.breaks_on = {"The painting shows The Mill"}
 
-    order(dutch_wall)
-    told = done_without_minutes(dutch_wall)
+    told = carried_out(dutch_wall)
 
     assert (told["works_lacking"], told["orders"]) == (1, [])
     assert shown(dutch_wall, BRIDGE)[0] == "The Bridgeje"
     assert shown(dutch_wall, MILL)[0] == "The Mill"
-    # At most once before it could be to blame, and then for each try.
-    assert sum("shows The Mill" in one.text for one in translator.asked) in (3, 4)
+    assert sum("shows The Mill" in one.text for one in translator.asked) == 3
 
 
 def test_a_work_asked_for_on_its_page_goes_before_the_order(

@@ -38,11 +38,10 @@ LIMITS = TaskLimits(requests=8, seconds=600)
 """A translation takes one or two requests, and each text that is refused another
 one."""
 
-Result = Literal["done", "failed", "lost", "refused", "no-model", "gone", "changed"]
+Result = Literal["done", "failed", "lost", "no-model", "gone", "changed"]
 """How it went: nothing is left to do, something is still missing, the model did not
-answer, its server refused this very request, there is no model, the work is gone or no
-art any more, or it changed meanwhile, so that it has to be looked at again. Only the
-second is a failed try."""
+answer, there is none, the work is gone or no art any more, or it changed meanwhile, so
+that it has to be looked at again. Only the second is a failed try."""
 
 
 class Outcome(NamedTuple):
@@ -137,7 +136,7 @@ class _Run:
             keep = partial(self._store.keep_names, one, names.accepted)
             self.has_saved |= await once_free(keep)
         if outcome.problem == "unreachable":
-            return "refused" if outcome.was_refused else "lost"
+            return "lost"
         return "failed" if names.left else "done"
 
     async def _texts(self, asked: OnceMore) -> Result:
@@ -173,7 +172,7 @@ class _Run:
         if translation.silent:
             await once_free(partial(self._store.note_silent, one, translation.silent))
         if outcome.problem == "unreachable":
-            return "refused" if outcome.was_refused else "lost"
+            return "lost"
         if translation.left or not outcome.done:
             return "failed"
         return "changed" if saved.has_moved_on else "done"

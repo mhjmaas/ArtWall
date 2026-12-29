@@ -69,6 +69,9 @@ class ListStore:
         self.db_path = data_dir / "catalog.sqlite3"
         # A pass over all that artworks have, which only a new snapshot changes.
         self._works = SnapshotCache(count_works)
+        # Goes up with every write, for what is worked out from the lists and does not
+        # follow a snapshot: open walls need not hear of a sentence.
+        self.changes = 0
 
     @contextmanager
     def _connect(self, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -76,6 +79,7 @@ class ListStore:
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield connection
+        self.changes += write
 
     def _read(self, connection: sqlite3.Connection) -> Lists:
         return read_entries(

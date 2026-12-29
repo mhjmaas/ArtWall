@@ -65,11 +65,16 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
 
 
 def _key_of(
-    connection: sqlite3.Connection, list_name: ListName, name: str
+    connection: sqlite3.Connection,
+    list_name: ListName,
+    name: str,
+    *,
+    only_waiting: bool = False,
 ) -> str | None:
-    """Return the key by which a suggestion waits or was dismissed, or None without one.
-    A starter entry is the same one by its name in any language, and any other by what
-    the Curator called it in another one since."""
+    """Return the key by which a suggestion waits or was dismissed, or only one that
+    waits, or None without one. The one that the Curator called so first goes before
+    those that are called so in another language: a starter entry by all of its names,
+    and any other by what the Curator called it since."""
     starter = find_starter(list_name, name)
     names = [name, *starter.names.values()] if starter else [name]
     keys = [name_key(one) for one in names]
@@ -79,7 +84,8 @@ def _key_of(
         f" AND (name_key IN ({marks}) OR EXISTS (SELECT 1"
         " FROM list_suggestion_texts AS other WHERE other.list_name = one.list_name"
         f" AND other.name_key = one.name_key AND shown_key IN ({marks})))"
-        " ORDER BY dismissed DESC, name_key = ? DESC LIMIT 1",
+        f"{' AND NOT dismissed' if only_waiting else ''}"
+        " ORDER BY name_key = ? DESC, dismissed DESC LIMIT 1",
         (list_name, *keys, *keys, name_key(name)),
     ).fetchone()
     return None if row is None else row["name_key"]
@@ -160,7 +166,7 @@ def add_suggestion(
     """Add a suggestion to its list, by its first name or by the one that it shows, or
     tell that there is no such suggestion. It comes with its texts in every language,
     also when another entry is called the same in one of them: then there are two."""
-    key = _key_of(connection, list_name, name)
+    key = _key_of(connection, list_name, name, only_waiting=True)
     row = connection.execute(
         "SELECT * FROM list_suggestions WHERE list_name = ? AND name_key = ?"
         " AND NOT dismissed",
@@ -211,7 +217,7 @@ def dismiss_suggestion(
 ) -> bool:
     """Dismiss a suggestion for good, or tell that there is no such suggestion. It is
     known by its names in every language from then on."""
-    key = _key_of(connection, list_name, name)
+    key = _key_of(connection, list_name, name, only_waiting=True)
     connection.execute(
         "DELETE FROM list_suggestion_works WHERE list_name = ? AND name_key = ?",
         (list_name, key),

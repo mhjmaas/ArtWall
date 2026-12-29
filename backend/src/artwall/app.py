@@ -47,7 +47,7 @@ from artwall.curator.router import (
     create_curator_model_router,
 )
 from artwall.curator.translating.fetching import Fetching
-from artwall.curator.translating.many_names import TranslateNames
+from artwall.curator.translating.many_names import NamesTranslator
 from artwall.curator.translating.router import create_translating_router
 from artwall.curator.translating.runner import TranslationOrders
 from artwall.curator.translating.work import Translate
@@ -198,8 +198,9 @@ def create_app(
         catalog,
         partial(curate_work, curator),
         translate=translate,
-        translate_names=TranslateNames(curator),
+        translate_names=NamesTranslator(curator),
         connected=curator.connected,
+        answers=curator.answers,
         at_once=curator.at_once,
         on_changed=follow_edit,
         on_state=lambda: translating.notice(),

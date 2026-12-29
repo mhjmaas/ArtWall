@@ -9,6 +9,9 @@ const UNITS: Record<RoughTime["unit"], Forms> = {
 };
 
 export function about(seconds: number): string {
+  if (seconds < 60) {
+    return "minder dan een minuut";
+  }
   const { count, unit } = roughTime(seconds);
   return count === 1
     ? "ongeveer een minuut"

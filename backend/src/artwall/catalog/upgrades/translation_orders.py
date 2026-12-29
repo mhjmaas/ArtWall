@@ -70,13 +70,14 @@ def let_the_curator_translate(connection: sqlite3.Connection) -> None:
 
 
 _NAMES = """
-CREATE TABLE only_fetched (language TEXT PRIMARY KEY) WITHOUT ROWID;
-INSERT INTO only_fetched SELECT language FROM translation_orders;
+CREATE TABLE languages_only_fetched (language TEXT PRIMARY KEY) WITHOUT ROWID;
+INSERT INTO languages_only_fetched SELECT language FROM translation_orders;
 CREATE TABLE names_to_translate (
     language TEXT NOT NULL, source TEXT NOT NULL, list_name TEXT NOT NULL,
-    name TEXT NOT NULL, added INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+    entry_id INTEGER NOT NULL, name_key TEXT NOT NULL, added INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0, is_done INTEGER NOT NULL DEFAULT 0,
     busy INTEGER NOT NULL DEFAULT 0, put_off INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (language, source, list_name, name)
+    PRIMARY KEY (language, source, list_name, entry_id, name_key)
 ) WITHOUT ROWID;
 ALTER TABLE translation_queue ADD COLUMN put_off INTEGER NOT NULL DEFAULT 0;
 DROP INDEX translation_queue_curator;

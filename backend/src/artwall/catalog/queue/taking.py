@@ -51,10 +51,9 @@ def take(
         found = next_names(connection, fetching)
         if found is None:
             break
-        (place, added), names = found
         # At once, so that the next task gets others.
-        mark_names_busy(connection, names)
-        waiting.append(((place, added, True, 0), names))
+        mark_names_busy(connection, found.names)
+        waiting.append(found)
     waiting.sort(key=lambda one: one[0])
     taken = [one for _, one in waiting[:most]]
     for _, one in waiting[most:]:

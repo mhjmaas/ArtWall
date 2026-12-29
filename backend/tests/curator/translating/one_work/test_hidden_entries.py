@@ -11,6 +11,7 @@ from pydantic_ai.models import Model
 
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.texts import Text
+from artwall.catalog.translating.names import ListedKey
 from artwall.curator.translating.names import Names, names_task
 from support.artist_names import catalog_of
 from support.client import rescan
@@ -97,9 +98,10 @@ def test_an_entry_that_only_hidden_works_have_meanwhile(
     speak(harvest, "nl")
     with catalog_of(harvest) as connection:
         ids = [
-            entry_id
-            for (entry_id,) in connection.execute(
-                "SELECT entry_id FROM entry_texts WHERE text IN (?, ?)",
+            ListedKey(list_name, entry_id)
+            for list_name, entry_id in connection.execute(
+                "SELECT list_name, id FROM entry_texts JOIN list_entries"
+                " ON id = entry_id WHERE text IN (?, ?)",
                 ("Our secret", "corn cart"),
             )
         ]
