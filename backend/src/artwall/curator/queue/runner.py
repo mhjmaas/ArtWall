@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
@@ -18,33 +17,25 @@ from typing import Any
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.filters.active import ActiveFilters
-from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.catalog.queue.selection import Selection
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import NotArtError
 from artwall.catalog.store import Catalog
-from artwall.core.codes import told
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.status_feed import Status, StatusFeed
-from artwall.curator.curating.work import NOT_THERE, WorkResult
 from artwall.curator.exceptions import (
     AlreadyCuratingError,
     NoArtworkError,
     NoModelError,
 )
-from artwall.curator.queue.model_wait import ModelWait
-from artwall.curator.queue.pace import Pace
-from artwall.curator.queue.status import GAVE_UP, Finished, queue_status
-from artwall.curator.queue.wikiart_wait import WikiArtWait
-from artwall.curator.queue.works import Busy, Ended, Works
-from artwall.curator.steps import Step
+from artwall.curator.queue.curating import Curate, CuratingWorks
+from artwall.curator.queue.now import Now
+from artwall.curator.queue.status import queue_status
+from artwall.curator.queue.works import Busy
 from artwall.curator.wikiart_hour import WikiArtHour
-from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 logger = logging.getLogger(__name__)
-
-Curate = Callable[[Queued, OnStep, OnDoing], Awaitable[WorkResult]]
 
 # How long it waits for a model that did not answer, before it tries again.
 RETRY_SECONDS = 60.0
@@ -52,7 +43,6 @@ RETRY_SECONDS = 60.0
 FOLLOW_SECONDS = 5.0
 # How often it looks for what nobody tells it, such as a model that was connected.
 LOOK_SECONDS = 5.0
-FINISHED_SHOWN = 4
 
 
 class CuratorQueue:
@@ -73,7 +63,13 @@ class CuratorQueue:
     ) -> None:
         self._catalog = catalog
         self._queue = catalog.queue
-        self._curate = curate
+        self._curating = CuratingWorks(
+            catalog,
+            curate,
+            on_step=self._send,
+            on_saved=self._changed_catalog,
+            on_free=self._work_is_done,
+        )
         self._connected = connected
         self._at_once = at_once
         self._on_changed = on_changed
@@ -93,14 +89,7 @@ class CuratorQueue:
 
     def _begin_as_new(self) -> None:
         """Know nothing of any work, as when Artwall starts."""
-        self._wikiart_wait = WikiArtWait(self._wikiart)
-        self._model_wait = ModelWait(self._retry_seconds)
-        self._works = Works()
-        self._busy: dict[str, Busy] = {}
-        self._finished: deque[Finished] = deque(maxlen=FINISHED_SHOWN)
-        # The language that the titles of those above are in.
-        self._language: str | None = None
-        self._pace = Pace()
+        self._now = Now(self._wikiart, self._retry_seconds)
 
     async def start(self) -> None:
         """Go on with the queue as it was stored. Nothing is busy after a restart."""
@@ -141,9 +130,9 @@ class CuratorQueue:
         await self._need_model()
         if record.id in await self._busy_ids():
             raise AlreadyCuratingError(record.id)
-        self._wikiart_wait.remove(frozenset({record.id}))
+        self._now.wikiart_wait.remove(frozenset({record.id}))
         await run_in_threadpool(self._queue.add, [record.id], "first")
-        work = self._works.new(record.id, waiting=True)
+        work = self._now.works.new(record.id, waiting=True)
         await self._changed()
         return work.status()
 
@@ -174,7 +163,7 @@ class CuratorQueue:
         """The IDs that the busy works have now, after a scan renamed any."""
 
         def current() -> set[str]:
-            found = (self._catalog.find(busy) for busy in tuple(self._busy))
+            found = (self._catalog.find(busy) for busy in tuple(self._now.busy))
             return {record.id for record in found if record is not None}
 
         return await run_in_threadpool(current)
@@ -191,7 +180,7 @@ class CuratorQueue:
 
     async def try_again(self) -> dict[str, Any]:
         """Try the model again now, rather than in a minute."""
-        self._model_wait.try_now()
+        self._now.model_wait.try_now()
         return await self._refreshed()
 
     async def current(self) -> dict[str, Any]:
@@ -204,18 +193,18 @@ class CuratorQueue:
         return queue_status(
             self._progress,
             has_model=self._has_model,
-            lost=self._model_wait.lost,
-            busy=list(self._busy.values()),
-            finished=list(self._finished),
-            seconds_a_work=self._pace.seconds_a_work(),
-            retry_in=self._model_wait.seconds_left(),
-            wikiart=self._wikiart_wait.status(),
+            lost=self._now.model_wait.lost,
+            busy=list(self._now.busy.values()),
+            finished=list(self._now.finished),
+            seconds_a_work=self._now.pace.seconds_a_work(),
+            retry_in=self._now.model_wait.seconds_left(),
+            wikiart=self._now.wikiart_wait.status(),
             web_spent_until=self._web_spent_until,
         )
 
     def works(self) -> dict[str, Any]:
         """Tell how the Curator does with each work that it curates, or did lately."""
-        return self._works.status()
+        return self._now.works.status()
 
     def subscribe(self) -> tuple[asyncio.Queue[Status], Callable[[], None]]:
         """Follow the status from now on, until the callback is called."""
@@ -265,32 +254,17 @@ class CuratorQueue:
 
     async def _refresh(self) -> None:
         def read() -> tuple[QueueProgress, bool]:
-            self._follow_language()
-            self._wikiart_wait.follow()
+            self._now.follow_language(self._catalog)
+            self._now.wikiart_wait.follow()
             self._web_spent_until = self._read_web_spent_until()
-            if waiting := self._wikiart_wait.works:
+            if waiting := self._now.wikiart_wait.works:
                 # Such as those that a user checked meanwhile.
                 gone = waiting - self._queue.still_waiting(waiting)
-                self._wikiart_wait.remove(gone)
+                self._now.wikiart_wait.remove(gone)
             return self._queue.progress(), self._connected()
 
         self._progress, self._has_model = await run_in_threadpool(read)
         self._send()
-
-    def _follow_language(self) -> None:
-        """Tell of the works by the titles and names that show, once Artwall is in
-        another language."""
-        before, self._language = self._language, self._catalog.lists.language()
-        if before in (None, self._language):
-            return
-        for busy in tuple(self._busy.values()):
-            if record := self._catalog.find(busy.artwork_id):
-                busy.title, busy.artist = record.title, record.artist
-                busy.title_language = record.title_language
-        for place, one in enumerate(tuple(self._finished)):
-            now = one.with_texts_of(self._catalog.find(one.record.id))
-            if place < len(self._finished) and self._finished[place] is one:
-                self._finished[place] = now
 
     async def _run(self) -> None:
         while True:
@@ -299,7 +273,7 @@ class CuratorQueue:
             except Exception:  # The catalog may be busy or gone; it tries again.
                 logger.exception("The Curator’s queue could not go on")
             look = LOOK_SECONDS
-            retry_in = self._model_wait.seconds_left()
+            retry_in = self._now.model_wait.seconds_left()
             if retry_in is not None:
                 look = min(look, retry_in)
             try:
@@ -310,7 +284,7 @@ class CuratorQueue:
 
     def _may_start(self) -> bool:
         """Tell whether works may start, as was known last."""
-        paused = self._progress.paused or self._model_wait.waits()
+        paused = self._progress.paused or self._now.model_wait.waits()
         return self._has_model and not paused
 
     async def _fill(self) -> None:
@@ -319,15 +293,15 @@ class CuratorQueue:
         if not self._may_start():
             return
         # Before any work starts. A user can pause the queue meanwhile.
-        if await self._wikiart_wait.try_again():
+        if await self._now.wikiart_wait.try_again():
             await self._refresh()
             if not self._may_start():
                 return
-        free = max(1, await run_in_threadpool(self._at_once)) - len(self._busy)
-        if free <= 0 or self._progress.waiting <= len(self._busy):
+        free = max(1, await run_in_threadpool(self._at_once)) - len(self._now.busy)
+        if free <= 0 or self._progress.waiting <= len(self._now.busy):
             return
         taken = await run_in_threadpool(
-            self._queue.take, free, self._wikiart_wait.works
+            self._queue.take, free, self._now.wikiart_wait.works
         )
         records = await run_in_threadpool(
             lambda: [self._catalog.find(work.artwork_id) for work in taken]
@@ -337,76 +311,21 @@ class CuratorQueue:
             if record is None:
                 self._spawn(run_in_threadpool(self._queue.leave, work.artwork_id))
                 continue
-            busy = self._busy[work.artwork_id] = Busy(
+            busy = self._now.busy[work.artwork_id] = Busy(
                 work.artwork_id, record.title, record.title_language, record.artist
             )
-            self._pace.start(work.artwork_id)
-            self._spawn(self._curate_one(work, busy))
+            self._now.pace.start(work.artwork_id)
+            self._spawn(self._curating.curate(self._now, work, busy))
         self._send()
 
-    async def _curate_one(self, work: Queued, busy: Busy) -> None:
-        label = self._works.new(work.artwork_id, waiting=False)
-
-        def stepped(step: Step) -> None:
-            busy.steps.append(step)
-            label.steps.append(step.told)
-            self._send()
-
-        def does(doing: Doing | None) -> None:
-            busy.doing = doing
-            self._send()
-
-        try:
-            try:
-                result = await self._curate(work, stepped, does)
-            except Exception:  # A model and sources fail in many ways.
-                logger.exception("Curating an artwork failed")
-                result = WorkResult("failed", told("went-wrong"), "error")
-            label.ended, label.waiting = await self._settle(work, busy, result)
-        finally:
-            label.running = False
-            self._busy.pop(work.artwork_id, None)
-            self._pace.stop(work.artwork_id)
-            self._wanted.set()
-            self._send()
-
-    async def _settle(
-        self, work: Queued, busy: Busy, result: WorkResult
-    ) -> tuple[Ended, bool]:
-        """Keep what came of a work. Return how it ended for its label, and whether
-        it waits in the queue again."""
-        artwork_id = work.artwork_id
-        if result.result == "lost":
-            self._model_wait.no_answer()
-            self._pace.forget()
-        else:
-            self._model_wait.answered(busy.started)
-        failed: Ended = {"result": "failed", "message": result.message}
-        if result.result == "waits":
-            self._wikiart_wait.add(artwork_id)
-        else:
-            self._wikiart_wait.remove(frozenset({artwork_id}))
-        if result.result in ("lost", "no-model", "waits"):
-            await run_in_threadpool(self._queue.release, artwork_id)
-            return failed, True
-        record = await run_in_threadpool(self._catalog.find, artwork_id)
-        if record is None or result.result == "gone":
-            await run_in_threadpool(self._queue.leave, artwork_id)
-            message = NOT_THERE if record is None else result.message
-            return {"result": "failed", "message": message}, False
-        reason = None
-        if result.result == "failed":
-            reason = GAVE_UP[result.failure or "error"]
-            if not await run_in_threadpool(self._queue.failed, artwork_id, reason):
-                message = told("tries-again", why=result.message)
-                return {"result": "failed", "message": message}, True
-            result = WorkResult("unable-to-match", told("no-match-found"))
-            record = await run_in_threadpool(self._catalog.find, artwork_id)
-        self._pace.count(artwork_id)
-        if record is not None:
-            self._finished.appendleft(Finished(record, reason))
+    def _changed_catalog(self) -> None:
+        """Let open walls follow what was saved."""
         self._publishing.ask()
-        return {"result": result.result, "message": result.message}, False
+
+    def _work_is_done(self) -> None:
+        """Take the next work, now that there is room for one."""
+        self._wanted.set()
+        self._send()
 
     async def _publish(self) -> None:
         await run_in_threadpool(self._catalog.publish)

@@ -1,0 +1,106 @@
+"""Curating one work of the Curator's queue, and keeping what came of it."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+
+from fastapi.concurrency import run_in_threadpool
+
+from artwall.catalog.queue.entries import Queued
+from artwall.catalog.store import Catalog
+from artwall.core.codes import told
+from artwall.curator.curating.work import NOT_THERE, WorkResult
+from artwall.curator.queue.now import Now
+from artwall.curator.queue.status import GAVE_UP, Finished
+from artwall.curator.queue.works import Busy, Ended
+from artwall.curator.steps import Step
+from artwall.curator.workbench import Doing, OnDoing, OnStep
+
+logger = logging.getLogger(__name__)
+
+Curate = Callable[[Queued, OnStep, OnDoing], Awaitable[WorkResult]]
+
+
+class CuratingWorks:
+    """Curates the works that the queue took."""
+
+    def __init__(
+        self,
+        catalog: Catalog,
+        curate: Curate,
+        *,
+        on_step: Callable[[], None],
+        on_saved: Callable[[], None],
+        on_free: Callable[[], None],
+    ) -> None:
+        self._catalog = catalog
+        self._queue = catalog.queue
+        self._curate = curate
+        self._on_step = on_step
+        self._on_saved = on_saved
+        self._on_free = on_free
+
+    async def curate(self, now: Now, work: Queued, busy: Busy) -> None:
+        """Curate a work that is busy, and keep what came of it."""
+        label = now.works.new(work.artwork_id, waiting=False)
+
+        def stepped(step: Step) -> None:
+            busy.steps.append(step)
+            label.steps.append(step.told)
+            self._on_step()
+
+        def does(doing: Doing | None) -> None:
+            busy.doing = doing
+            self._on_step()
+
+        try:
+            try:
+                result = await self._curate(work, stepped, does)
+            except Exception:  # A model and sources fail in many ways.
+                logger.exception("Curating an artwork failed")
+                result = WorkResult("failed", told("went-wrong"), "error")
+            label.ended, label.waiting = await self._settle(now, work, busy, result)
+        finally:
+            label.running = False
+            now.busy.pop(work.artwork_id, None)
+            now.pace.stop(work.artwork_id)
+            self._on_free()
+
+    async def _settle(
+        self, now: Now, work: Queued, busy: Busy, result: WorkResult
+    ) -> tuple[Ended, bool]:
+        """Keep what came of a work. Return how it ended for its label, and whether
+        it waits in the queue again."""
+        artwork_id = work.artwork_id
+        if result.result == "lost":
+            now.model_wait.no_answer()
+            now.pace.forget()
+        else:
+            now.model_wait.answered(busy.started)
+        failed: Ended = {"result": "failed", "message": result.message}
+        if result.result == "waits":
+            now.wikiart_wait.add(artwork_id)
+        else:
+            now.wikiart_wait.remove(frozenset({artwork_id}))
+        if result.result in ("lost", "no-model", "waits"):
+            await run_in_threadpool(self._queue.release, artwork_id)
+            return failed, True
+        record = await run_in_threadpool(self._catalog.find, artwork_id)
+        if record is None or result.result == "gone":
+            await run_in_threadpool(self._queue.leave, artwork_id)
+            message = NOT_THERE if record is None else result.message
+            return {"result": "failed", "message": message}, False
+        reason = None
+        if result.result == "failed":
+            reason = GAVE_UP[result.failure or "error"]
+            if not await run_in_threadpool(self._queue.failed, artwork_id, reason):
+                message = told("tries-again", why=result.message)
+                return {"result": "failed", "message": message}, True
+            result = WorkResult("unable-to-match", told("no-match-found"))
+            record = await run_in_threadpool(self._catalog.find, artwork_id)
+        now.pace.count(artwork_id)
+        if record is not None:
+            now.finished.appendleft(Finished(record, reason))
+        self._on_saved()
+        return {"result": result.result, "message": result.message}, False
