@@ -29,6 +29,16 @@ from artwall.catalog.lists.texts import read_texts as read_entry_texts
 from artwall.catalog.texts.language import shown_language
 from artwall.catalog.texts.works import read_texts, titles_to_show, update_texts
 
+_BY_NUMBER = (
+    "artwork_entries",
+    "artwork_texts",
+    "translation_queue",
+    "names_asked",
+    "names_unanswered",
+)
+"""The tables with what is kept about a work by its number. A new work can get the
+number of one that is gone."""
+
 
 def wall_records(
     connection: sqlite3.Connection, rows: Sequence[sqlite3.Row]
@@ -118,7 +128,7 @@ def delete_works(
     number. Its files and what else has its Artwork ID are up to the caller."""
     which = "" if artwork_id is None else " WHERE id = ?"
     values = () if artwork_id is None else (artwork_id,)
-    for kept in ("artwork_entries", "artwork_texts"):
+    for kept in _BY_NUMBER:
         connection.execute(
             f"DELETE FROM {kept} WHERE work IN (SELECT number FROM {table}{which})",
             values,

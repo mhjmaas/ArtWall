@@ -38,7 +38,6 @@ def test_it_is_english_until_somebody_chooses(
             {"code": "en", "name": "English"},
             {"code": "nl", "name": "Nederlands"},
         ],
-        "works_lacking": 0,
         "is_chosen": False,
         "because_of_home_assistant": None,
     }

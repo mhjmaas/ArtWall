@@ -37,6 +37,17 @@ class CalledElsewhere:
     """The pictures confirmed that match."""
 
     @property
+    def pages_read(self) -> tuple[str, ...]:
+        """The pages of which all titles are known by now, which nobody has to ask for
+        again: those of sources that tell them by language, and that of the match when
+        Wikidata told what it knows of it."""
+        in_languages = [one for one in self.results if one.result.titles]
+        if any(one.source.id == WIKIDATA_ID for one in in_languages):
+            in_languages = [*self.results[:1], *in_languages]
+        links = (one.result.link for one in in_languages)
+        return tuple(dict.fromkeys(filter(None, links)))
+
+    @property
     def artists(self) -> tuple[ToldArtist, ...]:
         """What those other than the match tell about the artist."""
         told = (

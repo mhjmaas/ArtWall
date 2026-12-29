@@ -64,7 +64,9 @@ def empty_database(data_dir: Path, db_path: Path) -> None:
             ).fetchall()
             create_tables(
                 connection,
-                first=" ".join(f'DROP TABLE "{table["name"]}";' for table in tables),
+                # No work is left from before a switch of the language.
+                first="UPDATE shown_language SET switched = 0; "
+                + " ".join(f'DROP TABLE "{table["name"]}";' for table in tables),
             )
             advance_snapshot(connection)
     except (OSError, sqlite3.Error) as error:

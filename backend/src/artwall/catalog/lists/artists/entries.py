@@ -179,5 +179,5 @@ def forget_unused_artists(
         )
     ]
     connection.executemany("DELETE FROM list_entries WHERE id = ?", gone)
-    for table in ("entry_texts", "earlier_names"):
+    for table in ("entry_texts", "earlier_names", "artists_asked"):
         connection.executemany(f"DELETE FROM {table} WHERE entry_id = ?", gone)

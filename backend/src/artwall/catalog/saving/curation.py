@@ -84,6 +84,7 @@ class Curation:
     artist: ToldArtist | None = None
     # The title and the artist's name in the languages for which the match has none.
     settled: Settled = field(default_factory=Settled)
+    pages_read: tuple[str, ...] = ()  # In every language that they have.
     # New entries for the lists.
     suggestions: tuple[Suggested, ...] = ()
     # What Artwall tells below the notes.

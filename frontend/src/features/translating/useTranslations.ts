@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { followEvents } from "@/lib/followEvents";
+import type { Language } from "@/lib/language/language";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
+import {
+  isTranslations,
+  orderTranslations,
+  stopTranslations,
+  TRANSLATIONS_EVENTS,
+  type Translations,
+} from "./api";
+import { messages } from "./messages";
+
+interface TranslationsState {
+  /** Null until it has been told. */
+  status: Translations | null;
+  /** Why the last request failed, in words. */
+  problem: string | null;
+  /** A request is on its way. */
+  asking: boolean;
+  /** Tells whether it runs now. */
+  order: (language: Language) => Promise<boolean>;
+  /** Tells whether it still runs. */
+  stop: () => Promise<boolean>;
+}
+
+/** Follow what the works lack and how far the orders are, and order or stop that. */
+export function useTranslations(): TranslationsState {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const [status, setStatus] = useState<Translations | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState<{
+    failed: "notStarted" | "notStopped";
+    reason: Error;
+  } | null>(null);
+
+  useEffect(
+    () =>
+      followEvents(TRANSLATIONS_EVENTS, (told) => {
+        if (isTranslations(told)) {
+          setStatus(told);
+        }
+      }),
+    [],
+  );
+
+  /** Return whether anything runs after a request, or as before when it failed. */
+  const ask = async (
+    request: () => Promise<Translations>,
+    failed: "notStarted" | "notStopped",
+  ): Promise<boolean> => {
+    setAsking(true);
+    setProblem(null);
+    try {
+      // The events tell the same, and may already tell what came after this answer.
+      return (await request()).orders.length > 0;
+    } catch (reason: unknown) {
+      setProblem({ failed, reason: asError(reason) });
+      return failed === "notStopped";
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return {
+    status,
+    problem: problem && words[problem.failed](reasonOf(problem.reason, shared)),
+    asking,
+    order: (language) => ask(() => orderTranslations(language), "notStarted"),
+    stop: () => ask(stopTranslations, "notStopped"),
+  };
+}

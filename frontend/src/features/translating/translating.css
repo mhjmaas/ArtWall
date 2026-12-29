@@ -1,0 +1,35 @@
+/* What works from before a switch lack, below the choice of the language in Settings. */
+
+@layer components {
+  .translations {
+    margin-top: 22px;
+    padding: 14px 14px 10px;
+    background: var(--color-note);
+    outline: none;
+  }
+
+  .translations section + section {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .translations p {
+    max-width: 65ch;
+    margin: 0 0 6px;
+    font-variant-numeric: tabular-nums;
+    text-wrap: pretty;
+  }
+
+  .translations-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+    min-height: 46px;
+  }
+
+  .translations-actions:has(.button) {
+    margin-top: 10px;
+  }
+}

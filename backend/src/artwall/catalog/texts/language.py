@@ -20,3 +20,17 @@ def shown_language(connection: sqlite3.Connection) -> str:
 def set_shown_language(connection: sqlite3.Connection, language: str) -> None:
     """Change only what the catalog says about it. The names are up to the caller."""
     connection.execute("UPDATE shown_language SET language = ?", (language,))
+
+
+def note_switch(connection: sqlite3.Connection) -> None:
+    """Keep that there are works from before a switch, which can lack something
+    since."""
+    connection.execute("UPDATE shown_language SET switched = 1")
+
+
+def has_switched(connection: sqlite3.Connection) -> bool:
+    """Tell whether anybody ever switched the language of works that were there. Who
+    started in a language and stays in it sees works that lack a text in it too, but did
+    not lose any."""
+    row = connection.execute("SELECT switched FROM shown_language").fetchone()
+    return bool(row["switched"])

@@ -253,6 +253,7 @@ def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
     connection.execute("DELETE FROM kept_apart WHERE :old IN (older, younger)", both)
     connection.execute("DELETE FROM list_entries WHERE id = ?", (old,))
     connection.execute("DELETE FROM entry_texts WHERE entry_id = ?", (old,))
+    connection.execute("DELETE FROM artists_asked WHERE entry_id = ?", (old,))
 
 
 def forget_unlisted(connection: sqlite3.Connection) -> None:

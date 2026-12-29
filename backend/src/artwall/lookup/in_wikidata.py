@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin
-from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.client import BeforeAsking, SourceClient
 from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.asking.pace import Priority
 from artwall.lookup.by_artist.wikidata import artists_called, page_of_works
@@ -33,13 +33,20 @@ async def work_in_wikidata(
 
 
 async def artist_in_wikidata(
-    wikidata: Source, name: str, language: str, courtesy: Courtesy, priority: Priority
+    wikidata: Source,
+    name: str,
+    language: str,
+    courtesy: Courtesy,
+    priority: Priority,
+    before_asking: BeforeAsking | None = None,
 ) -> ToldArtist | None:
     """Return what Wikidata tells about the artist with this very name, or None unless
     exactly one with works of art there has it. Raises SourceError."""
     sites = courtesy.wikidata
     api = f"{sites.wikidata}/w/api.php"
-    async with SourceClient(wikidata, courtesy, priority=priority) as client:
+    async with SourceClient(
+        wikidata, courtesy, priority=priority, before_asking=before_asking
+    ) as client:
         found: list[str] = []
         called = await artists_called(client, api, name, language)
         for artist_id in dict.fromkeys(one for one, _ in called):

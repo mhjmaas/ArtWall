@@ -17,6 +17,7 @@ from artwall.art_root.scanner import scan_art_root
 from artwall.artworks.record import make_artwork_id
 from artwall.core.config import Settings
 from support.client import wait_for_art as wait_for_snapshot
+from support.client import wait_for_initial_scan
 from support.files import make_image
 
 
@@ -45,6 +46,8 @@ def test_mid_scan_change_never_publishes_a_partial_snapshot(
     try:
         with TestClient(app) as client:
             wait_for_snapshot(client, lambda payload: payload["total"] == 1)
+            # Until the first scan is done, a request for another one joins it.
+            wait_for_initial_scan(client)
             block_armed.set()
             app.state.scan_manager.request_execution("manual")
             assert second_started.wait(2)

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -46,6 +46,8 @@ BUSY_STATUSES = (429, 503)
 JSON_TYPE = "application/json"
 HTML_TYPE = "text/html"
 
+BeforeAsking = Callable[[], Awaitable[None]]
+
 _log = logging.getLogger(__name__)
 # These log whole addresses and headers, where the key and the contact may be.
 for _name in ("httpx", "httpcore"):
@@ -62,6 +64,8 @@ class SourceClient:
     A request by hand hears at once that a source is busy. The Curator waits, but not
     for a website, because the web has others.
     A fresh client asks the source again, and keeps what it answers.
+    Before_asking runs when a request has its turn, just before it is sent, and what it
+    raises stops that.
     """
 
     def __init__(
@@ -71,11 +75,13 @@ class SourceClient:
         *,
         priority: Priority = Priority.BY_HAND,
         fresh: bool = False,
+        before_asking: BeforeAsking | None = None,
     ) -> None:
         self._source = source
         self._courtesy = courtesy
         self._priority = priority
         self._fresh = fresh
+        self._before_asking = before_asking
         self._key = StoredKey(source.key)
         self._home = courtesy.home(source)
         self._waits = priority is Priority.CURATOR and not is_website(source.id)
@@ -198,6 +204,8 @@ class SourceClient:
         while True:
             try:
                 async with pacer.turn(self._priority, waits=self._waits):
+                    if self._before_asking is not None:
+                        await self._before_asking()
                     await self._count(label)
                     answer = await self._ask(url, label, media_type, max_bytes)
             except BusyError as busy:

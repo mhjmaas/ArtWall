@@ -61,6 +61,7 @@ from artwall.catalog.snapshot import (
     snapshot_version,
 )
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.translating.store import TranslationStore
 from artwall.catalog.typed_artists import TypedArtists
 from artwall.catalog.wall.grouped import GroupedWalls
 from artwall.catalog.wall.grouping import REPEATING, Grouping
@@ -120,6 +121,7 @@ class Catalog:
         self.typed_artists = TypedArtists(data_dir)
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
+        self.translations = TranslationStore(data_dir)
         self._sections = SnapshotCache(folder_sections)
         self._grouped = GroupedWalls(self.saved_searches)
         self._filter_options = FilterOptionsReader(self.saved_searches)

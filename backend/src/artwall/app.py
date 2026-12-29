@@ -25,6 +25,7 @@ from artwall.catalog.store import Catalog
 from artwall.catalog.texts.language_store import CatalogLanguage
 from artwall.catalog.trial_folders import FOLDER, remove_left_copies
 from artwall.core.background_task import BackgroundTask
+from artwall.core.closing import close_each
 from artwall.core.config import Settings
 from artwall.core.form_input import tell_wrong_request
 from artwall.core.server_log import show_server_log
@@ -44,6 +45,9 @@ from artwall.curator.router import (
     create_curator_log_router,
     create_curator_model_router,
 )
+from artwall.curator.translating.fetching import Fetching
+from artwall.curator.translating.router import create_translating_router
+from artwall.curator.translating.runner import TranslationOrders
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
 from artwall.deleting.router import create_deleting_router
@@ -118,6 +122,7 @@ def create_app(
         thumbnails.files.request_cleanup()
         filter_options_task.request()
         queue.notice()
+        translating.notice()
         print_maker.request()
 
     setup = SetupStore(settings.data_dir)
@@ -138,6 +143,7 @@ def create_app(
         scan_manager.announce_edit()
         filter_options_task.request()
         queue.notice()
+        translating.notice()
 
     def follow_art() -> None:
         """Follow an edit after which other works hang, or are known."""
@@ -191,6 +197,12 @@ def create_app(
         on_changed=follow_edit,
         wikiart=WikiArtHour(curator.library),
         web_spent_until=web.spent_until,
+    )
+
+    translating = TranslationOrders(
+        catalog,
+        Fetching(catalog.translations, sources, courtesy),
+        on_changed=follow_edit,
     )
 
     def follow_added(work: ArtworkRecord) -> None:
@@ -251,18 +263,22 @@ def create_app(
         pictures_to_add.start()
         print_maker.start()
         await queue.start()
+        await translating.start()
         try:
             yield
         finally:
-            await household.close()
-            await proposing.close()
-            await queue.close()
-            recognizer.close()
-            print_maker.close()
-            pictures_to_add.close()
-            scan_manager.close()
-            filter_options_task.close()
-            thumbnails.files.close()
+            await close_each(
+                household.close,
+                proposing.close,
+                translating.close,
+                queue.close,
+                recognizer.close,
+                print_maker.close,
+                pictures_to_add.close,
+                scan_manager.close,
+                filter_options_task.close,
+                thumbnails.files.close,
+            )
 
     app = FastAPI(title="Artwall", lifespan=lifespan)
     app.add_exception_handler(RequestValidationError, tell_wrong_request)
@@ -305,6 +321,7 @@ def create_app(
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
+    app.include_router(create_translating_router(translating))
     app.include_router(
         create_first_setup_router(setup, queue, catalog, language.is_chosen)
     )
@@ -318,6 +335,7 @@ def create_app(
                 catalog,
                 scan_manager,
                 queue,
+                translating,
                 proposing,
                 curator_log,
                 setup,

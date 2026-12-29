@@ -10,7 +10,7 @@ from artwall.artworks.texts import Text
 from artwall.catalog.saving.curation import Curation
 from support.edit_requests import detail, save
 from support.fake_source import Museum
-from support.language_requests import speak
+from support.language_requests import speak, works_lacking
 from support.lookup_requests import find_bedroom
 from support.pictures_to_add import mark
 from support.work_texts import give_texts, stored_texts, titled
@@ -67,11 +67,11 @@ def test_a_title_in_whose_place_a_match_has_one_comes_back_after_another(
     matched(client, 1, **{language: "Bedroom"})
     assert titled(client) == {language: "Bedroom"}
     assert stored_texts(client, "file-title") == {language: of_file}
-    before = client.get("/api/language").json()["works_lacking"]
+    before = works_lacking(client)
     speak(client, "nl")
     assert detail(client)["title"] == "Bedroom"
     speak(client, "en")
-    assert client.get("/api/language").json()["works_lacking"] == before
+    assert works_lacking(client) == before
 
     matched(client, 2, nl="Slaapkamer")
 

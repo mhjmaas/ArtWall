@@ -1,0 +1,43 @@
+"""Who is offered translations after an update."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+
+import pytest
+from fastapi.testclient import TestClient
+
+from artwall.app import create_app
+from artwall.core.config import Settings
+from support.language_requests import speak
+from support.recorded_catalog import put_back, recorded
+
+
+@pytest.mark.parametrize("structure", [one for one in recorded() if one < 25])
+def test_an_older_artwall_offers_nothing_until_somebody_switches(
+    recorded_settings: Settings, structure: int
+) -> None:
+    """Its texts are in English, or in a language that nobody kept."""
+    put_back(structure, recorded_settings.data_dir)
+
+    with TestClient(create_app(recorded_settings)) as client:
+        assert not client.get("/api/translations").json()["is_offered"]
+        speak(client, "nl")
+        assert client.get("/api/translations").json()["is_offered"]
+
+
+def test_one_that_was_in_another_language_was_switched_to_it(
+    recorded_settings: Settings,
+) -> None:
+    """No release spoke another language yet, but a version in between did."""
+    data_dir = recorded_settings.data_dir
+    put_back(24, data_dir)
+    with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        connection.execute("UPDATE shown_language SET language = 'nl'")
+        connection.commit()
+    (data_dir / "language.json").write_text('{"language": "nl"}', encoding="utf-8")
+
+    with TestClient(create_app(recorded_settings)) as client:
+        told = client.get("/api/translations").json()
+        assert (told["language"], told["is_offered"]) == ("nl", True)

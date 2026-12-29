@@ -10,7 +10,7 @@ from PIL import Image
 from support.client import ClientFactory
 from support.edit_requests import detail
 from support.files import make_image
-from support.language_requests import language, speak
+from support.language_requests import speak, works_lacking
 from support.pictures_to_add import mark
 from support.sidecars import DUTCH, HARBOR, called, write_sidecar
 from support.work_texts import described, titled
@@ -35,7 +35,7 @@ def test_a_sidecar_tells_the_language_of_all_its_texts(
             for part in ("title", "description"):
                 assert work["texts"][part]["language"] == "nl"
                 assert work["texts"][part]["missing"] is (chosen == "en")
-        assert language(client)["works_lacking"] == 0
+        assert works_lacking(client) == 0
         for name in ("Jeroen van Aken", "schepen", "Zeegezichten"):
             assert called(client, name) == {"nl": name}
 

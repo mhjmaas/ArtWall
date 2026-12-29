@@ -35,7 +35,9 @@ from artwall.catalog.saving.edit import (
     spelled_as_listed,
 )
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.translating.asked import note_asked
 from artwall.core.codes import ToldCode
+from artwall.languages.offered import OFFERED
 
 
 def set_favorite(
@@ -165,6 +167,7 @@ def save_curation(
     if record.artist and "details" in choices.parts:
         name = _with_names_found(connection, record.id, record.artist, curation)
         record = replace(record, artist=name)
+    note_asked(connection, row["number"], curation.pages_read, OFFERED)
     if publish:
         advance_snapshot(connection)
     leave_queue(connection, record.id)

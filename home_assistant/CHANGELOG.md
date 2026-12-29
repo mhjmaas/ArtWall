@@ -14,6 +14,9 @@ Added:
 - A work that the Curator curates gets its title and the name of its artist in your language:
   from a source, from the title of your file, or translated by the Curator, and the edit form
   tells which.
+- After you switch to another language, Artwall offers to fetch the titles and artists that your
+  sources know in it, for the works that you had before. That needs no model for the Curator. The
+  offer is under "Language" in Settings, and never changes what you typed.
 - When Artwall is not in English, **Test the model** also has the Curator's model translate a
   made-up text, and shows both, so that you can tell whether it writes well. It only advises.
 - The first-time setup of a new Artwall asks for the language first. The language of Home

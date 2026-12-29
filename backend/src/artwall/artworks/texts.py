@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from artwall.artworks.origins import ARTWALL, FILE, USER, Origin
-from artwall.languages.offered import NOT_KNOWN
+from artwall.languages.offered import ENGLISH, NOT_KNOWN
 from artwall.languages.showing import language_to_show
 
 
@@ -60,14 +60,18 @@ def is_missing(texts: Texts, language: str) -> bool:
     """Tell whether something has a text, but none in this language, or only an outdated
     one. Where a user cleared it, it is not missing, and the name of a file is no text.
     Neither is an outdated one: nothing good can be made from it. So what is only there
-    in one language is never missing in it. The catalog counts works by the same rule,
-    in count_lacking."""
+    in one language is never missing in it. One whose language is not known counts as
+    English, which it nearly always was while Artwall was only in that. The catalog
+    counts works by the same rule, in translating/lacking.py."""
     own = texts.get(language)
     if own is not None and not own.outdated:
         return False
-    return any(
-        one.text and not one.from_name and not one.outdated for one in texts.values()
-    )
+    there = {
+        one
+        for one, text in texts.items()
+        if text.text and not text.from_name and not text.outdated
+    }
+    return bool(there) and not (language == ENGLISH and NOT_KNOWN in there)
 
 
 def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:

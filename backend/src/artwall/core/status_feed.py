@@ -20,6 +20,12 @@ class StatusFeed:
         self._lock = threading.Lock()
         self._subscribers: dict[asyncio.Queue[Status], asyncio.AbstractEventLoop] = {}
 
+    @property
+    def is_followed(self) -> bool:
+        """Whether anybody follows it."""
+        with self._lock:
+            return bool(self._subscribers)
+
     def subscribe(
         self, current: Status
     ) -> tuple[asyncio.Queue[Status], Callable[[], None]]:

@@ -66,6 +66,7 @@
 @import "../features/curator/trying.css";
 @import "../features/curator/curator-menu.css";
 @import "../features/curator/curate-again.css";
+@import "../features/translating/translating.css";
 @import "../features/starting-over/starting-over.css";
 
 @layer base {

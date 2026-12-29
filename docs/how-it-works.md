@@ -8,7 +8,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | --- | --- |
 | `ART_ROOT` | Your art. Scanning and editing details do not change or move it. A user can explicitly delete a whole work, including its image files and matching sidecars |
 | `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
-| `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, and what is known about missing works |
+| `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, the orders for translations, and what is known about missing works |
 | `DATA_DIR/sources.json` | The sources and their keys |
 | `DATA_DIR/web_search.json` | The settings of web search, with its key |
 | `DATA_DIR/web_searches.json` | How often the web was searched this month |
@@ -39,6 +39,22 @@ One language is for the whole Artwall (`language_choice/`). The catalog has it t
 - **The wall stays at the same work,** also when its groups hang in another order. A section goes by the ID of its entry, and not by its name.
 - **What is typed in an open form** stays, and is saved in the language that Artwall was in when the user began: the form of an artwork or of a picture to add, an entry of the lists, and the review of the Curator's lists. So it never takes the place of a text in the other language. A field that nobody typed in follows the switch.
 - **A text in another language** than the page has the `lang` of its own, by which a screen reader reads it out. That goes for titles, descriptions, the Curator's notes, styles, tags, and collections. The names of artists have none, because people are called the same in most languages.
+
+### Fetching titles and artists
+
+An order for translations gets works from before a switch what they lack in one language. Its first step needs no model: reading the names from the pages of the matches (`curator/translating/`, `lookup/linked/`). The works that wait are in the catalog (`catalog/translating/`), so an order goes on after a restart.
+
+- **Who is offered it:** whoever switched the language while there were works that an order takes, which the catalog keeps (`note_switch`). Works can lack a text in the only language that somebody ever used, such as with Dutch titles in sidecars, or when Artwall started in Dutch and a source only had an English title. Nobody lost anything then. So a switch before anything was curated or checked leads to no offer either, also not when a work that is curated after it lacks a text.
+- **Which works:** art that is Curated, Checked by you, or Unable to match. Curating gives the others the language. One query finds what they lack and what can still be asked (`lacking.py`). With 50,000 works it takes about 0.3 seconds, only when somebody looks at that part of Settings, and once for each snapshot. How far an order is needs only the works that wait, and takes 1 ms.
+- **What is asked:** links to Wikidata and Wikipedia lead to their items, for up to 50 works in a request. For Chicago, The Met, and WikiArt, Artwall first searches Wikidata for the items with their numbers, up to 50 in one search, and tells the items apart by the numbers that they have (`lookup/linked/numbers.py`). A number that two items have leads to neither. Wikidata answered such a search of 2,991 characters on 2026-12-29, and Artwall keeps to 2,500. The Rijksmuseum tells about a work in two requests: which one has the number on its page, and what it is called. Without a match, Wikidata is asked for the artist by name, and that only counts when exactly one with that name has works there. The works that can be asked for together have their turn together.
+- **At its turn** each work is looked at again, just before the request is sent, and once more while the names are saved. So one that was marked as an AI image is not asked for or changed, a name that a user typed stays, and a work with another match waits for a turn of its own.
+- **What is saved** goes by the rules of a match (`curator/translating/settling.py`): in every language that Artwall offers, only where a name is missing, outdated, or made by the Curator alone. A title that a user typed only gets others beside it when the source has that very title. One from before Artwall had languages goes on to show in English.
+- **Nothing is asked twice.** The catalog keeps which page was read for which work and language, and which artist was asked for by name. So does curating, for a match that it read in every language. Removing a work forgets this too.
+- **A source that does not answer** is asked for the same works once more, after the others. What it did answer is saved, and only the works of a request that failed wait. The second time, Artwall asks for them in halves, down to one work, as long as anything is answered (`lookup/linked/parts.py`). When a source answers nothing at all, Artwall waits 10 and then 60 seconds before it asks again, and after three times in a row it leaves the rest of that kind for later too. What had no answer by the end counts as lacking a name because of that source, and can be ordered again.
+- **Something unexpected** with a work, while its answer is read or saved, is in the log. It is tried once more, and then the work leaves the order as one that still lacks something.
+- **A busy catalog, or settings of the sources that cannot be read,** make the order wait 10 seconds, and then 60 each time. Nothing leaves it, and what could not be published then is published later. The works of a source that is switched off meanwhile wait until it is on.
+- **Requests keep the pace of the source** and wait for those of a user, as the Curator's do. WikiArt itself is not asked, so its hour stays free.
+- **Open walls follow** at most every 10 seconds, and at the end. Works are saved 50 at a time, which holds up an edit for some 10 to 20 ms.
 
 ## Scanning
 
@@ -118,7 +134,7 @@ The title, the description, and the Curator's notes of a work can have a text in
 - **Any other text from a source** has the language of the source: English from WikiArt and the American museums that Artwall brings, and that of the article from Wikipedia. What another source or a web page tells is in a language that is not known, and so is what a file tells, unless its sidecar says it.
 - **What the Curator writes** is in [the language that is chosen when its task begins](#the-language-of-the-curator). A text that clearly came in another language is kept as one in that. Once a user typed or emptied a detail in any language, the Curator changes nothing of it (`catalog/saving/texts.py`).
 - **A translation is outdated** when the text that it was made from changes, or when the work gets another match, which its title or its artist tells. What a user typed never is, and neither is what a file told. A title of a file in another language stays beside those of a match, and goes on to show where the match has none, also before one whose language is not known.
-- **A work lacks something** in a language when a detail has a text, but none there. An outdated one counts as none, there and in the others, because nothing good can be made from it. So whoever only uses one language never lacks what is outdated. Only art counts, and neither the name of a file nor what a user emptied does. `GET /api/language` tells how many works do, counted once for each snapshot.
+- **A work lacks something** in a language when a detail has a text, but none there. An outdated one counts as none, there and in the others, because nothing good can be made from it. So whoever only uses one language never lacks what is outdated. Only art counts, and neither the name of a file nor what a user emptied does. A text whose language is not known counts as English, which it nearly always is: it is from before Artwall had languages. Otherwise somebody who tried Dutch and came back would hear that all of it is not in English.
 - **They go along** with a changed file, a copy that becomes a work of its own, and a missing work.
 
 ### Searching in every language

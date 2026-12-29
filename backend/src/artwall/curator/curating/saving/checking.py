@@ -153,7 +153,9 @@ class _Checking:
         called = await settle_names(
             self.workbench, work, _given_names(given), match, curation
         )
-        curation = replace(curation, settled=called.settled)
+        curation = replace(
+            curation, settled=called.settled, pages_read=called.pages_read
+        )
         return Checked(curation, match, artist, called, self.changes)
 
     def _tell(self, *changes: str) -> None:

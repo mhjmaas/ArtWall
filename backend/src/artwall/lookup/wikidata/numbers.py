@@ -1,9 +1,9 @@
-"""Finding the item of a work in Wikidata by the number that it has at another source."""
+"""The numbers that works in Wikidata have at other sources."""
 
 from __future__ import annotations
 
 import re
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import unquote
 
 from artwall.lookup.sources.source import WikidataSites
@@ -14,6 +14,7 @@ from artwall.lookup.wikidata.asking import (
     unexpected,
     value_at,
 )
+from artwall.lookup.wikidata.items import texts_in
 
 # The page of a work at a source, and the property of Wikidata with its ID there.
 _PAGES = (
@@ -29,6 +30,9 @@ _PAGES = (
         "P6002",
     ),
 )
+
+
+PROPS = tuple(prop for _, prop in _PAGES)
 
 
 class NumberThere(NamedTuple):
@@ -48,6 +52,11 @@ def number_at_museum(link: str) -> NumberThere | None:
         if match := page.fullmatch(link):
             return NumberThere(prop, match[1])
     return None
+
+
+def numbers_of(item: dict[str, Any]) -> list[str]:
+    """Return the numbers that an item has at those sources, each as "P4610=1"."""
+    return [f"{prop}={number}" for prop in PROPS for number in texts_in(item, prop)]
 
 
 async def item_with(

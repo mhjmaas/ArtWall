@@ -13,7 +13,7 @@ from artwall.artworks.texts import Text
 from artwall.catalog.saving.curation import Curation
 from artwall.core.codes import told
 from support.edit_requests import SUNSET, detail, save
-from support.language_requests import language, speak
+from support.language_requests import speak, works_lacking
 from support.pictures_to_add import mark
 from support.work_texts import give_texts, stored_texts, titled
 
@@ -137,7 +137,7 @@ def test_a_detail_that_another_match_lacks_is_outdated_but_never_missing_by_itse
         True,
     )
     assert work["texts"]["description"]["missing"] is False
-    assert language(client)["works_lacking"] == 0
+    assert works_lacking(client) == 0
     give_texts(client, "title", en=Text("The Day Watch", OTHER))
     give_texts(
         client,
@@ -284,7 +284,7 @@ def test_it_tells_how_many_works_lack_something(client: TestClient) -> None:
         found = {}
         for one in ("en", "nl"):
             speak(client, one)
-            found[one] = language(client)["works_lacking"]
+            found[one] = works_lacking(client)
         speak(client, "en")
         return found
 

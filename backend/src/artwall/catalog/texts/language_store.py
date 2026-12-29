@@ -1,5 +1,4 @@
-"""Reading and switching the language of the catalog, in its database, and how many works
-lack a text in it."""
+"""Reading and switching the language of the catalog, in its database."""
 
 from __future__ import annotations
 
@@ -10,9 +9,12 @@ from pathlib import Path
 from artwall.catalog.lists.texts import show_texts
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot, snapshot_version
-from artwall.catalog.snapshot_cache import SnapshotCache
-from artwall.catalog.texts.language import set_shown_language, shown_language
-from artwall.catalog.texts.works import count_lacking
+from artwall.catalog.texts.language import (
+    note_switch,
+    set_shown_language,
+    shown_language,
+)
+from artwall.catalog.translating.lacking import CAN_BE_TRANSLATED
 from artwall.core.database import connect_database
 from artwall.languages.offered import ENGLISH
 
@@ -35,7 +37,6 @@ class CatalogLanguage:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
-        self._lacking = SnapshotCache(count_lacking)
 
     def shown(self) -> ShownLanguage:
         """Return the language, with the snapshot that it is of."""
@@ -45,13 +46,6 @@ class CatalogLanguage:
             return ShownLanguage(
                 snapshot_version(connection), shown_language(connection)
             )
-
-    def lacking(self) -> int:
-        """Return how many works lack a text in the language, while they have one."""
-        initialize_database(self.data_dir, self.db_path)
-        with connect_database(self.data_dir, self.db_path) as connection:
-            connection.execute("BEGIN")
-            return self._lacking.read(connection)
 
     def show_in(self, language: str, keep: Callable[[], None] = lambda: None) -> bool:
         """Show all names and texts in a language, as a new snapshot, and tell whether
@@ -66,6 +60,10 @@ class CatalogLanguage:
             if shown_language(connection) == language:
                 return False
             set_shown_language(connection, language)
+            if connection.execute(
+                f"SELECT 1 FROM artworks WHERE {CAN_BE_TRANSLATED} LIMIT 1"
+            ).fetchone():
+                note_switch(connection)
             show_texts(connection)
             advance_snapshot(connection)
             return True

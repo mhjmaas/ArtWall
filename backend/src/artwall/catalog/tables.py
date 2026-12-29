@@ -163,7 +163,10 @@ CREATE TABLE IF NOT EXISTS folder_marks (
 -- in language.json.
 CREATE TABLE IF NOT EXISTS shown_language (
     one INTEGER PRIMARY KEY CHECK (one = 1),
-    language TEXT NOT NULL
+    language TEXT NOT NULL,
+    -- It was another one once, when there were works already that an order for
+    -- translations takes. Only then are translations offered.
+    switched INTEGER NOT NULL DEFAULT 0
 );
 INSERT OR IGNORE INTO shown_language (one, language) VALUES (1, '{ENGLISH}');
 -- The styles, tags, and collections, and the artists, by a hidden ID that is never used
@@ -286,6 +289,51 @@ CREATE TABLE IF NOT EXISTS curator_run (
     paused INTEGER NOT NULL
 );
 INSERT OR IGNORE INTO curator_run (one, started, paused) VALUES (1, 0, 0);
+-- The orders for translations that are not done, one for each language, until all of
+-- their works are, or a user stops them.
+CREATE TABLE IF NOT EXISTS translation_orders (
+    language TEXT PRIMARY KEY,
+    -- When it was asked for: the lowest goes first.
+    added INTEGER NOT NULL,
+    -- How many works lacked something in the language then.
+    works INTEGER NOT NULL
+);
+-- The works of those orders that wait, by their numbers. This changes no status.
+CREATE TABLE IF NOT EXISTS translation_queue (
+    work INTEGER NOT NULL,
+    language TEXT NOT NULL,
+    -- How often a source did not answer for it in this order.
+    tries INTEGER NOT NULL DEFAULT 0,
+    -- What is asked first for it, which puts works together that are asked for together.
+    -- What it still lacks is looked up when it has its turn.
+    step INTEGER NOT NULL,
+    PRIMARY KEY (work, language)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS translation_queue_order
+    ON translation_queue (language, tries, step, work);
+-- For which language a source was asked what is on the page of a match, by the number of
+-- the work, so that it is not asked again.
+CREATE TABLE IF NOT EXISTS names_asked (
+    work INTEGER NOT NULL,
+    link TEXT NOT NULL,
+    language TEXT NOT NULL,
+    PRIMARY KEY (work, link, language)
+) WITHOUT ROWID;
+-- For which language Wikidata was asked for the name of an artist, by their entry.
+CREATE TABLE IF NOT EXISTS artists_asked (
+    entry_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL,
+    language TEXT NOT NULL,
+    PRIMARY KEY (entry_id, name_key, language)
+) WITHOUT ROWID;
+-- The works for which a source, by its name, did not answer in the latest order for a
+-- language.
+CREATE TABLE IF NOT EXISTS names_unanswered (
+    work INTEGER NOT NULL,
+    language TEXT NOT NULL,
+    source TEXT NOT NULL,
+    PRIMARY KEY (work, language)
+) WITHOUT ROWID;
 -- One row, once it is decided whether the artist, title, and year are read from the
 -- names of files: by the first scan that finds art, or by a user after it.
 CREATE TABLE IF NOT EXISTS file_names (

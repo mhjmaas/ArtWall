@@ -56,6 +56,8 @@ class CalledIn:
     lacks_name_of: str = ""
     """The artist, when nothing tells what they are called in the language."""
     without_match: bool = False
+    pages_read: tuple[str, ...] = ()
+    """The pages of which every title was read for this."""
 
     @property
     def is_open(self) -> bool:
@@ -109,6 +111,7 @@ async def settle_names(
         title,
         lacks_name_of="" if given_name else name,
         without_match=match is None,
+        pages_read=elsewhere.pages_read,
     )
 
 

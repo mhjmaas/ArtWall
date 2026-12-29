@@ -31,10 +31,6 @@ class LanguageChoice:
         """Return the language that everything shows in."""
         return self._catalog.shown().language
 
-    def lacking(self) -> int:
-        """Return how many works lack a text in this language."""
-        return self._catalog.lacking()
-
     def is_chosen(self) -> bool:
         """Tell whether there is a choice already."""
         return self._store.is_chosen()

@@ -35,7 +35,7 @@ def own_details(item: dict[str, Any], sites: WikidataSites) -> dict[str, Any]:
         "picture": [
             f"{sites.commons}/wiki/Special:FilePath/{quote(file, safe='')}"
             f"?width={PICTURE_WIDTH}"
-            for file in _texts(item, IMAGE)[:1]
+            for file in texts_in(item, IMAGE)[:1]
         ],
         "link": f"{sites.wikidata}/wiki/{quote(str(item.get('id')), safe='')}",
     }
@@ -62,7 +62,8 @@ def referred_ids(item: dict[str, Any], prop: str) -> list[str]:
     ]
 
 
-def _texts(item: dict[str, Any], prop: str) -> list[str]:
+def texts_in(item: dict[str, Any], prop: str) -> list[str]:
+    """Return the texts among an item's statements about a property."""
     return [value for value in _values(item, prop) if isinstance(value, str)]
 
 

@@ -21,22 +21,6 @@ WorkTexts = Mapping[StoredPart, Texts]
 _COLUMNS = "work, part, language, text, origin, made_from, outdated, kept, from_name"
 _INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
-# By the same rule as is_missing: a text that is no name of a file and not outdated, while
-# there is none in the language that is not outdated. One that was cleared there counts.
-_LACKING = """
-SELECT count(*) FROM artworks WHERE kind = 'art' AND EXISTS (
-    SELECT 1 FROM artwork_texts AS one
-    WHERE one.work = number AND one.text <> ''
-        AND one.part IN ('title', 'description', 'notes')
-        AND NOT one.from_name AND NOT one.outdated
-        AND NOT EXISTS (
-            SELECT 1 FROM artwork_texts AS own
-            WHERE own.work = one.work AND own.part = one.part
-                AND own.language = ? AND NOT own.outdated
-        )
-)
-"""
-
 
 def read_texts(
     connection: sqlite3.Connection, numbers: Iterable[int]
@@ -141,14 +125,6 @@ def copy_texts(
         f" SELECT ?, {others} FROM artwork_texts WHERE work = ?",
         [(new, old) for old, new in copied],
     )
-
-
-def count_lacking(connection: sqlite3.Connection) -> int:
-    """Return how many works of art on the wall lack a text in the chosen language, while
-    they have one in another."""
-    chosen = shown_language(connection)
-    number: int = connection.execute(_LACKING, (chosen,)).fetchone()[0]
-    return number
 
 
 def _rows_of(number: int, texts: WorkTexts) -> Iterator[tuple[object, ...]]:

@@ -33,6 +33,7 @@ import {
   messages as frameMessages,
   type FrameWords,
 } from "@/features/frames/messages";
+import TranslationsBox from "@/features/translating/TranslationsBox";
 import type { Frames } from "@/hooks/useFrames";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
@@ -200,7 +201,18 @@ export default function SetupScreen({
           id: LANGUAGE_PART,
           ...languageWords.part,
           note: <LanguageNote />,
-          content: <LanguagePanel />,
+          content: (
+            <>
+              <LanguagePanel />
+              <TranslationsBox
+                onConnect={
+                  model && !model.connected
+                    ? () => ways.instead({ part: MODEL_PART, level: null })
+                    : null
+                }
+              />
+            </>
+          ),
         },
         {
           id: "start-over",

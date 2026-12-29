@@ -176,6 +176,22 @@ def _record(folder: Path) -> None:
         catalog.queue.start_run()
         catalog.queue.add([trees], "first")
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        # From structure 25 on, and not over the API, because that asks the sources: an
+        # order that waits, and what was asked before.
+        [sea] = connection.execute(
+            "SELECT number FROM artworks WHERE relative_path = ?", (SEA,)
+        ).fetchone()
+        page = "https://www.wikidata.org/wiki/Q1"
+        for table, row in {
+            "translation_orders": ("nl", 1, 2),
+            "translation_queue": (sea, "nl", 0, 0),
+            "names_asked": (sea, page, "nl"),
+            "artists_asked": (1, "etienne", "nl"),
+            "names_unanswered": (sea, "nl", "Wikidata"),
+        }.items():
+            marks = ", ".join("?" * len(row))
+            connection.execute(f"INSERT INTO {table} VALUES ({marks})", row)
+        connection.commit()
         lines = [
             *connection.iterdump(),
             *(

@@ -27,6 +27,8 @@ def recorded_settings(tmp_path: Path) -> Settings:
         # A queue without a model does not tell that it is paused.
         curator_address=f"{NOWHERE}/v1",
         curator_model="any",
+        wikidata_address=NOWHERE,
+        rijksmuseum_address=NOWHERE,
     )
 
 
@@ -40,6 +42,8 @@ def drive_settings(tmp_path: Path) -> Settings:
         # A queue without a model does not tell that it is paused.
         curator_address=f"{NOWHERE}/v1",
         curator_model="any",
+        wikidata_address=NOWHERE,
+        rijksmuseum_address=NOWHERE,
     )
 
 

@@ -18,6 +18,7 @@ from artwall.catalog.upgrades.label_codes import make_labels_codes
 from artwall.catalog.upgrades.note_codes import split_notes
 from artwall.catalog.upgrades.search_languages import search_every_title
 from artwall.catalog.upgrades.step_codes import make_steps_codes
+from artwall.catalog.upgrades.translation_orders import add_translation_orders
 from artwall.catalog.upgrades.work_texts import give_works_texts
 from artwall.core.database import save_copy
 from artwall.core.exceptions import StartError
@@ -135,6 +136,7 @@ STEPS: Mapping[int, Step] = {
     21: search_every_title,
     22: _add_kept_apart,
     23: _add_language_of_suggestions,
+    24: add_translation_orders,
 }
 """The step away from each structure since the oldest."""
 

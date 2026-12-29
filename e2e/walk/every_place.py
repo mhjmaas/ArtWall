@@ -15,6 +15,7 @@ from walk.screens.messages import EMPTY, MESSAGES
 from walk.screens.same_artist import SAME_ARTIST
 from walk.screens.same_names import SAME_NAMES
 from walk.screens.settings import SETTINGS, SOURCES
+from walk.screens.translations import TRANSLATIONS
 from walk.screens.wall import WALL
 
 EVERY_PLACE = [
@@ -33,6 +34,7 @@ EVERY_PLACE = [
     SETTINGS,
     SOURCES,
     SAME_NAMES,
+    TRANSLATIONS,
     CURATOR,
     CURATOR_SETTINGS,
     SETUP,
