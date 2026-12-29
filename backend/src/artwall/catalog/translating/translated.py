@@ -9,7 +9,7 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from artwall.artworks.made_again import as_lacking
+from artwall.artworks.made_again import PartOfWork, as_lacking
 from artwall.artworks.origins import CURATOR, Origin, is_a_source
 from artwall.artworks.reasons import Reason
 from artwall.artworks.texts import Text, Texts, with_language_told, with_text
@@ -50,7 +50,7 @@ class Translated:
     title: Settled = field(default_factory=Settled)
     texts: dict[LongPart, TranslatedText] = field(default_factory=dict)
     reasons: dict[Where, TranslatedReason] = field(default_factory=dict)
-    again: frozenset[str] = frozenset()
+    again: frozenset[PartOfWork] = frozenset()
     """The parts of the work of which the Curator's own translation gives way."""
 
 
@@ -61,7 +61,7 @@ class SavedTranslation:
     is_there: bool = True
     """The work is still art that was curated."""
     changed: bool = False
-    made: frozenset[str] = frozenset()
+    made: frozenset[PartOfWork] = frozenset()
     """The parts that were made again, also in the same words."""
     has_moved_on: bool = False
     """Something that was translated is another text by now, so what the work lacks has

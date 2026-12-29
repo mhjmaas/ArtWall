@@ -8,6 +8,7 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import get_args
 
+from artwall.artworks.made_again import PartOfWork
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import Texts, is_missing
 from artwall.artworks.work_texts import texts_of
@@ -23,14 +24,13 @@ from artwall.catalog.translating.again import (
     NOTHING,
     PartsOfEntries,
     is_ordered_again,
-    note_entries_made,
     note_work_made,
     parts_of_entries,
     parts_of_work,
 )
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.failed import forget_failed_works
-from artwall.catalog.translating.gained import entries_gained, works_gained
+from artwall.catalog.translating.gained import works_gained
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
 from artwall.catalog.translating.names.keeping import keep_given_names
 from artwall.catalog.translating.names.lacking import (
@@ -126,7 +126,7 @@ class CuratorsTranslations:
                 return None
             return Translating(row["number"], language, row["id"])
 
-    def to_make_again(self, one: Translating) -> frozenset[str]:
+    def to_make_again(self, one: Translating) -> frozenset[PartOfWork]:
         """Return the parts of a work that an order still has to make again."""
         with open_catalog(self.data_dir, self.db_path, "BEGIN") as connection:
             return parts_of_work(connection, one.work, one.language)
@@ -175,10 +175,8 @@ class CuratorsTranslations:
     def keep_names(self, one: Translating, given: Sequence[GivenName]) -> bool:
         """Keep what the Curator calls entries, and return whether anything changed."""
         with open_catalog(self.data_dir, self.db_path) as connection:
-            kept = keep_given_names(connection, one.language, of_entries(given))
-            note_entries_made(connection, one.language, kept.made)
-            entries_gained(connection, kept.made, one.language)
-            return kept.changed
+            entries = of_entries(given)
+            return keep_given_names(connection, one.language, entries).changed
 
     def keep(
         self, one: Translating, translated: Translated, hidden: Collection[WorkPart]

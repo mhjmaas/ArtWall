@@ -40,9 +40,9 @@ def try_again(
 ) -> int:
     """Press “Try these again”, and return how much is ordered."""
     asked = {"language": language, "what": what, "source": source}
-    answer = client.post("/api/translations/again", json=asked)
+    answer = client.post("/api/translations/retry", json=asked)
     assert answer.status_code == 202, answer.text
-    count: int = answer.json()["again"]
+    count: int = answer.json()["ordered"]
     return count
 
 

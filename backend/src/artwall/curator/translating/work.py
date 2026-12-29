@@ -18,7 +18,6 @@ from artwall.core.busy_database import once_free
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import Task, TaskLimits, TaskOutcome
-from artwall.curator.translating.after_curating import LIMITS as AFTER_CURATING
 from artwall.curator.translating.evidence import gathered, work_to_translate
 from artwall.curator.translating.fetching import (
     ChangedMeanwhileError,
@@ -39,6 +38,9 @@ logger = logging.getLogger(__name__)
 LIMITS = TaskLimits(requests=8, seconds=600)
 """A translation takes one or two requests, and each text that is refused another
 one."""
+
+AFTER_CURATING = TaskLimits(requests=4, seconds=300)
+"""What a work still lacks right after it was curated is mostly one text."""
 
 Result = Literal["done", "failed", "lost", "no-model", "gone", "changed"]
 """How it went: nothing is left to do, something is still missing, the model did not

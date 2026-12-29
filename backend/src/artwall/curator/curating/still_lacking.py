@@ -8,11 +8,8 @@ from artwall.artworks.texts import text_to_translate
 from artwall.artworks.work_texts import texts_of
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Curation
-from artwall.curator.task import TaskLimits
 from artwall.languages.offered import NOT_KNOWN
-from artwall.languages.telling import language_of
-
-LIMITS = TaskLimits(requests=4, seconds=300)
+from artwall.languages.telling import known_language
 
 
 def language_lacking(
@@ -36,5 +33,5 @@ def language_lacking(
     written_now, _ = curation.fields.get("description", (None, None))
     if original.text == written_now:
         return None
-    is_in = language_of(original.text) if place == NOT_KNOWN else place
+    is_in = known_language(original.text, place)
     return None if is_in in (language, NOT_KNOWN) else language

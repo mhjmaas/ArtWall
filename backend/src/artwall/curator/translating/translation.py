@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import get_args
 
+from artwall.artworks.made_again import PartOfWork
 from artwall.artworks.reasons import Reason
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import Text, is_missing, text_to_translate
@@ -21,9 +22,8 @@ from artwall.curator.curating.naming.titles import (
     SettledTitle,
     settled_title,
 )
-from artwall.languages.offered import NOT_KNOWN
 from artwall.languages.showing import language_to_show
-from artwall.languages.telling import language_of
+from artwall.languages.telling import known_language
 from artwall.lookup.results.recent import FoundResult
 
 LONG_PARTS: tuple[LongPart, ...] = get_args(LongPart)
@@ -66,7 +66,7 @@ class Translation:
     """What the sources have that is this work, for its title."""
     silent: str | None = None
     """The name of a source that did not answer, so that nobody makes up a title."""
-    again: frozenset[str] = frozenset()
+    again: frozenset[PartOfWork] = frozenset()
     """The parts that are made again, which it sees as missing."""
     without_language: dict[str, str] = field(default_factory=dict)
     """What it gave without the language of the original, for which it was asked
@@ -107,7 +107,7 @@ class Translation:
     def _add(self, part: LongPart, place: str, original: Text) -> None:
         """Add a text, unless it is in the language itself, which most tell by their
         words."""
-        language = language_of(original.text) if place == NOT_KNOWN else place
+        language = known_language(original.text, place)
         if language == self.language:
             self.accept_text(part, original, language, None)
         else:

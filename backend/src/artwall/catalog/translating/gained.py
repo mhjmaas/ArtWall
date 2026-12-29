@@ -8,8 +8,9 @@ import json
 import sqlite3
 from collections.abc import Collection, Iterable
 
+from artwall.catalog.translating.kept import KEEPS_ITS_OWN
 from artwall.catalog.translating.names.named import EntryKey, stored_key
-from artwall.catalog.translating.steps import DONE_STEP, MOST_TRIES
+from artwall.catalog.translating.steps import DONE_STEP
 
 
 def works_gained(
@@ -72,7 +73,7 @@ def count_gained(
     [works] = connection.execute(
         "SELECT count(*) FROM translation_queue"
         " WHERE language = ? AND in_order AND has_gained"
-        f" AND NOT (again IS NOT NULL AND tries >= {MOST_TRIES})"
+        f" AND NOT {KEEPS_ITS_OWN}"
         " AND work NOT IN (SELECT value FROM json_each(?))",
         (language, json.dumps(list(without))),
     ).fetchone()

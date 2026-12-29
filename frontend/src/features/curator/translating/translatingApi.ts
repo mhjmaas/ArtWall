@@ -12,8 +12,9 @@ export interface TranslatingNow {
   /** Titles and artists come from the sources first, then the names of artists and lists
    * are translated, and then the works. */
   step: (typeof STEPS)[number];
-  /** Without an order, only works wait for which a user asked on their pages. When none
-   * does, all of it was stopped, and it finishes what it was at. */
+  /** Without an order, only works wait for which a user asked on their pages, or that got
+   * another match. When none does, all of it was stopped, and it finishes what it was
+   * at. */
   is_order: boolean;
   /** The works of the order, and those that wait for nothing more, also because they
    * failed. */
@@ -89,24 +90,24 @@ export const isUntranslated = (value: unknown): value is Untranslated =>
 
 /** What to try again: the works or the names that failed, or the works for which a source
  * did not answer. */
-export type Again =
+export type Retry =
   { what: "failed" | "names" } | { what: "unanswered"; source: string };
 
 /** Have the Curator translate once more what did not work in a language. Return how many
  * works or names that are. */
-export async function translateAgain(
+export async function retryTranslating(
   language: string,
-  again: Again,
+  retry: Retry,
 ): Promise<number> {
   const answer = await requestValidated(
-    "/api/translations/again",
+    "/api/translations/retry",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ language, ...again }),
+      body: JSON.stringify({ language, ...retry }),
     },
-    (value: unknown): value is { again: number } =>
-      isRecord(value) && isFiniteNumber(value.again),
+    (value: unknown): value is { ordered: number } =>
+      isRecord(value) && isFiniteNumber(value.ordered),
   );
-  return answer.again;
+  return answer.ordered;
 }

@@ -88,6 +88,33 @@ def test_the_notes_go_with_their_reasons(
     assert (words(before, "en", MILL)["notes"], reasons(before)) == (NOTES, [why])
 
 
+def test_a_reason_that_was_translated_by_itself_is_made_again_too(
+    before: TestClient, translator: Translator
+) -> None:
+    """The notes were in Dutch from the start, and the model wrote the reason in
+    English."""
+    why = "It is a photo of a painting, and there is no style that is right for it."
+    own = "Er is niets gevonden bij deze molen, ook niet op een andere naam."
+    speak(before, "nl")
+    carried_out(before)
+    reason = told("no-style-fits", why=why)
+    found = Curation("unable-to-match", own, artwalls_notes=(reason,), language="nl")
+    save_found(before, MILL, found)
+    give_texts(before, "description", MILL, en=Text("The mill at sunset.", CURATOR))
+    carried_out(before)
+    assert reasons(before) == [dutch(why)]
+    # So that nothing else of the work is made again.
+    give_texts(before, "title", MILL, nl=Text("De molen", USER))
+    give_texts(before, "description", MILL, nl=Text(own, USER))
+    translator.__class__ = Better
+
+    again(before)
+    finished(before)
+
+    assert reasons(before) == [f"Nu {dutch(why)}"]
+    assert words(before, path=MILL)["notes"] == own
+
+
 def reasons(client: TestClient) -> list[str]:
     return [one["values"]["why"] for one in detail(client, MILL)["artwalls_notes"]]
 

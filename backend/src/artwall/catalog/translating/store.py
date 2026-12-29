@@ -47,7 +47,7 @@ from artwall.catalog.translating.untranslated import (
     untranslated_works,
 )
 
-AgainWhat = Literal["failed", "names", "unanswered"]
+RetryWhat = Literal["failed", "names", "unanswered"]
 """What did not work: works or names that could not be translated, or works for which a
 source did not answer."""
 
@@ -160,8 +160,8 @@ class TranslationStore:
         self._changes += 1
         return has_new
 
-    def order_again(
-        self, language: str, what: AgainWhat, source: str | None, can_ask: CanAsk
+    def retry(
+        self, language: str, what: RetryWhat, source: str | None, can_ask: CanAsk
     ) -> tuple[int, bool]:
         """Have the Curator translate once more what did not work, as untranslated.py
         counts it. Of the works for which a source did not answer, it can be only those

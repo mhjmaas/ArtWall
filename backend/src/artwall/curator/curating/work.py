@@ -11,11 +11,11 @@ from artwall.catalog.queue.entries import Queued
 from artwall.catalog.saving.curation import NotArtError
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.saving.tool import Saved
+from artwall.curator.curating.still_lacking import language_lacking
 from artwall.curator.curating.task import curating_task
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import TaskOutcome
-from artwall.curator.translating.after_curating import language_lacking
 from artwall.curator.workbench import OnDoing, OnStep
 
 NO_ART = told("no-art-any-more")

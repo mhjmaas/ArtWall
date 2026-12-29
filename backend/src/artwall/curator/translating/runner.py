@@ -18,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from artwall.catalog.filters.active import ActiveFilters
 from artwall.catalog.store import Catalog
 from artwall.catalog.translating.can_ask import CanAsk
-from artwall.catalog.translating.store import AgainWhat
+from artwall.catalog.translating.store import RetryWhat
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.repeated_failure import RepeatedFailure
 from artwall.core.status_feed import Status, StatusFeed
@@ -121,16 +121,16 @@ class TranslationOrders:
         order = partial(self._store.order_selection, language, filters)
         return {"works": await self._order_some(order)}
 
-    async def order_again(
-        self, language: str, what: AgainWhat, source: str | None
+    async def retry(
+        self, language: str, what: RetryWhat, source: str | None
     ) -> dict[str, int]:
         """Have the Curator translate once more what did not work before, of a source
         that did not answer or of all. Return how many works or names that are, which is
         none when somebody was sooner. Raises NoModelError."""
         if not await run_in_threadpool(self._connected):
             raise NoModelError
-        order = partial(self._store.order_again, language, what, source)
-        return {"again": await self._order_some(order)}
+        order = partial(self._store.retry, language, what, source)
+        return {"ordered": await self._order_some(order)}
 
     async def _order_some(self, order: Callable[[CanAsk], tuple[int, bool]]) -> int:
         """Order what is counted at the same time, and return how much that is."""

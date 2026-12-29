@@ -11,8 +11,8 @@ from pathlib import Path
 from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot_cache import SnapshotCache
-from artwall.catalog.translating.again import note_entries_made, parts_of_entries
-from artwall.catalog.translating.gained import entries_gained, names_gained
+from artwall.catalog.translating.again import parts_of_entries
+from artwall.catalog.translating.gained import names_gained
 from artwall.catalog.translating.names import queue as names_queue
 from artwall.catalog.translating.names.keeping import keep_given_names
 from artwall.catalog.translating.names.lacking import (
@@ -103,10 +103,7 @@ def _keep(
     language, entries, proposed = names.language, of_entries(given), of_proposed(given)
     kept = keep_given_names(connection, language, entries)
     has_proposed = keep_proposed(connection, language, proposed)
-    note_entries_made(connection, language, kept.made)
-    if kept.made or has_proposed:
-        named = [one for one, parts in kept.made.items() if "name" in parts]
-        entries_gained(connection, named, language)
+    if kept.any_kept or has_proposed:
         names_gained(connection, (one.of.key for one in given), language)
     return kept.changed or has_proposed
 

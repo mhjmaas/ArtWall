@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 from artwall.catalog.queue.places import CHOSEN
 from artwall.catalog.translating.again import NOTHING, PartsOfEntries
-from artwall.catalog.translating.failed import forget_failed_names, note_failed_names
-from artwall.catalog.translating.names.lacking import texts_lacking
+from artwall.catalog.translating.failed import forget_failed_names
+from artwall.catalog.translating.kept import note_names_given_up
 from artwall.catalog.translating.names.named import (
     EntryKey,
     ListedKey,
@@ -151,22 +151,7 @@ def settle_names(
     _update(connection, names.language, left, "busy = 0, tries = tries + 1")
     now_failed = given_up(connection, names.language).intersection(left)
     if now_failed:
-        keeps = _that_keep_theirs(connection, names.language, now_failed)
-        note_failed_names(connection, names.language, now_failed - keeps)
-
-
-def _that_keep_theirs(
-    connection: sqlite3.Connection, language: str, keys: Collection[EntryKey]
-) -> set[EntryKey]:
-    """Return those of the names that lack nothing: they were only to be made again."""
-    rows = connection.execute(
-        "SELECT * FROM names_to_translate WHERE language = ? AND again IS NOT NULL",
-        (language,),
-    )
-    made = {key_from(row) for row in rows}.intersection(keys)
-    entries = [one.entry_id for one in made if isinstance(one, ListedKey)]
-    lacking = {one.key for one in texts_lacking(connection, language, entries)}
-    return made - lacking
+        note_names_given_up(connection, names.language, now_failed)
 
 
 def _update(

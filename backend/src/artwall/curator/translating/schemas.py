@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from artwall.catalog.translating.store import AgainWhat, Translations
+from artwall.catalog.translating.store import RetryWhat, Translations
 from artwall.curator.queue.now import TranslatingState
 from artwall.languages.asked import AskedLanguage
 
@@ -27,13 +27,13 @@ class EverythingInput(OrderInput):
     """The Curator makes again what it translated before, beside what is missing."""
 
 
-class AgainInput(BaseModel):
+class RetryInput(BaseModel):
     """What to translate once more, because it did not work."""
 
     model_config = ConfigDict(extra="forbid")
 
     language: AskedLanguage
-    what: AgainWhat
+    what: RetryWhat
     source: Annotated[str, Field(min_length=1, max_length=200)] | None = None
     """The source that did not answer, or None for all of them."""
 

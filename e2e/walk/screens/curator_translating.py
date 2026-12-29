@@ -227,7 +227,7 @@ def problems_after_curating_again(visit: Visit) -> None:
 @CURATOR_TRANSLATES.screen
 def not_tried_again(visit: Visit) -> None:
     visit.page.route(
-        "**/api/translations/again", lambda route: route.fulfill(status=500)
+        "**/api/translations/retry", lambda route: route.fulfill(status=500)
     )
     shows_page(visit, "done", **_ended(), untranslated=[missed(titles=0)])
     try_again(visit.page).click()

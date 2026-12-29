@@ -10,7 +10,7 @@ from typing import NamedTuple
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.file_titles import titles_of_file
-from artwall.artworks.made_again import as_lacking
+from artwall.artworks.made_again import PartOfWork, as_lacking
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.texts import Text, Texts, is_missing, text_to_translate
@@ -43,7 +43,7 @@ class WorkToTranslate(NamedTuple):
     """As the Curator may know it."""
     stored: ArtworkRecord
     """As it is stored."""
-    again: frozenset[str]
+    again: frozenset[PartOfWork]
 
 
 def work_to_translate(catalog: Catalog, one: Translating) -> WorkToTranslate | None:

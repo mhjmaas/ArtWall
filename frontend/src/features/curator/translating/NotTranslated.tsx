@@ -7,7 +7,7 @@ import { asError, reasonOf } from "@/lib/requestErrors";
 import { messages } from "@/features/curator/language/queue/messages";
 import type { QueueLinks } from "@/features/curator/queueLinks";
 import type { QueueStatus } from "@/features/curator/queueApi";
-import { translateAgain, type Again } from "./translatingApi";
+import { retryTranslating, type Retry } from "./translatingApi";
 
 /** What an order for translations could not do, each with a way to try that again. While
  * an order for the same language runs, its counts tell that. */
@@ -37,7 +37,7 @@ export default function NotTranslated({
     return null;
   }
 
-  const again = (language: string, label: string, what: Again) => (
+  const retry = (language: string, label: string, what: Retry) => (
     <button
       type="button"
       className="text-link"
@@ -48,7 +48,7 @@ export default function NotTranslated({
         }
         setAsking(true);
         setProblem(null);
-        translateAgain(language, what)
+        retryTranslating(language, what)
           .then(onOrdered)
           .catch((reason: unknown) => setProblem(asError(reason)))
           .finally(() => setAsking(false));
@@ -71,7 +71,7 @@ export default function NotTranslated({
                 }
                 more={words.keepWorks(works, language)}
               >
-                {again(language, words.againWorks(works), { what: "failed" })}
+                {retry(language, words.againWorks(works), { what: "failed" })}
                 <a
                   href={link.href}
                   className="text-link"
@@ -88,7 +88,7 @@ export default function NotTranslated({
                 }
                 more={words.keepNames(names, language)}
               >
-                {again(language, words.againNames(names), { what: "names" })}
+                {retry(language, words.againNames(names), { what: "names" })}
               </Problem>
             )}
             {unanswered.map(({ source, works: count, titles }) => (
@@ -96,7 +96,7 @@ export default function NotTranslated({
                 key={source}
                 what={words.unanswered(count, titles, language, source)}
               >
-                {again(language, words.againWorks(count), {
+                {retry(language, words.againWorks(count), {
                   what: "unanswered",
                   source,
                 })}

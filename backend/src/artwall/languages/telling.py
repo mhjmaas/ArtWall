@@ -73,6 +73,11 @@ def _told(text: str) -> str | None:
     return language if most - next_most >= LEAD else NOT_KNOWN
 
 
+def known_language(text: str, language: str) -> str:
+    """Return the language of a text, told by its words when nobody knows it."""
+    return language_of(text) if language == NOT_KNOWN else language
+
+
 def written_in(text: str, language: str) -> str:
     """Return the language of a text that was to be in the given one: that one, unless
     the text clearly tells another."""

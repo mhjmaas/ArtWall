@@ -99,8 +99,9 @@ def _translating(
     return {
         "language": now.language,
         "step": "works" if order is None else order.step,
-        # Without an order, only works for which a user asked on their pages wait, or
-        # nothing does, while it finishes what it was at when all of it was stopped.
+        # Without an order, only works wait for which a user asked on their pages, or
+        # that got another match. Or nothing does, while it finishes what it was at when
+        # all of it was stopped.
         "is_order": order is not None,
         "works": 0 if order is None else order.works,
         "done": 0 if order is None else order.done,

@@ -22,8 +22,7 @@ from artwall.catalog.translating.names.named import (
     Original,
     ProposedKey,
 )
-from artwall.languages.offered import NOT_KNOWN
-from artwall.languages.telling import language_of
+from artwall.languages.telling import known_language
 
 
 def entries_of_work(connection: sqlite3.Connection, work: int) -> list[int]:
@@ -151,7 +150,7 @@ def _sentence_to_translate(sentences: Texts, language: str) -> Original | None:
     if found is None:
         return None
     place, original = found
-    told = language_of(original.text) if place == NOT_KNOWN else place
+    told = known_language(original.text, place)
     return None if told == language else Original(original.text, told)
 
 

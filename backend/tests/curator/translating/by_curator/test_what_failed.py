@@ -221,7 +221,7 @@ def test_trying_again_needs_a_model(two_fail: TestClient) -> None:
     two_fail.delete("/api/curator/model").raise_for_status()
     asked = {"language": "nl", "what": "failed"}
 
-    answer = two_fail.post("/api/translations/again", json=asked)
+    answer = two_fail.post("/api/translations/retry", json=asked)
 
     assert answer.status_code == 409
     assert works_failed(two_fail) == 2

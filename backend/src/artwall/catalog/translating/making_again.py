@@ -9,9 +9,16 @@ from __future__ import annotations
 import json
 import sqlite3
 
+from artwall.artworks.made_again import PartOfWork
+from artwall.artworks.work_texts import WORK_PARTS
 from artwall.catalog.queue.places import CHOSEN
 from artwall.catalog.translating.adding import JOINS_ORDER
-from artwall.catalog.translating.again import PartsOfEntries, can_be_made_again
+from artwall.catalog.translating.again import (
+    REASONS_TRANSLATED,
+    TRANSLATED_BY_CURATOR,
+    PartsOfEntries,
+    can_be_made_again,
+)
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
@@ -22,12 +29,15 @@ from artwall.catalog.translating.names.named import LackingName, ListedKey
 from artwall.catalog.translating.names.queue import add_names
 from artwall.catalog.translating.steps import CURATORS_STEP, DONE_STEP
 
-_PARTS = ("title", "description", "notes")
-_ANY_PART = " OR ".join(can_be_made_again(part) for part in _PARTS)
-# The reasons were translated together with the notes.
+_PARTS: dict[PartOfWork, str] = {
+    **{part: can_be_made_again(part) for part in WORK_PARTS},
+    "reasons": REASONS_TRANSLATED,
+}
+"""Each with the SQL that tells whether it can be made again."""
+_ANY_PART = " OR ".join(_PARTS.values())
 _MARKS = f"""(SELECT json_group_array(value) FROM json_each(json_array(
-    {", ".join(f"iif({can_be_made_again(one)}, '{one}', NULL)" for one in _PARTS)},
-    iif({can_be_made_again("notes")}, 'reasons', NULL))) WHERE value IS NOT NULL)"""
+    {", ".join(f"iif({is_made}, '{part}', NULL)" for part, is_made in _PARTS.items())}
+)) WHERE value IS NOT NULL)"""
 
 
 def has_any_to_make_again(connection: sqlite3.Connection, language: str) -> bool:
@@ -90,8 +100,7 @@ def _names_made(connection: sqlite3.Connection, language: str) -> list[LackingNa
         entry_id: frozenset(json.loads(parts))
         for entry_id, parts in connection.execute(
             "SELECT entry_id, json_group_array(part) FROM entry_texts"
-            " WHERE language = ? AND made_from IS NOT NULL AND text <> ''"
-            " AND json_extract(origin, '$.type') = 'curator' GROUP BY entry_id",
+            f" WHERE language = ? AND {TRANSLATED_BY_CURATOR} GROUP BY entry_id",
             (language,),
         )
     }

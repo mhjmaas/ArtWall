@@ -15,9 +15,9 @@ from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.curator.exceptions import NoArtworkError, NoModelError
 from artwall.curator.translating.runner import TranslationOrders
 from artwall.curator.translating.schemas import (
-    AgainInput,
     EverythingInput,
     OrderInput,
+    RetryInput,
     WorkInput,
 )
 from artwall.lookup.sources.store import UnreadableSourcesError
@@ -78,13 +78,13 @@ def create_translating_router(orders: TranslationOrders) -> APIRouter:
         except UnreadableSourcesError as error:
             raise HTTPException(500, error.reason) from error
 
-    @router.post("/again", status_code=202)
-    async def order_again(payload: Annotated[Any, Body()]) -> dict[str, int]:
+    @router.post("/retry", status_code=202)
+    async def retry(payload: Annotated[Any, Body()]) -> dict[str, int]:
         """Have the Curator translate once more what did not work, and tell how many
         works or names that are."""
-        asked = validated(AgainInput, payload)
+        asked = validated(RetryInput, payload)
         try:
-            return await orders.order_again(asked.language, asked.what, asked.source)
+            return await orders.retry(asked.language, asked.what, asked.source)
         except NoModelError as error:
             raise refused(409, "no-model") from error
         except UnreadableSourcesError as error:

@@ -34,7 +34,7 @@ def without_translation(texts: Texts, language: str) -> Texts:
 
 
 def as_lacking(
-    record: ArtworkRecord, language: str, parts: Collection[str]
+    record: ArtworkRecord, language: str, parts: Collection[PartOfWork]
 ) -> ArtworkRecord:
     """Return a work without the translations by the Curator of some of its parts.
 

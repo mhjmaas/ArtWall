@@ -13,6 +13,7 @@ from typing import Literal
 from artwall.catalog.queue.places import CHOSEN, FIRST
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.ended import EndedOrder, latest_ended
+from artwall.catalog.translating.kept import count_that_keep_theirs
 from artwall.catalog.translating.names.queue import (
     first_added,
     languages_with_names,
@@ -20,7 +21,6 @@ from artwall.catalog.translating.names.queue import (
 from artwall.catalog.translating.orders import Order, read_orders
 from artwall.catalog.translating.queue import (
     count_among,
-    count_not_made_again,
     first_to_translate,
     languages_fetching,
     languages_waiting,
@@ -39,7 +39,7 @@ class OrderNow:
 
     language: str
     order: Order | None
-    """None for such works."""
+    """None for such works, and for those that got another match."""
     to_do: int
     """The works that wait, or that it translates now."""
     failed: int = 0
@@ -104,7 +104,7 @@ def _now(
         [(language, count), *_] = waiting
         return OrderNow(language, None, count)
     first = orders[0]
-    kept = count_not_made_again(connection, first.language)
+    kept = count_that_keep_theirs(connection, first.language)
     of_order = {"failed": kept, "without_title": 0}
     for one in untranslated:
         if one.language == first.language:

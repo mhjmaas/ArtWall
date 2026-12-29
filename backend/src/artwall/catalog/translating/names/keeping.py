@@ -22,7 +22,8 @@ from artwall.artworks.texts import (
 from artwall.catalog.lists.artists.stored import read_artist, store_artist
 from artwall.catalog.lists.changes import remember_lost
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
-from artwall.catalog.translating.again import PartsOfEntries, entry_as_lacking
+from artwall.catalog.translating.again import entry_as_lacking, note_entries_made
+from artwall.catalog.translating.gained import entries_gained
 from artwall.catalog.translating.names.named import GivenName
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
@@ -31,8 +32,8 @@ from artwall.languages.offered import NOT_KNOWN
 class KeptNames(NamedTuple):
     """What came of keeping names."""
 
-    made: PartsOfEntries
-    """What was kept of which entries."""
+    any_kept: bool
+    """Something was still wanted, and is kept."""
     changed: bool
     """Any of it is something new, and not what they had already."""
 
@@ -42,8 +43,8 @@ def keep_given_names(
 ) -> KeptNames:
     """Keep what the Curator made of entries in a language, by their IDs, where they
     still lack it, or have only its own translation that is to be made again, and still
-    have the text that it translated. Nothing becomes one with something else by
-    that."""
+    have the text that it translated. Nothing becomes one with something else by that.
+    The orders that wait for it know then that it is there."""
     made: dict[int, frozenset[str]] = {}
     changed = False
     for entry_id, one in given.items():
@@ -72,7 +73,10 @@ def keep_given_names(
         if parts:
             made[entry_id] = frozenset(parts)
             changed |= read_texts(connection, [entry_id]).get(entry_id) != there
-    return KeptNames(made, changed)
+    note_entries_made(connection, language, made)
+    named = [one for one, parts in made.items() if "name" in parts]
+    entries_gained(connection, named, language)
+    return KeptNames(bool(made), changed)
 
 
 def _keep_artist(
