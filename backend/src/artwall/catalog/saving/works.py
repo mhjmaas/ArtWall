@@ -38,7 +38,9 @@ from artwall.catalog.saving.edit import (
     add_to_lists,
     apply_edit,
     spelled_as_listed,
+    taken_over,
 )
+from artwall.catalog.saving.texts import with_match_by_hand
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.works import hold_nothing_back
 from artwall.catalog.translating.asked import note_asked
@@ -91,12 +93,20 @@ def save_edit(
     row = find_row(connection, artwork_id)
     if row is None:
         return None
-    record = detailed_record(connection, row, edit.language)
-    record = apply_edit(record, spelled_as_listed(connection, record, edit))
+    before = detailed_record(connection, row, edit.language)
+    record = apply_edit(before, spelled_as_listed(connection, before, edit))
+    is_another = row["curation_status"] != "not-curated" and is_another_match(
+        before, taken_over(edit)
+    )
+    if is_another:
+        record = with_match_by_hand(before, record)
     record, said_one = with_same_artist(connection, record, edit)
     add_to_lists(connection, record)
     update_record(connection, record)
     settled = keep_edited_artist(connection, record, edit)
+    if is_another:
+        others = languages_made(before) - {record.shown_in}
+        wait_by_itself(connection, row["number"], others)
     if "kind" in edit.changes:
         hold_nothing_back(connection)
     advance_snapshot(connection)

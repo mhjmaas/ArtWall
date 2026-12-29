@@ -238,6 +238,11 @@ class TranslationStore:
         self._changes += 1
         return has_new
 
+    def has_switched(self) -> bool:
+        """Tell whether anybody ever switched the language of works that were there."""
+        with self._reading() as connection:
+            return has_switched(connection)
+
     def has_orders(self) -> bool:
         """Tell whether any order is not done, or any work waits for a source."""
         with self._reading() as connection:

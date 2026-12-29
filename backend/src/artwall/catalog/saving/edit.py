@@ -15,6 +15,7 @@ from artwall.artworks.origins import (
     Origin,
     OriginField,
     Origins,
+    is_a_source,
 )
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
@@ -123,6 +124,21 @@ def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
         curation_status="checked-by-you",
         match_not_confirmed=False,
     )
+
+
+def taken_over(edit: ArtworkEdit) -> dict[OriginField, tuple[str | int, Origin]]:
+    """Return the values that a user took over from sources, each with where it is
+    from."""
+    found: dict[OriginField, tuple[str | int, Origin]] = {
+        part: (one.text, one.origin)
+        for part, texts in edit.texts.items()
+        for one in texts.values()
+        if is_a_source(one.origin)
+    }
+    artist, origin = edit.changes.get("artist"), edit.origins.fields.get("artist")
+    if artist and origin and is_a_source(origin):
+        found["artist"] = (artist, origin)
+    return found
 
 
 def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:

@@ -14,7 +14,7 @@ from artwall.artworks.texts import Text
 from artwall.catalog.saving.curation import Curation
 from artwall.curator.model.store import ModelStore
 from support.curator_runs import mark_folders
-from support.edit_requests import detail
+from support.edit_requests import detail, save
 from support.fake_wikidata import Wikidata
 from support.language_requests import speak
 from support.many_translations import carried_out
@@ -151,6 +151,43 @@ def test_neither_does_a_run_without_a_match(
 
     nothing_happens(both, translator)
     assert detail(both, HARVEST)["curation_status"] == "curated"
+
+
+def take_over(client: TestClient, path: str, *fields: str) -> None:
+    """Have a user take these details of a work over for the harvest, by hand."""
+    work = detail(client, path)
+    found = dict.fromkeys(fields, work["id"])
+    save(client, {**{one: work[one] for one in fields}, "found": found}, HARVEST)
+
+
+def test_a_match_that_a_user_takes_over_by_hand_counts_too(both: TestClient) -> None:
+    """Its title in Dutch was the one of a source, for the earlier match."""
+    en = stored_texts(both, "title", MILL)["en"]
+    give_texts(both, "title", MILL, en=en)
+    english = stored_texts(both, "description", MILL)["en"]
+    give_texts(both, "description", MILL, en=english)
+    mine = Text("Zo noemde ik het zelf.", USER)
+    give_texts(both, "notes", HARVEST)
+
+    tell_queue(both, "pause")
+    take_over(both, MILL, "title", "artist", "description")
+
+    assert stored_texts(both, "title", HARVEST)["nl"].outdated
+    assert stored_texts(both, "description", HARVEST)["nl"].outdated
+    assert waits(both)
+    give_texts(both, "description", HARVEST, en=english, nl=mine)
+    tell_queue(both, "continue")
+    until(lambda: words(both)["title"] == "The Millje")
+    assert stored_texts(both, "description", HARVEST)["nl"] == mine
+
+
+def test_only_the_description_of_another_work_is_no_other_match(
+    both: TestClient, translator: Translator
+) -> None:
+    take_over(both, MILL, "description")
+
+    nothing_happens(both, translator)
+    assert not stored_texts(both, "title", HARVEST)["nl"].outdated
 
 
 def test_new_art_that_a_user_described_is_only_curated(

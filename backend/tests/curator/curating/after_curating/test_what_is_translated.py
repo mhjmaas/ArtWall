@@ -32,7 +32,8 @@ from support.curator_runs import artwork_id
 from support.language_requests import speak
 from support.queue_requests import queue_status, queue_until
 from support.scripted_model import Script
-from support.translating_works import BESCHRIJVING, DESCRIPTION, told, words
+from support.translating import match
+from support.translating_works import BESCHRIJVING, DESCRIPTION, MUSEUM, told, words
 from support.translating_works import saving as translating
 from support.work_texts import described
 
@@ -101,6 +102,66 @@ def test_who_uses_one_language_pays_for_no_request_more(
     assert len(script.requests) == 3
     assert never.requests == []
     assert details(client, signac)["description"] == own
+
+
+@pytest.fixture
+def switched(client: TestClient) -> TestClient:
+    """An Artwall that was switched to Dutch after its art was there."""
+    match(client, "Seascapes/Die Welle.jpg", "The Wave", MUSEUM)
+    speak(client, "nl")
+    return client
+
+
+SHORT = pytest.mark.parametrize("own", ["A boat."], indirect=True)
+
+
+@SHORT
+def test_after_a_switch_the_model_tells_the_language_of_a_short_text(
+    switched: TestClient, scripts: list[Script | Model], signac: str
+) -> None:
+    """Once it did, nobody asks for that text again."""
+    answer = {"description": "Een boot.", "description_language": "English"}
+    scripts += [curating(), Script([translating(**answer)])]
+
+    curate(switched, signac)
+
+    assert described(switched, SIGNAC) == {"en": "A boat.", "nl": "Een boot."}
+    never = Script([translating(**answer)])
+    scripts += [curating(), never]
+    curate(switched, signac)
+    assert never.requests == []
+
+
+@pytest.mark.parametrize("own", ["Aan zee."], indirect=True)
+def test_a_short_text_in_the_language_itself_is_asked_about_once(
+    switched: TestClient, scripts: list[Script | Model], signac: str
+) -> None:
+    same = {"description": "Aan zee.", "description_language": "Dutch"}
+    scripts += [curating(), Script([translating(**same)])]
+
+    curate(switched, signac)
+
+    assert described(switched, SIGNAC) == {"nl": "Aan zee."}
+    never = Script([translating(**same)])
+    scripts += [curating(), never]
+    curate(switched, signac)
+    assert never.requests == []
+
+
+@SHORT
+def test_a_model_that_does_not_tell_the_language_is_not_asked_for_ever(
+    switched: TestClient, scripts: list[Script | Model], signac: str
+) -> None:
+    rest = Script([translating(description="Een boot.")] * 2)
+    scripts += [curating(), rest]
+
+    curate(switched, signac)
+
+    assert described(switched, SIGNAC)["nl"] == "Een boot."
+    never = Script([translating(description="Een boot.")])
+    scripts += [curating(), never]
+    curate(switched, signac)
+    assert never.requests == []
 
 
 @WITHOUT_SIDECAR

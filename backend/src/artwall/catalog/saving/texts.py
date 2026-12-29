@@ -87,6 +87,36 @@ def with_found(record: ArtworkRecord, part: TextField, found: Texts) -> ArtworkR
     return _with(record, part, {**changed, **others})
 
 
+def with_match_by_hand(before: ArtworkRecord, record: ArtworkRecord) -> ArtworkRecord:
+    """Return a work after a user took over another match from a source, with the texts
+    of the earlier one in other languages as outdated. What the user left in the form
+    says what the work is, so that stays, and so do translations of it. What a user typed
+    or a file told is about no match."""
+    for part in TEXT_FIELDS:
+        earlier, texts = texts_of(before, part), texts_of(record, part)
+        shown = shown_of(part, earlier, record.shown_in)
+        changed = _with_earlier_outdated(earlier, texts, shown)
+        if changed != texts:
+            record = _with(record, part, changed)
+    return record
+
+
+def _with_earlier_outdated(
+    earlier: Texts, texts: Texts, shown: Shown | None
+) -> dict[str, Text]:
+    left = shown.language if shown and texts.get(shown.language) == shown.text else None
+
+    def is_of_earlier(language: str, text: Text) -> bool:
+        is_given = text.origin.type not in ("user", "file")
+        stays = left is not None and left in (language, text.made_from)
+        return is_given and text == earlier.get(language) and not stays
+
+    return {
+        one: replace(text, outdated=True) if is_of_earlier(one, text) else text
+        for one, text in texts.items()
+    }
+
+
 def _is_a_users(text: Text | None) -> bool:
     return text is not None and text.origin.type == "user"
 

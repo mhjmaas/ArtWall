@@ -108,7 +108,12 @@ async def curate_work(
         return WorkResult("gone", NO_ART)
     if record is None:
         return WorkResult("gone", NOT_THERE)
-    lacks = language_lacking(record, saved.curation, work.choices)
+    has_switched = await run_in_threadpool(
+        curator.library.catalog.translations.has_switched
+    )
+    lacks = language_lacking(
+        record, saved.curation, work.choices, has_switched=has_switched
+    )
     if record.curation_status == "curated":
         return WorkResult("curated", told("curated"), lacks=lacks)
     return WorkResult("unable-to-match", told("no-match-found"), lacks=lacks)

@@ -13,16 +13,19 @@ from artwall.languages.telling import known_language
 
 
 def language_lacking(
-    record: ArtworkRecord, curation: Curation, choices: Choices
+    record: ArtworkRecord, curation: Curation, choices: Choices, *, has_switched: bool
 ) -> str | None:
     """Return the language of a run that saved a work, when it is worth asking the model
     once more, or None.
 
     That is only for a description that somebody else gave, or an earlier run, and that
-    is surely in another language: one from a sidecar, or one that a user typed. The
-    title was settled while curating, and what this run wrote in a wrong language was
-    asked for twice, so those are left to an order. So is a short text of which nobody
-    knows the language: who uses one language would pay for each of those."""
+    is in another language: one from a sidecar, or one that a user typed. The title was
+    settled while curating, and what this run wrote in a wrong language was asked for
+    twice, so those are left to an order.
+
+    Of a short text nobody can tell the language but the model, which then translates it
+    or says that it needs nothing. That is only asked for who has switched the language:
+    who uses one would pay for each of those."""
     if "details" not in choices.parts:
         return None
     language = curation.language
@@ -34,4 +37,6 @@ def language_lacking(
     if original.text == written_now:
         return None
     is_in = known_language(original.text, place)
-    return None if is_in in (language, NOT_KNOWN) else language
+    if is_in == language or (is_in == NOT_KNOWN and not has_switched):
+        return None
+    return language
