@@ -11,13 +11,13 @@ from typing import NamedTuple
 from artwall.catalog.queue.places import CHOSEN
 from artwall.catalog.translating.again import NOTHING, PartsOfEntries
 from artwall.catalog.translating.failed import forget_failed_names, note_failed_names
-from artwall.catalog.translating.named import (
+from artwall.catalog.translating.names.lacking import texts_lacking
+from artwall.catalog.translating.names.named import (
     EntryKey,
     ListedKey,
     key_from,
     stored_key,
 )
-from artwall.catalog.translating.names import texts_lacking
 from artwall.catalog.translating.steps import MOST_TRIES, NAME_WAITS
 
 _AT_ONCE = {"artist": 50, "entry": 20, "suggestion": 15, "proposal": 15}

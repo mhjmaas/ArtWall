@@ -8,7 +8,7 @@ import json
 import sqlite3
 from collections.abc import Collection, Iterable
 
-from artwall.catalog.translating.named import EntryKey, stored_key
+from artwall.catalog.translating.names.named import EntryKey, stored_key
 from artwall.catalog.translating.steps import DONE_STEP, MOST_TRIES
 
 

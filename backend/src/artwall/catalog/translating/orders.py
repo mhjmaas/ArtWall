@@ -1,6 +1,6 @@
 """The orders for translations, and how far they are, in SQL that runs in the caller's
 transaction. The works that wait for the Curator are in queue.py, and the names that go
-before them in names_queue.py."""
+before them in names/queue.py."""
 
 from __future__ import annotations
 
@@ -12,19 +12,19 @@ from typing import Literal
 
 from artwall.catalog.queue.places import CHOSEN, FIRST, next_added
 from artwall.catalog.snapshot import advance_snapshot
-from artwall.catalog.translating import names_queue
+from artwall.catalog.translating.adding import add_lacking_to_queue
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.ended import forget_ended, keep_ended
 from artwall.catalog.translating.failed import failed_works
 from artwall.catalog.translating.lacking import (
     Among,
-    add_lacking_to_queue,
     all_to_ask,
     count_lacking,
 )
 from artwall.catalog.translating.making_again import add_to_make_again
-from artwall.catalog.translating.named import LackingName
-from artwall.catalog.translating.names_queue import add_names, count_names
+from artwall.catalog.translating.names import queue as names_queue
+from artwall.catalog.translating.names.named import LackingName
+from artwall.catalog.translating.names.queue import add_names, count_names
 from artwall.catalog.translating.queue import (
     CURATORS_STEP,
     DONE_STEP,

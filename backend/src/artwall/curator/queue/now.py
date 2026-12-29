@@ -7,7 +7,7 @@ from collections import deque
 from typing import Literal, NamedTuple
 
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.names_queue import TranslatingNames
+from artwall.catalog.translating.names.queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
 from artwall.curator.queue.blame import Blame
 from artwall.curator.queue.finished import Finished

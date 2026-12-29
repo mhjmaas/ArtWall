@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.names_store import NamesInOrders
+from artwall.catalog.translating.names.store import NamesInOrders
 from artwall.core.config import Settings
 from support.busy_catalog import busy_for
 from support.curator_runs import stored

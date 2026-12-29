@@ -8,7 +8,7 @@ from functools import partial
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.queue.taking import Taken
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.names_queue import TranslatingNames
+from artwall.catalog.translating.names.queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
 from artwall.core.busy_database import once_free
 from artwall.curator.queue.curating import CuratingWorks

@@ -10,16 +10,16 @@ import json
 import sqlite3
 
 from artwall.catalog.queue.places import CHOSEN
+from artwall.catalog.translating.adding import JOINS_ORDER
 from artwall.catalog.translating.again import PartsOfEntries, can_be_made_again
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import (
     CAN_BE_TRANSLATED,
-    JOINS_ORDER,
     all_to_ask,
 )
-from artwall.catalog.translating.named import LackingName, ListedKey
-from artwall.catalog.translating.names import texts_lacking
-from artwall.catalog.translating.names_queue import add_names
+from artwall.catalog.translating.names.lacking import texts_lacking
+from artwall.catalog.translating.names.named import LackingName, ListedKey
+from artwall.catalog.translating.names.queue import add_names
 from artwall.catalog.translating.steps import CURATORS_STEP, DONE_STEP
 
 _PARTS = ("title", "description", "notes")

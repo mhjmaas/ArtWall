@@ -7,8 +7,8 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import NamedTuple
 
-from artwall.catalog.translating.named import EntryKey, GivenName
-from artwall.catalog.translating.names_queue import TranslatingNames
+from artwall.catalog.translating.names.named import EntryKey, GivenName
+from artwall.catalog.translating.names.queue import TranslatingNames
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.translating.names import Names, names_task

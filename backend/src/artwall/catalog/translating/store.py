@@ -28,9 +28,9 @@ from artwall.catalog.translating.lacking import (
     count_works_lacking,
 )
 from artwall.catalog.translating.making_again import has_any_to_make_again
-from artwall.catalog.translating.named import LackingName
-from artwall.catalog.translating.names_of import among_with_names, names_of_all
-from artwall.catalog.translating.names_store import NamesInOrders
+from artwall.catalog.translating.names.named import LackingName
+from artwall.catalog.translating.names.of_works import among_with_names, names_of_all
+from artwall.catalog.translating.names.store import NamesInOrders
 from artwall.catalog.translating.orders import Order, is_only_fetched
 from artwall.catalog.translating.queue import CURATORS_STEP
 from artwall.catalog.translating.saving import (

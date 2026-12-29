@@ -31,16 +31,16 @@ from artwall.catalog.translating.again import (
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.failed import forget_failed_works
 from artwall.catalog.translating.gained import entries_gained, works_gained
-from artwall.catalog.translating.keeping_names import keep_given_names
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
-from artwall.catalog.translating.named import GivenName, LackingName
-from artwall.catalog.translating.names import (
+from artwall.catalog.translating.names.keeping import keep_given_names
+from artwall.catalog.translating.names.lacking import (
     entries_known,
     entries_of_work,
     names_lacking,
     of_entries,
 )
-from artwall.catalog.translating.names_queue import given_up
+from artwall.catalog.translating.names.named import GivenName, LackingName
+from artwall.catalog.translating.names.queue import given_up
 from artwall.catalog.translating.queue import Translating
 from artwall.catalog.translating.translated import (
     SavedTranslation,

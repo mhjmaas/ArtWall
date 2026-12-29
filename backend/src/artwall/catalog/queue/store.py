@@ -24,7 +24,7 @@ from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
-from artwall.catalog.translating.names_queue import (
+from artwall.catalog.translating.names.queue import (
     TranslatingNames,
     any_waits,
     release_all_names,

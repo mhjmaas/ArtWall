@@ -19,10 +19,10 @@ from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.failed import failed_names, failed_works
 from artwall.catalog.translating.lacking import Among, works_lacking
-from artwall.catalog.translating.named import LackingName, ListedKey
-from artwall.catalog.translating.names import all_names_lacking, texts_lacking
-from artwall.catalog.translating.names_of import entries_on_works
-from artwall.catalog.translating.proposed import proposed_lacking
+from artwall.catalog.translating.names.lacking import all_names_lacking, texts_lacking
+from artwall.catalog.translating.names.named import LackingName, ListedKey
+from artwall.catalog.translating.names.of_works import entries_on_works
+from artwall.catalog.translating.names.proposed import proposed_lacking
 
 
 @dataclass(frozen=True)

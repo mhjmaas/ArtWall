@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from artwall.catalog.translating.again import parts_of_entries
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
-from artwall.catalog.translating.lacking_artists import lacking_artists
+from artwall.catalog.translating.names.artists import lacking_artists
 from artwall.catalog.translating.orders import end_orders
 from artwall.catalog.translating.queue import leave
 from artwall.catalog.translating.steps import CURATORS_STEP

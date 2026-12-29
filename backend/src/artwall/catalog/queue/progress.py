@@ -9,7 +9,7 @@ from typing import get_args
 
 from artwall.artworks.record import CurationStatus
 from artwall.catalog.queue.following import NOTHING, Following, read_following
-from artwall.catalog.translating.names_queue import count_names
+from artwall.catalog.translating.names.queue import count_names
 from artwall.catalog.translating.queue import count_waiting
 from artwall.catalog.translating.untranslated import Untranslated
 

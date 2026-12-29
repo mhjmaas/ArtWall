@@ -10,7 +10,7 @@ from collections.abc import Collection
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.saving.choices import EVERYTHING, from_words
 from artwall.catalog.translating.ended import note_curating
-from artwall.catalog.translating.names_queue import (
+from artwall.catalog.translating.names.queue import (
     TranslatingNames,
     languages_with_names,
     mark_names_busy,

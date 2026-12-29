@@ -23,7 +23,7 @@ from artwall.catalog.lists.artists.stored import read_artist, store_artist
 from artwall.catalog.lists.changes import remember_lost
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.catalog.translating.again import PartsOfEntries, entry_as_lacking
-from artwall.catalog.translating.named import GivenName
+from artwall.catalog.translating.names.named import GivenName
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 

@@ -1,6 +1,6 @@
 """The names of artists, styles, tags, and collections that are missing in a language,
 with the sentences about what belongs there, in SQL that runs in the caller's
-transaction. Keeping what the Curator makes of them is in keeping_names.py."""
+transaction. Keeping what the Curator makes of them is in keeping.py."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from artwall.artworks.texts import Texts, text_to_show, text_to_translate
 from artwall.catalog.lists.texts import EntryTexts, read_texts
 from artwall.catalog.saving.artists import ids_of_known_artists
 from artwall.catalog.translating.again import NOTHING, PartsOfEntries, entry_as_lacking
-from artwall.catalog.translating.lacking_artists import lacking_artists
-from artwall.catalog.translating.named import (
+from artwall.catalog.translating.names.artists import lacking_artists
+from artwall.catalog.translating.names.named import (
     GivenName,
     LackingName,
     ListedKey,

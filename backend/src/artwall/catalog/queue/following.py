@@ -13,7 +13,7 @@ from typing import Literal
 from artwall.catalog.queue.places import CHOSEN, FIRST
 from artwall.catalog.translating.can_ask import CanAsk
 from artwall.catalog.translating.ended import EndedOrder, latest_ended
-from artwall.catalog.translating.names_queue import (
+from artwall.catalog.translating.names.queue import (
     first_added,
     languages_with_names,
 )

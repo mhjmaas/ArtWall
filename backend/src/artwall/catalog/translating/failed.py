@@ -13,7 +13,7 @@ from typing import get_args
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import is_missing
 from artwall.artworks.work_texts import texts_of
-from artwall.catalog.translating.named import EntryKey, key_from, stored_key
+from artwall.catalog.translating.names.named import EntryKey, key_from, stored_key
 from artwall.catalog.translating.steps import DONE_STEP, NAME_WAITS
 
 

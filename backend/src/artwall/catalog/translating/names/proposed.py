@@ -29,7 +29,7 @@ from artwall.catalog.lists.proposing.suggestions import (
     shown_suggestions,
     waiting_suggestions,
 )
-from artwall.catalog.translating.named import (
+from artwall.catalog.translating.names.named import (
     GivenName,
     LackingName,
     Original,

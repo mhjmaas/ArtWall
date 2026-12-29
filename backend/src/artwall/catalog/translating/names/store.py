@@ -11,28 +11,28 @@ from pathlib import Path
 from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.schema import open_catalog
 from artwall.catalog.snapshot_cache import SnapshotCache
-from artwall.catalog.translating import names_queue
 from artwall.catalog.translating.again import note_entries_made, parts_of_entries
 from artwall.catalog.translating.gained import entries_gained, names_gained
-from artwall.catalog.translating.keeping_names import keep_given_names
-from artwall.catalog.translating.named import (
+from artwall.catalog.translating.names import queue as names_queue
+from artwall.catalog.translating.names.keeping import keep_given_names
+from artwall.catalog.translating.names.lacking import (
+    of_entries,
+    of_proposed,
+    texts_lacking,
+)
+from artwall.catalog.translating.names.named import (
     EntryKey,
     GivenName,
     LackingName,
     ListedKey,
     ProposedKey,
 )
-from artwall.catalog.translating.names import (
-    of_entries,
-    of_proposed,
-    texts_lacking,
-)
-from artwall.catalog.translating.names_queue import TranslatingNames
-from artwall.catalog.translating.proposed import (
+from artwall.catalog.translating.names.proposed import (
     hides_proposed,
     keep_proposed,
     proposed_lacking,
 )
+from artwall.catalog.translating.names.queue import TranslatingNames
 
 
 class NamesInOrders:

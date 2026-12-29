@@ -11,7 +11,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.work_reasons import curators_words
 from artwall.catalog.for_curator.known_details import files_told_by
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.named import ProposedKey
+from artwall.catalog.translating.names.named import ProposedKey
 from artwall.core.codes import ToldCode
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice, Situation

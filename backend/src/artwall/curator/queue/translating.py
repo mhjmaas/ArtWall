@@ -9,7 +9,7 @@ from functools import partial
 from typing import Generic, Protocol, TypeVar
 
 from artwall.catalog.store import Catalog
-from artwall.catalog.translating.names_queue import TranslatingNames
+from artwall.catalog.translating.names.queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
 from artwall.core.busy_database import is_busy, once_free
 from artwall.curator.queue.finished import Finished

@@ -14,14 +14,14 @@ from pydantic_ai import RunContext, Tool
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import words_of
 from artwall.catalog.saving.edit import MAX_LENGTHS
-from artwall.catalog.translating.named import (
+from artwall.catalog.translating.names.named import (
     EntryKey,
     GivenName,
     LackingName,
     ListedKey,
     Original,
 )
-from artwall.catalog.translating.proposed import keys_of
+from artwall.catalog.translating.names.proposed import keys_of
 from artwall.core.codes import told
 from artwall.curator.exceptions import NoArtworkError
 from artwall.curator.steps import Step
