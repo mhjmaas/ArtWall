@@ -9,7 +9,7 @@ from artwall.artworks.candidates import texts_to_keep
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.reasons import Reason, in_language
 from artwall.artworks.record import Candidate
-from artwall.catalog.saving.curation import Value
+from artwall.catalog.saving.new_values import Value
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain

@@ -3,12 +3,12 @@ language: a user goes before a source, and a source before the Curator."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import replace
 from typing import Literal, get_args
 
 from artwall.artworks.file_titles import with_titles
-from artwall.artworks.origins import CURATOR, USER, Origin, OriginField, is_a_source
+from artwall.artworks.origins import CURATOR, USER, Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import (
@@ -23,17 +23,14 @@ from artwall.artworks.work_texts import (
     Shown,
     shown_of,
     texts_of,
-    values_of,
     with_texts,
 )
+from artwall.catalog.saving.another_match import has_a_users, is_another_match
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 TextField = Literal["title", "description"]
 """What a user can fill in with a text for each language."""
 TEXT_FIELDS: tuple[TextField, ...] = get_args(TextField)
-_Work = tuple[str | None, str | None]
-"""A work in a source: the name of that, and the link."""
-_OF_THE_MATCH: tuple[OriginField, ...] = ("title", "artist")
 
 
 def edited(
@@ -131,7 +128,7 @@ def curated(
 
     After another match, everything else that the work has is outdated, but not what a
     user typed or a file told: it stays, and is about another work."""
-    is_another = _is_another_match(record, found)
+    is_another = is_another_match(record, found)
     for part in TEXT_FIELDS:
         texts = texts_of(record, part)
         if part in found:
@@ -143,7 +140,7 @@ def curated(
                     texts = with_text(texts, one, Text(text, origin))
             if is_another:
                 texts = _without_earlier(texts, now.keys())
-        elif is_another and not _has_a_users(record, part):
+        elif is_another and not has_a_users(record, part):
             texts = {one: _of_earlier(text) for one, text in texts.items()}
         record = _with(record, part, texts, comes_back=is_another)
     return record
@@ -166,43 +163,6 @@ def _has_already(texts: Texts, text: str, origin: Origin) -> bool:
         for language, one in texts.items()
         if language != NOT_KNOWN
     )
-
-
-def _is_another_match(
-    record: ArtworkRecord, found: Mapping[OriginField, tuple[str | int, Origin]]
-) -> bool:
-    """Tell whether what was found is about another match than what the work has.
-
-    The title and the artist tell, because they come from the match itself. A year or a
-    description can be from elsewhere, such as an article about both. While one of the
-    two stays from an earlier match, the work still has that one."""
-    before: set[_Work] = set()
-    for name in _OF_THE_MATCH:
-        if _has_a_users(record, name):
-            continue
-        given = _works_of(_current_origins(record, name))
-        if given and name not in found:
-            return False
-        before |= given
-    now = _works_of(found[name][1] for name in _OF_THE_MATCH if name in found)
-    return bool(now) and now.isdisjoint(before)
-
-
-def _current_origins(record: ArtworkRecord, name: OriginField) -> list[Origin]:
-    """Return who gave what a work has of a detail, without what is outdated."""
-    if name == "title":
-        titles = texts_of(record, name).values()
-        return [one.origin for one in titles if not one.outdated]
-    return [origin for _, origin in values_of(record, name)]
-
-
-def _works_of(origins: Iterable[Origin]) -> set[_Work]:
-    """Return the works in sources that these origins name."""
-    return {(one.name, one.link) for one in origins if is_a_source(one)}
-
-
-def _has_a_users(record: ArtworkRecord, name: OriginField) -> bool:
-    return any(origin.type == "user" for _, origin in values_of(record, name))
 
 
 def _of_earlier(text: Text) -> Text:

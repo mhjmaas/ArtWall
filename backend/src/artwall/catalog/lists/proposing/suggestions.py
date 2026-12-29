@@ -20,7 +20,8 @@ from artwall.catalog.lists.proposing.suggestion_texts import (
 from artwall.catalog.lists.proposing.translated import give_translations
 from artwall.catalog.lists.starters import add_starter_again
 from artwall.catalog.records import detailed_record, update_record
-from artwall.catalog.saving.curation import Suggested, with_suggested
+from artwall.catalog.saving.curation import Suggested
+from artwall.catalog.saving.new_values import with_suggested
 from artwall.languages.telling import written_in
 
 

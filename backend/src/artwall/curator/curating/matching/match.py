@@ -8,7 +8,7 @@ from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.saving.choices import Choices
-from artwall.catalog.saving.curation import Value
+from artwall.catalog.saving.new_values import Value
 from artwall.catalog.saving.what_stays import why_it_stays
 from artwall.core.codes import ToldCode
 from artwall.curator.curating.matching.confirmed import (
