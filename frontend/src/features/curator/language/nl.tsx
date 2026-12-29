@@ -56,7 +56,7 @@ export const nl: typeof en = {
       trouble: "Eerst verbinden",
     },
     pictures: {
-      name: "Laat de afbeeldingen zien",
+      name: "Laat afbeeldingen zien aan de curator",
       hint: "Beter in stijlen en tags, en in het onderscheiden van werken die op elkaar lijken. Er gaat een kleine kopie mee.",
     },
     atOnce: {

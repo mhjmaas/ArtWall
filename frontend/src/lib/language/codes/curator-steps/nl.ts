@@ -125,7 +125,7 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
   "goes-on-without-wikiart":
     "Gaat verder zonder WikiArt: WikiArt is dit uur zo vaak gevraagd als het toestaat.",
   "pictures-switched-off":
-    "Werkt zonder afbeeldingen, omdat “Laat de afbeeldingen zien” uit staat",
+    "Werkt zonder afbeeldingen, omdat “Laat afbeeldingen zien aan de curator” uit staat",
   "pictures-missed-in-test":
     "Werkt zonder afbeeldingen, omdat “Het kan afbeeldingen zien” niet lukte in de test",
   "pictures-not-tested":

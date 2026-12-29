@@ -68,7 +68,7 @@ def test_one_press_translates_everything(in_dutch: Opened) -> None:
     )
     # Nothing was curated since the start, so nobody knows how long it takes.
     expect(box).to_contain_text(
-        "Het gebeurt op de achtergrond. AI-afbeeldingen en overige afbeeldingen doen"
+        "Dit gebeurt op de achtergrond. AI-afbeeldingen en overige afbeeldingen doen"
         " niet mee, en nieuwe kunst is meteen in het Nederlands."
     )
     expect(button_in(page, "Model verbinden")).to_have_count(0)
