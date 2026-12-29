@@ -230,6 +230,18 @@ export function activeFilterList(
       toggleStatus(filters, status),
     ),
   );
+  const untranslated = filters.untranslated
+    ? [
+        {
+          ...valueFilter(
+            `untranslated:${filters.untranslated}`,
+            labels.notTranslated,
+            { ...filters, untranslated: null },
+          ),
+          fullName: labels.untranslated(filters.untranslated),
+        },
+      ]
+    : [];
   return [
     ...favorites,
     ...collections,
@@ -237,5 +249,6 @@ export function activeFilterList(
     ...named,
     ...kinds,
     ...statuses,
+    ...untranslated,
   ];
 }

@@ -3,7 +3,7 @@ so that no answer of the model gets around them, and accepts each text by itself
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 
 from fastapi.concurrency import run_in_threadpool
@@ -31,8 +31,19 @@ from artwall.languages.quotation_marks import without_marks_around
 from artwall.languages.telling import language_of
 from artwall.lookup.results.found_text import clean_line
 
-TRANSLATED = Step(told("texts-translated"), "Translated its texts")
 REFUSED = Step(told("translation-refused"), "Its translation could not be used")
+
+
+def texts_translated(texts: Sequence[str]) -> Step:
+    """Some texts of the work were translated, by the names of what was left."""
+    parts = [one for one in texts if not one.startswith("reason")]
+    if len(parts) < len(texts):
+        parts.append("reasons")
+    return Step(
+        told("texts-translated", parts=parts), f"Translated its {', '.join(parts)}"
+    )
+
+
 _NO_TITLE = Refusal("empty", "Give the title on one line, and nothing else.")
 _WHICH_LANGUAGE = "Also tell which language the original is in, as {name}_language."
 
@@ -75,12 +86,13 @@ def save_translation_tool(translation: Translation) -> Tool[Workbench]:
         left = translation.left
         # Nothing more can come of it, so the model is not asked again.
         ctx.deps.is_over = translation.is_done
+        saved = [one for one in before if one not in left]
         answer = {
-            "saved": [one for one in before if one not in left],
+            "saved": saved,
             "refused": {name: one.why for name, one in refused.items()},
             "still_to_save": left,
         }
-        step = TRANSLATED if len(left) < len(before) else REFUSED
+        step = texts_translated(saved) if saved else REFUSED
         return Answer({name: one for name, one in answer.items() if one}, (step,))
 
     async def prepare(_: RunContext[Workbench], tool: ToolDefinition) -> ToolDefinition:

@@ -59,14 +59,16 @@ def names_lacking(
     """Return those of the entries that have a name, but none in a language, as far as
     the Curator may hear of them."""
     known = entries_known(connection, entry_ids)
-    return _names_lacking(
+    return all_names_lacking(
         connection, language, [one for one in entry_ids if one in known]
     )
 
 
-def _names_lacking(
+def all_names_lacking(
     connection: sqlite3.Connection, language: str, entry_ids: Collection[int]
 ) -> list[LackingName]:
+    """Return the same, whether the Curator may hear of them or not. To find that out
+    goes through all works, and is not needed for the entries of works of art."""
     kinds = {
         entry_id: kind
         for entry_id, kind in connection.execute(
@@ -99,7 +101,7 @@ def texts_lacking(
     those that only lack that."""
     known = entries_known(connection, entry_ids)
     entry_ids = [one for one in entry_ids if one in known]
-    by_id = {one.key: one for one in _names_lacking(connection, language, entry_ids)}
+    by_id = {one.key: one for one in all_names_lacking(connection, language, entry_ids)}
     kinds: dict[int, EntryType] = dict(
         connection.execute(
             "SELECT id, list_name FROM list_entries WHERE list_name != 'artist'"

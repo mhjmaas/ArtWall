@@ -5,6 +5,7 @@ import type {
 } from "./api";
 import type { Kind } from "./completeArtwork";
 import type { StatusFilter } from "./curation";
+import type { Language } from "./language/language";
 import type { FilterCalls } from "./nameFilters";
 import type { Missing, ScanStatus } from "./scanApi";
 import type { Told } from "./told";
@@ -24,6 +25,9 @@ export interface FilterState {
   selectedKinds: Kind[];
   selectedStatuses: StatusFilter[];
   favoritesOnly: boolean;
+  /** Only the works that could not be translated into this language. Only the Curator’s
+   * page leads to them. */
+  untranslated: Language | null;
 }
 
 /** Change the filters. Typing tells that more words may follow. */
@@ -140,6 +144,7 @@ export const initialFilters: FilterState = {
   selectedKinds: [],
   selectedStatuses: [],
   favoritesOnly: false,
+  untranslated: null,
 };
 
 export const initialWallState: WallState = {
@@ -206,7 +211,8 @@ export function activeFilterCount(filters: FilterState): number {
     filters.selectedStyles.length +
     filters.selectedKinds.length +
     filters.selectedStatuses.length +
-    (filters.favoritesOnly ? 1 : 0)
+    (filters.favoritesOnly ? 1 : 0) +
+    (filters.untranslated ? 1 : 0)
   );
 }
 

@@ -3,8 +3,9 @@ such a name lacks in a language, and what the Curator made of that."""
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, cast
 
 from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.languages.offered import NOT_KNOWN
@@ -29,6 +30,23 @@ class ProposedKey(NamedTuple):
 
 
 EntryKey = ListedKey | ProposedKey
+
+
+def stored_key(key: EntryKey) -> tuple[str, str, int, str]:
+    """Return what tells a name apart in a table, by its columns source, list_name,
+    entry_id, and name_key: an ID or a key, and never both."""
+    if isinstance(key, ListedKey):
+        return "entry", key.list_name, key.entry_id, ""
+    return key.source, key.list_name, 0, key.name_key
+
+
+def key_from(row: sqlite3.Row) -> EntryKey:
+    """Return the same from a row with those columns."""
+    if row["source"] == "entry":
+        return ListedKey(cast(EntryType, row["list_name"]), row["entry_id"])
+    return ProposedKey(
+        cast(Source, row["source"]), cast(ListName, row["list_name"]), row["name_key"]
+    )
 
 
 class Original(NamedTuple):

@@ -129,3 +129,16 @@ def telling(page: Page, status: dict[str, Any]) -> None:
 def chip(page: Page) -> Locator:
     """Return the words about the Curator on the ledge of the wall."""
     return page.locator(".curating-chip")
+
+
+def try_again(page: Page) -> Locator:
+    """Return the buttons that translate once more what did not work, in any
+    language."""
+    return progress(page).locator(".queue-problems button")
+
+
+def no_model_page(page: Page, status: dict[str, Any]) -> None:
+    """Open the Curator's page while the queue tells that there is no model."""
+    telling(page, status)
+    page.goto("/curator", wait_until="domcontentloaded")
+    page.get_by_text("Connect a model", exact=True).wait_for()

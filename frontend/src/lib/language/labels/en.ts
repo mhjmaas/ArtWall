@@ -1,4 +1,5 @@
 import { folderName } from "@/lib/folderPaths";
+import { english } from "@/lib/language/writing";
 import type { Period } from "@/lib/periods";
 
 /** A folder inside a sentence, by the last name of its path. The art folder has an empty
@@ -8,6 +9,8 @@ export const called = (folder: string) =>
 
 export const isDecadeOrCentury = (from: number, to: number) =>
   to - from === 9 || to - from === 99;
+
+const { languageName } = english;
 
 /** What filters and groups works, and is no name that a user gave. */
 export const en = {
@@ -36,6 +39,11 @@ export const en = {
   },
   /** What pictures are, as in "3 AI images". */
   kinds: { art: "Art", "ai-image": "AI images", other: "Other" },
+  /** Works that could not be translated into a language, and the same where there is
+   * little room, such as on a filter that is on. */
+  untranslated: (language: string) =>
+    `Not translated to ${languageName(language)}`,
+  notTranslated: "Not translated",
   statuses: {
     curated: "Curated",
     "match-not-confirmed": "Match not confirmed",

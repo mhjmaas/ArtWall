@@ -84,6 +84,8 @@ function title(filter: HeadingFilter): string {
       return few(filter.chosen);
     case "favorites":
       return labels.favorites;
+    case "untranslated":
+      return labels.untranslated(filter.language);
     case "search":
       return `“${filter.words}”`;
   }
@@ -118,6 +120,8 @@ function phrase(filter: HeadingFilter): string {
       return `met tag ${few(filter.chosen)}`;
     case "favorites":
       return "alleen favorieten";
+    case "untranslated":
+      return `niet vertaald naar het ${dutch.languageName(filter.language)}`;
     case "search":
       return `met “${filter.words}”`;
   }

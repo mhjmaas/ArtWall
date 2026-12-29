@@ -15,6 +15,14 @@ import { withPrefix } from "@/lib/navigation/prefix";
 import { isTold, type Told } from "@/lib/told";
 import { sizedAddress, type ThumbnailSize } from "@/lib/thumbnailSize";
 import type { FilterState } from "@/lib/wallState";
+import {
+  isTranslated,
+  isTranslatingNow,
+  isUntranslated,
+  type Translated,
+  type TranslatingNow,
+  type Untranslated,
+} from "./translatingApi";
 
 const QUEUE = "/api/curator/queue";
 export const QUEUE_EVENTS = `${QUEUE}/events`;
@@ -29,6 +37,10 @@ const STATES = [
   "done",
 ] as const;
 export type QueueState = (typeof STATES)[number];
+
+const TASKS = ["curating", "translating"] as const;
+/** What the Curator does with a work. */
+export type Task = (typeof TASKS)[number];
 
 /** Tell whether there is a queue that the Curator goes through, also while it
  * stands still. */
@@ -68,6 +80,8 @@ export interface BusyWork {
   doing: Doing | null;
   /** For how many whole minutes it is busy with the work. */
   minutes: number;
+  /** It is translated, and not curated. */
+  is_translation?: true;
 }
 
 /** A work that the Curator finished lately. */
@@ -83,10 +97,19 @@ export interface FinishedWork {
   notes: string | null;
   notes_language: string | null;
   artwalls_notes: Told[];
+  /** Whether translating it worked. Left out for a work that it curated. */
+  is_translated?: boolean;
 }
 
 export interface QueueStatus {
   state: QueueState;
+  /** Which of the two is told of first, wherever there is only room for one. */
+  leads: Task;
+  /** Null while nothing waits for a translation. */
+  translating: TranslatingNow | null;
+  /** The order for translations that is done, or null when the Curator curated since. */
+  translated: Translated | null;
+  untranslated: Untranslated[];
   /** The first run was started, so new art joins the queue by itself. */
   started: boolean;
   /** The works of art that it looked at, of those it looked at or is to. */
@@ -128,7 +151,8 @@ function isBusyWork(value: unknown): value is BusyWork {
     isNullableString(value.artist) &&
     isSteps(value.steps) &&
     (value.doing === null || isDoing(value.doing)) &&
-    isFiniteNumber(value.minutes)
+    isFiniteNumber(value.minutes) &&
+    (value.is_translation === undefined || value.is_translation === true)
   );
 }
 
@@ -144,7 +168,9 @@ function isFinishedWork(value: unknown): value is FinishedWork {
     isNullableString(value.notes) &&
     isNullableString(value.notes_language) &&
     Array.isArray(value.artwalls_notes) &&
-    value.artwalls_notes.every(isTold)
+    value.artwalls_notes.every(isTold) &&
+    (value.is_translated === undefined ||
+      typeof value.is_translated === "boolean")
   );
 }
 
@@ -155,6 +181,11 @@ export function isQueueStatus(value: unknown): value is QueueStatus {
   const { counts } = value;
   return (
     STATES.some((state) => state === value.state) &&
+    TASKS.some((task) => task === value.leads) &&
+    (value.translating === null || isTranslatingNow(value.translating)) &&
+    (value.translated === null || isTranslated(value.translated)) &&
+    Array.isArray(value.untranslated) &&
+    value.untranslated.every(isUntranslated) &&
     typeof value.started === "boolean" &&
     isFiniteNumber(value.done) &&
     isFiniteNumber(value.of) &&

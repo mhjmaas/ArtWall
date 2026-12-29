@@ -1,17 +1,59 @@
 /** What the Curator’s page, the ledge, and the menu say about the state of the queue,
  * from the messages, and how far it is. */
 
-import type { QueueStatus } from "./queueApi";
+import type { QueueState, QueueStatus } from "./queueApi";
+import type { TranslatingNow } from "./translatingApi";
 import type { QueueWords } from "./language/queue/messages";
 
+/** What the page tells of translating first, or null when that is curating. */
+export const translatingFirst = ({ leads, translating }: QueueStatus) =>
+  leads === "translating" ? translating : null;
+
+/** What is counted of the queue. */
+export interface Counted {
+  done: number;
+  of: number;
+  /** They are names of artists and lists, in an order without works. */
+  areNames: boolean;
+}
+
+/** Count what the page tells of first. Null when that is one work or a few that a user
+ * asked to translate, or an order that is done. */
+export function countedOf(status: QueueStatus): Counted | null {
+  if (status.leads === "curating") {
+    return { done: status.done, of: status.of, areNames: false };
+  }
+  const now = status.translating;
+  if (now?.works) {
+    return { done: now.done, of: now.works, areNames: false };
+  }
+  return now?.names
+    ? { done: now.names_done, of: now.names, areNames: true }
+    : null;
+}
+
 /** How far it is, in whole percents, as the ledge says it. */
-export function percentDone({ done, of }: QueueStatus): number {
+export function percentDone({ done, of }: Counted): number {
   return of ? Math.floor((done / of) * 100) : 0;
 }
 
 /** How far it is, in percents with one decimal, as wide as a bar shows it. */
-export function shareDone({ done, of }: QueueStatus): number {
+export function shareDone({ done, of }: Counted): number {
   return of ? Math.round((done / of) * 1000) / 10 : 0;
+}
+
+/** The heading of the page. */
+export function heading(status: QueueStatus, words: QueueWords): string {
+  const { translating, headings } = words;
+  if (status.leads === "translating") {
+    if (!status.translating) {
+      return translating.done;
+    }
+    if (status.state === "working") {
+      return translating.working;
+    }
+  }
+  return headings[status.state];
 }
 
 /** The time left, by the latest works, such as "About 4 days left, at 6
@@ -23,8 +65,33 @@ export function timeLeft(status: QueueStatus, { more }: QueueWords): string {
     : more.working(left, Math.max(1, Math.round(pace)));
 }
 
+function translatingText(
+  state: QueueState,
+  now: TranslatingNow,
+  { more, translating }: QueueWords,
+): string {
+  switch (state) {
+    case "pausing":
+      return translating.more.pausing(now.language);
+    case "paused":
+      return translating.more.paused(now.language);
+    case "lost":
+      return translating.more.lost(now.language, more.lost);
+    default:
+      return translating.more.now(now);
+  }
+}
+
 /** What the heading of the page says more. */
 export function headingText(status: QueueStatus, words: QueueWords): string {
+  const now = translatingFirst(status);
+  if (now) {
+    return translatingText(status.state, now, words);
+  }
+  if (status.leads === "translating" && status.translated) {
+    const { language, seconds } = status.translated;
+    return words.translating.more.done(language, seconds);
+  }
   switch (status.state) {
     case "working":
       return timeLeft(status, words);
@@ -57,8 +124,12 @@ export function wikiArtWait(
 export function menuLine(
   status: QueueStatus,
   model: string,
-  { menu, headings }: QueueWords,
+  { menu, headings, translating }: QueueWords,
 ): string {
+  const now = translatingFirst(status);
+  if (now && status.state === "working") {
+    return translating.menu(now.seconds_left);
+  }
   switch (status.state) {
     case "no-model":
       return menu.noModel;
@@ -80,12 +151,17 @@ export function menuLine(
 /** What the ledge of the wall says, on wide screens; null when it says nothing. */
 export function chipText(
   status: QueueStatus,
-  { chip }: QueueWords,
+  { chip, translating }: QueueWords,
 ): string | null {
   switch (status.state) {
     case "working":
-    case "pausing":
-      return chip.curating(percentDone(status));
+    case "pausing": {
+      const counted = countedOf(status);
+      const percent = counted && percentDone(counted);
+      return status.leads === "translating"
+        ? translating.chip(percent)
+        : chip.curating(percent ?? 0);
+    }
     case "paused":
       return chip.paused;
     case "lost":

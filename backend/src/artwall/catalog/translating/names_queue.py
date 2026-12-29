@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable, Sequence
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
-from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.catalog.queue.places import CHOSEN
-from artwall.catalog.translating.named import EntryKey, ListedKey, ProposedKey, Source
+from artwall.catalog.translating.failed import forget_failed_names, note_failed_names
+from artwall.catalog.translating.named import EntryKey, key_from, stored_key
 
 MOST_TRIES = 3
 _AT_ONCE = {"artist": 50, "entry": 20, "suggestion": 15, "proposal": 15}
@@ -42,21 +42,6 @@ class NextNames(NamedTuple):
     names: TranslatingNames
 
 
-def _stored(key: EntryKey) -> tuple[str, str, int, str]:
-    """Return what tells a name apart in the table: an ID or a key, and never both."""
-    if isinstance(key, ListedKey):
-        return "entry", key.list_name, key.entry_id, ""
-    return key.source, key.list_name, 0, key.name_key
-
-
-def _key_from(row: sqlite3.Row) -> EntryKey:
-    if row["source"] == "entry":
-        return ListedKey(cast(EntryType, row["list_name"]), row["entry_id"])
-    return ProposedKey(
-        cast(Source, row["source"]), cast(ListName, row["list_name"]), row["name_key"]
-    )
-
-
 def add_names(
     connection: sqlite3.Connection,
     language: str,
@@ -65,13 +50,15 @@ def add_names(
 ) -> None:
     """Have names wait, those that are done or given up too. One that waits already
     keeps its place and its tries."""
+    names = tuple(names)
+    forget_failed_names(connection, language, names)
     connection.executemany(
         "INSERT INTO names_to_translate"
         " (language, source, list_name, entry_id, name_key, added)"
         " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE"
         " SET is_done = 0, tries = 0, put_off = 0, added = excluded.added"
         f" WHERE NOT ({_WAITS})",
-        [(language, *_stored(key), added) for key in names],
+        [(language, *stored_key(key), added) for key in names],
     )
 
 
@@ -104,8 +91,19 @@ def next_names(
     among_them = _AFTER_THE_WORKS if first["put_off"] else 0
     return NextNames(
         (CHOSEN, first["added"], True, among_them),
-        TranslatingNames(first["language"], tuple(_key_from(row) for row in rows)),
+        TranslatingNames(first["language"], tuple(key_from(row) for row in rows)),
     )
+
+
+def first_added(connection: sqlite3.Connection, fetching: Iterable[str]) -> int | None:
+    """Return when the names that go first were added, busy ones too, without those in a
+    language in which the sources are still asked."""
+    left_out = set(fetching)
+    rows = connection.execute(
+        f"SELECT added, language FROM names_to_translate WHERE {_WAITS}"
+        " GROUP BY added, language ORDER BY added"
+    )
+    return next((added for added, one in rows if one not in left_out), None)
 
 
 def mark_names_busy(connection: sqlite3.Connection, names: TranslatingNames) -> None:
@@ -130,10 +128,15 @@ def settle_names(
     connection: sqlite3.Connection, names: TranslatingNames, left: Sequence[EntryKey]
 ) -> None:
     """Be done with the names that a task was about, and count a failed try of those
-    that it left. All of them stay until the order ends, which counts them."""
+    that it left. All of them stay until the order ends, which counts them, and those
+    that failed for the last time are kept beyond it."""
     done = [one for one in names.keys if one not in set(left)]
     _update(connection, names.language, done, "busy = 0, is_done = 1")
     _update(connection, names.language, left, "busy = 0, tries = tries + 1")
+    now_failed = given_up(connection, names.language)
+    note_failed_names(
+        connection, names.language, (one for one in left if one in now_failed)
+    )
 
 
 def _update(
@@ -141,7 +144,7 @@ def _update(
 ) -> None:
     connection.executemany(
         f"UPDATE names_to_translate SET {change} WHERE {_IS_ONE}",
-        [(language, *_stored(key)) for key in keys],
+        [(language, *stored_key(key)) for key in keys],
     )
 
 
@@ -163,7 +166,7 @@ def any_waits(connection: sqlite3.Connection, names: TranslatingNames) -> bool:
     return any(
         connection.execute(
             f"SELECT 1 FROM names_to_translate WHERE {_WAITS} AND {_IS_ONE}",
-            (names.language, *_stored(key)),
+            (names.language, *stored_key(key)),
         ).fetchone()
         for key in names.keys
     )
@@ -194,4 +197,4 @@ def given_up(connection: sqlite3.Connection, language: str) -> set[EntryKey]:
         " AND tries >= ?",
         (language, MOST_TRIES),
     )
-    return {_key_from(row) for row in rows}
+    return {key_from(row) for row in rows}

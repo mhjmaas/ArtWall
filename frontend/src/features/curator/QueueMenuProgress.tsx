@@ -3,6 +3,7 @@ import { sharedMessages } from "@/lib/language/messages";
 import QueueBar from "./QueueBar";
 import type { QueueAction, QueueStatus } from "./queueApi";
 import { messages } from "./language/queue/messages";
+import { countedOf } from "./queueWords";
 import type { Queue } from "./useQueue";
 
 /** What the menu can offer to do about the queue. */
@@ -24,7 +25,8 @@ export default function QueueMenuProgress({
   queue,
   offer,
 }: QueueMenuProgressProps) {
-  const { actions, progress } = useMessages(messages);
+  const { actions, progress, translating } = useMessages(messages);
+  const counted = countedOf(status);
   const { tryAgain } = useMessages(sharedMessages);
   const labels: Record<QueueOffer, string> = {
     pause: actions.pause,
@@ -38,12 +40,16 @@ export default function QueueMenuProgress({
         className="curator-menu-progress"
         data-still={standsStill || undefined}
       >
-        <div>
-          <QueueBar status={status} />
-          <small>
-            {progress.doneOf(status.done, status.of)}
-          </small>
-        </div>
+        {counted && (
+          <div>
+            <QueueBar counted={counted} />
+            <small>
+              {counted.areNames
+                ? translating.namesDone(counted.done, counted.of)
+                : progress.doneOf(counted.done, counted.of)}
+            </small>
+          </div>
+        )}
         {offer && (
           <button
             type="button"

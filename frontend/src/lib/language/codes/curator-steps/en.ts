@@ -35,6 +35,14 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "saving-details": "Saving the details",
 };
 
+/** The texts of a work, by the names that the Curator’s tool has for them. */
+const TEXTS: Partial<Record<string, string>> = {
+  title: "the title",
+  description: "the description",
+  notes: "its notes",
+  reasons: "its reasons",
+};
+
 const found = (works: number) =>
   works === 0 ? "Found no work" : `Found ${counted(works, WORKS)}`;
 
@@ -116,7 +124,8 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
     "Works without pictures, because the model did not pass “It can see pictures”",
   "pictures-not-tested":
     "Works without pictures, because the model could not be tested",
-  "texts-translated": "Translated its texts",
+  "texts-translated": ({ parts }) =>
+    `Translated ${all(parts.map((part) => TEXTS[part] ?? part))}`,
   "names-translated": "Translated names",
   "translation-refused":
     "The translation did not pass Artwall’s check, so the Curator corrects it",

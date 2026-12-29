@@ -111,13 +111,15 @@ def _telling(visit: Visit, state: str, **more: Any) -> Page:
     return page
 
 
-def _page(visit: Visit, state: str, **more: Any) -> None:
+def shows_page(visit: Visit, state: str, **more: Any) -> None:
+    """Open the Curator's page in this state."""
     page = _telling(visit, state, **more)
     page.goto("/curator", wait_until="domcontentloaded")
     progress(page).wait_for()
 
 
-def _menu(visit: Visit, state: str, **more: Any) -> None:
+def shows_menu(visit: Visit, state: str, **more: Any) -> None:
+    """Open the menu on the wall in this state."""
     page = _telling(visit, state, **more)
     page.goto("/", wait_until="domcontentloaded")
     wait_for_artwork(page)
@@ -135,47 +137,47 @@ AT_WORK = {
 
 @CURATOR.screen
 def working(visit: Visit) -> None:
-    _page(visit, "working", **AT_WORK)
+    shows_page(visit, "working", **AT_WORK)
 
 
 @CURATOR.screen
 def pausing(visit: Visit) -> None:
-    _page(visit, "pausing")
+    shows_page(visit, "pausing")
 
 
 @CURATOR.screen
 def paused(visit: Visit) -> None:
-    _page(visit, "paused")
+    shows_page(visit, "paused")
 
 
 @CURATOR.screen
 def model_does_not_answer(visit: Visit) -> None:
-    _page(visit, "lost", retry_in=60)
+    shows_page(visit, "lost", retry_in=60)
 
 
 @CURATOR.screen
 def done(visit: Visit) -> None:
-    _page(visit, "done")
+    shows_page(visit, "done")
 
 
 @CURATOR.screen
 def not_started(visit: Visit) -> None:
-    _page(visit, "not-started", started=False, done=0, more=1204, finished=[])
+    shows_page(visit, "not-started", started=False, done=0, more=1204, finished=[])
 
 
 @CURATOR.screen
 def menu_while_it_works(visit: Visit) -> None:
-    _menu(visit, "working", **AT_WORK)
+    shows_menu(visit, "working", **AT_WORK)
 
 
 @CURATOR.screen
 def menu_while_it_is_paused(visit: Visit) -> None:
-    _menu(visit, "paused")
+    shows_menu(visit, "paused")
 
 
 @CURATOR.screen
 def menu_while_its_model_is_silent(visit: Visit) -> None:
-    _menu(visit, "lost")
+    shows_menu(visit, "lost")
 
 
 @CURATOR.screen

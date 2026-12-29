@@ -68,6 +68,8 @@ class FakeModel:
     script: list[list[tuple[str, dict[str, Any]]]] | None = None
     # Whether it translates what the Curator asks for, whatever its script is.
     translates: bool = False
+    # Of a work with these words in its texts, it gives no translation.
+    cannot_translate: str | None = None
     # The turn before which it waits until the gate opens, as a slow model does.
     hold_before: int | None = None
     gate: threading.Event = field(default_factory=threading.Event)
@@ -95,6 +97,9 @@ class FakeModel:
         if self.translates and asks_for_translation(tools, text):
             if self.hold_before is not None:
                 self.gate.wait(10)
+            is_work = tools[0] == "save_translation"
+            if is_work and self.cannot_translate and self.cannot_translate in text:
+                return 200, _said("I cannot do that.")
             return 200, _called(tools[0], translation(tools[0], text))
         if self.script is None and _has_picture(messages):
             if not self.sees:

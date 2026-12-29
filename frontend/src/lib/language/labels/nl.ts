@@ -1,4 +1,5 @@
 import { folderName } from "@/lib/folderPaths";
+import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
 /** A folder inside a sentence, by the last name of its path. The art folder has an empty
@@ -31,6 +32,9 @@ export const nl: typeof en = {
     return isDecade(from, to) ? `Jaren ${from}` : `${from}–${to}`;
   },
   kinds: { art: "Kunst", "ai-image": "AI-afbeeldingen", other: "Overig" },
+  untranslated: (language) =>
+    `Niet vertaald naar het ${dutch.languageName(language)}`,
+  notTranslated: "Niet vertaald",
   statuses: {
     curated: "Gecureerd",
     "match-not-confirmed": "Match niet bevestigd",

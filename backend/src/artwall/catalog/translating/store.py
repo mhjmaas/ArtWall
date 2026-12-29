@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Literal
 
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.for_curator.hidden_names import HiddenNames
@@ -26,8 +27,8 @@ from artwall.catalog.translating.lacking import (
     count_lacking,
     count_works_lacking,
 )
-from artwall.catalog.translating.named import LackingName, ListedKey
-from artwall.catalog.translating.names_of import names_of_all, names_of_works
+from artwall.catalog.translating.named import LackingName
+from artwall.catalog.translating.names_of import among_with_names, names_of_all
 from artwall.catalog.translating.names_store import NamesInOrders
 from artwall.catalog.translating.orders import Order, is_only_fetched
 from artwall.catalog.translating.queue import CURATORS_STEP
@@ -39,6 +40,15 @@ from artwall.catalog.translating.saving import (
     save_found_names,
 )
 from artwall.catalog.translating.turns import Turn
+from artwall.catalog.translating.untranslated import (
+    unanswered_works,
+    untranslated_names,
+    untranslated_works,
+)
+
+AgainWhat = Literal["failed", "names", "unanswered"]
+"""What did not work: works or names that could not be translated, or works for which a
+source did not answer."""
 
 
 @dataclass(frozen=True)
@@ -130,13 +140,44 @@ class TranslationStore:
             orders.order(connection, language, can_ask)
         self._changes += 1
 
-    def order_from_curator(self, language: str, can_ask: CanAsk) -> None:
+    def order_from_curator(self, language: str, can_ask: CanAsk) -> bool:
         """Have the Curator translate all that lacks something in a language: the works,
-        and the artists, the lists, and what it proposes for those."""
+        and the artists, the lists, and what it proposes for those. Return whether there
+        is a new snapshot for that."""
         with self._writing() as connection:
             names = names_of_all(connection, language, self._hidden)
-            orders.order_from_curator(connection, language, can_ask, names)
+            has_new = orders.order_from_curator(connection, language, can_ask, names)
         self._changes += 1
+        return has_new
+
+    def order_again(
+        self, language: str, what: AgainWhat, source: str | None, can_ask: CanAsk
+    ) -> tuple[int, bool]:
+        """Have the Curator translate once more what did not work, as untranslated.py
+        counts it. Of the works for which a source did not answer, it can be only those
+        of one. Return how many works or names that are, and whether there is a new
+        snapshot, likewise."""
+        with self._writing() as connection:
+            works: list[int] = []
+            if what == "failed":
+                works = untranslated_works(connection, language)
+            elif what == "unanswered":
+                silent = unanswered_works(connection, language)
+                works = [
+                    work
+                    for name, those in silent.items()
+                    if source in (None, name)
+                    for work in those
+                ]
+            among, names = among_with_names(connection, language, works)
+            if what == "names":
+                names = untranslated_names(connection, language, self._hidden)
+            count = len(names) if what == "names" else len(works)
+            has_new = count > 0 and orders.order_from_curator(
+                connection, language, can_ask, names, among
+            )
+        self._changes += 1
+        return count, has_new
 
     def count_selection(self, filters: ActiveFilters) -> tuple[str, int]:
         """Return the language of Artwall, and how many of the works that a search and
@@ -150,17 +191,18 @@ class TranslationStore:
 
     def order_selection(
         self, language: str, filters: ActiveFilters, can_ask: CanAsk
-    ) -> int:
+    ) -> tuple[int, bool]:
         """Have the Curator translate the works that a search and filters choose now, as
         far as they lack something, with the names on them. Return how many works that
-        are."""
+        are, and whether there is a new snapshot, as for all works."""
         with self._writing() as connection:
             among, names = self._selected(connection, language, filters)
             count = count_works_lacking(connection, language, among)
-            if count:
-                orders.order_from_curator(connection, language, can_ask, names, among)
+            has_new = count > 0 and orders.order_from_curator(
+                connection, language, can_ask, names, among
+            )
         self._changes += 1
-        return count
+        return count, has_new
 
     def _selected(
         self, connection: sqlite3.Connection, language: str, filters: ActiveFilters
@@ -176,15 +218,7 @@ class TranslationStore:
                 matching.values,
             )
         ]
-        names = names_of_works(connection, language, works)
-        lacking = [
-            one.key.entry_id
-            for one in names
-            if one.lacks_name
-            and one.kind != "artist"
-            and isinstance(one.key, ListedKey)
-        ]
-        return Among(works, lacking), names
+        return among_with_names(connection, language, works)
 
     def stop(self) -> None:
         """Forget every order. What was found stays."""

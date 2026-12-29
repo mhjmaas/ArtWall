@@ -9,7 +9,8 @@ from collections.abc import Collection
 
 from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.snapshot_cache import SnapshotCache
-from artwall.catalog.translating.named import LackingName
+from artwall.catalog.translating.lacking import Among
+from artwall.catalog.translating.named import LackingName, ListedKey
 from artwall.catalog.translating.names import texts_lacking
 from artwall.catalog.translating.proposed import has_proposed, proposed_lacking
 
@@ -31,7 +32,14 @@ def names_of_works(
 ) -> list[LackingName]:
     """Return what is lacking of the artists, styles, tags, and collections of some
     works, by their numbers."""
-    entries = [
+    return texts_lacking(connection, language, entries_on_works(connection, works))
+
+
+def entries_on_works(
+    connection: sqlite3.Connection, works: Collection[int]
+) -> list[int]:
+    """Return the IDs of the artists, styles, tags, and collections of some works."""
+    return [
         entry_id
         for (entry_id,) in connection.execute(
             "WITH chosen AS (SELECT value AS work FROM json_each(?))"
@@ -44,4 +52,17 @@ def names_of_works(
             (json.dumps(list(works)),),
         )
     ]
-    return texts_lacking(connection, language, entries)
+
+
+def among_with_names(
+    connection: sqlite3.Connection, language: str, works: Collection[int]
+) -> tuple[Among, list[LackingName]]:
+    """Return some works with the entries on them that lack a name, by which they lack
+    something too, and all that is lacking of the names on them."""
+    names = names_of_works(connection, language, works)
+    lacking = [
+        one.key.entry_id
+        for one in names
+        if one.lacks_name and one.kind != "artist" and isinstance(one.key, ListedKey)
+    ]
+    return Among(works, lacking), names

@@ -184,8 +184,9 @@ def _record(folder: Path) -> None:
         ).fetchone()
         page = "https://www.wikidata.org/wiki/Q1"
         for table, row in {
-            # Since structure 27 the Curator carries it out, first with the names.
-            "translation_orders": ("nl", 1, 2, 1, 1),
+            # Since structure 27 the Curator carries it out, first with the names, and
+            # since 28 with when it was asked for.
+            "translation_orders": ("nl", 1, 2, 1, 1, 1_790_000_000.0),
             "languages_only_fetched": ("nl",),
             "names_to_translate": (
                 "nl",
@@ -201,6 +202,10 @@ def _record(folder: Path) -> None:
             "names_asked": (sea, page, "nl"),
             "artists_asked": (1, "etienne", "nl"),
             "names_unanswered": (sea, "nl", "Wikidata"),
+            # From structure 28 on: what came of the orders before.
+            "ended_orders": ("en", 2, 1, 90.0, 0),
+            "untranslated_works": (sea, "nl"),
+            "untranslated_names": ("nl", "suggestion", "tag", 0, "golven"),
         }.items():
             marks = ", ".join("?" * len(row))
             connection.execute(f"INSERT INTO {table} VALUES ({marks})", row)

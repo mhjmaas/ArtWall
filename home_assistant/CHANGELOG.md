@@ -19,6 +19,8 @@ Added:
   artists, and your styles, tags, and collections. It goes on in the background, and never changes
   what you typed. Without a model, Artwall offers to fetch the titles and artists that your sources
   know. **Curate these** in the menu can do the same for only the works on the wall.
+- The Curator's page, the menu, and the ledge of the wall tell how far translating is, and what did
+  not work afterwards. You can look at those works on the wall, and have them tried again.
 - **Translate to Dutch** in the Curator's notes on a work has the Curator translate its title,
   description, and notes, with the names that it lacks. What you typed stays.
 - When Artwall is not in English, **Test the model** also has the Curator's model translate a

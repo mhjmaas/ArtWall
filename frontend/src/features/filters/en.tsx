@@ -96,6 +96,8 @@ export const en = {
     obstacles: {
       favorites: "Favorites cannot be part of a saved collection.",
       "saved-search": "A saved search cannot be part of another one.",
+      untranslated:
+        "What could not be translated changes by itself, so it cannot be saved.",
     },
   },
   deleting: {

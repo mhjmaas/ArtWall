@@ -186,6 +186,7 @@ def count_lacking(
         ) ON asked = number
         LEFT JOIN names_unanswered AS silent
             ON silent.work = number AND silent.language = :language
+            AND (lacks_title OR lacks_artist)
         GROUP BY source
         """,
         _values(connection, language, can_ask),
@@ -195,6 +196,34 @@ def count_lacking(
         can_fetch=any(to_ask for _, _, to_ask in rows),
         unanswered={source: works for source, works, _ in rows if source is not None},
     )
+
+
+class Lacks(NamedTuple):
+    """A work that lacks something, and which of its names."""
+
+    work: int
+    """Its number."""
+    title: bool
+    artist: bool
+
+
+def works_lacking(
+    connection: sqlite3.Connection,
+    language: str,
+    among: Among,
+    *,
+    without_artists: Collection[int] = (),
+) -> list[Lacks]:
+    """Return those of some works that lack something in a language, whatever the name of
+    some artists, given by the IDs of their entries, is."""
+    values = _values_among(connection, language, CanAsk(), among)
+    artists = set(json.loads(values["artists"])).difference(without_artists)
+    rows = connection.execute(
+        f"{_FOUND.format(only=_ONLY)} SELECT number, lacks_title, lacks_artist"
+        " FROM lacking ORDER BY number",
+        {**values, "artists": json.dumps(list(artists))},
+    )
+    return [Lacks(work, bool(title), bool(artist)) for work, title, artist in rows]
 
 
 class ToAsk(NamedTuple):

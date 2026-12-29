@@ -144,9 +144,11 @@ def rounds(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     counted: list[int] = []
     progress = CuratorQueueStore.progress
 
-    def counting(self: CuratorQueueStore) -> QueueProgress:
+    def counting(
+        self: CuratorQueueStore, leave_out: Collection[str] = ()
+    ) -> QueueProgress:
         counted.append(1)
-        return progress(self)
+        return progress(self, leave_out)
 
     monkeypatch.setattr(CuratorQueueStore, "progress", counting)
     return counted

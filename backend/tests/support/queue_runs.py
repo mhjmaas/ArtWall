@@ -122,7 +122,7 @@ async def _is_away(seconds: float) -> bool:
     return False
 
 
-async def _translates_nothing(work: object) -> Outcome:
+async def _translates_nothing(work: object, *_: object) -> Outcome:
     raise AssertionError(f"Nothing was to be translated: {work}")
 
 

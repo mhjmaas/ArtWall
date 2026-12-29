@@ -53,6 +53,8 @@ function title(filter: HeadingFilter): string {
       return few(filter.chosen);
     case "favorites":
       return labels.favorites;
+    case "untranslated":
+      return labels.untranslated(filter.language);
     case "search":
       return `“${filter.words}”`;
   }
@@ -83,6 +85,8 @@ function phrase(filter: HeadingFilter): string {
       return `tagged ${few(filter.chosen)}`;
     case "favorites":
       return "favorites only";
+    case "untranslated":
+      return `not translated to ${english.languageName(filter.language)}`;
     case "search":
       return `matching “${filter.words}”`;
   }

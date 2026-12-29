@@ -64,9 +64,11 @@ export default function CuratorPage({
   const queue = useQueue();
   const { status } = queue;
   usePageKeys({ Escape: onClose });
-  const noModel = model !== null && !model.connected;
-  const shown =
-    !noModel && status && status.state !== "no-model" ? status : null;
+  // The model is read once, and the queue tells when it is gone since.
+  const noModel =
+    model !== null && (!model.connected || status?.state === "no-model");
+  const waiting = status?.translating;
+  const shown = noModel || status?.state === "no-model" ? null : status;
   const action = shown && ACTIONS[shown.state];
 
   // As on the wall, the ledge comes first in the page and only looks last.
@@ -128,8 +130,16 @@ export default function CuratorPage({
         {noModel && (
           <WallWords
             heading="h1"
-            title={page.noModel.title}
-            text={page.noModel.text}
+            title={
+              waiting?.is_order
+                ? words.translating.noModel.title
+                : page.noModel.title
+            }
+            text={
+              waiting?.is_order
+                ? words.translating.noModel.text(waiting.language)
+                : page.noModel.text
+            }
             action={{ label: page.noModel.connect, run: onOpenModel }}
           />
         )}
@@ -140,6 +150,7 @@ export default function CuratorPage({
               status={shown}
               links={links}
               onCurateAgain={onCurateAgain}
+              onStart={() => queue.ask("start")}
             />
           </div>
         )}

@@ -64,3 +64,26 @@ def test_an_order_that_waited_goes_on_for_the_sources_alone(
         assert is_only_fetched(connection, "nl")
     assert (waiting.language, waiting.works, waiting.done) == ("nl", 2, 1)
     assert catalog.queue.progress().to_translate == 0
+
+
+def test_an_order_that_ran_before_structure_28_tells_what_failed_in_it(
+    recorded_settings: Settings,
+) -> None:
+    """Nobody kept which works did, or when it was asked for."""
+    data_dir = recorded_settings.data_dir
+    put_back(27, data_dir)
+    with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        connection.execute("UPDATE names_to_translate SET tries = 3")
+        connection.execute("UPDATE translation_queue SET step = 20")
+        connection.commit()
+    catalog = Catalog(data_dir)
+
+    [told] = catalog.queue.progress().following.untranslated
+    catalog.translations.next_turn(CanAsk(), CanAsk(), 1)
+    after = catalog.queue.progress().following
+
+    assert (told.language, told.works, told.names) == ("nl", (), 1)
+    assert after.untranslated == (told,)
+    with catalog.connect() as connection:
+        [ended] = connection.execute("SELECT * FROM ended_orders").fetchall()
+    assert (ended["works"], ended["names"], ended["seconds"]) == (2, 0, None)

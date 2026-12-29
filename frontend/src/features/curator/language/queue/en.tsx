@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { Part, QueueState } from "@/features/curator/queueApi";
+import { en as translating } from "@/features/curator/language/translating/en";
 import { about } from "@/lib/language/time/en";
 
 const { clockTime, counted, dayAndMonth, languageName, number, plural } =
@@ -35,6 +36,8 @@ const LOST =
   "Artwall tries again every minute. The queue is safe, and nothing is skipped.";
 
 export const en = {
+  /** While it translates, and once it did. */
+  translating,
   headings,
   /** What the heading says more. */
   more: {

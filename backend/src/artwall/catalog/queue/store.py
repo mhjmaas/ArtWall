@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
+from artwall.catalog.for_curator.hidden_names import HiddenNames
 from artwall.catalog.queue import entries, giving_up, taking
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.places import Place
@@ -23,6 +24,7 @@ from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.names_queue import (
     TranslatingNames,
     any_waits,
@@ -43,10 +45,16 @@ class CuratorQueueStore:
     """Keep the works that wait for the Curator in the same SQLite database as the
     catalog, so that they survive restarts and follow scans in one transaction."""
 
-    def __init__(self, data_dir: Path, saved_searches: SavedSearchStore) -> None:
+    def __init__(
+        self,
+        data_dir: Path,
+        saved_searches: SavedSearchStore,
+        hidden: SnapshotCache[HiddenNames],
+    ) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
         self._saved_searches = saved_searches
+        self._hidden = hidden
 
     def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
         initialize_database(self.data_dir, self.db_path)
@@ -197,11 +205,12 @@ class CuratorQueueStore:
             advance_snapshot(connection)
         return added
 
-    def progress(self) -> QueueProgress:
-        """Return the works of art by status, and how the queue runs."""
+    def progress(self, leave_out: Collection[str] = ()) -> QueueProgress:
+        """Return the works of art by status, and how the queue runs, while some of the
+        works wait for something else."""
         with self._connect() as connection:
             connection.execute("BEGIN")
-            return read_progress(connection)
+            return read_progress(connection, self._hidden, leave_out)
 
     def set_paused(self, paused: bool) -> None:
         """Pause the queue, or let it go on, also after a restart."""

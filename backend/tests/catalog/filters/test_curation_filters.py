@@ -236,3 +236,29 @@ def test_works_whose_match_is_not_confirmed_are_found_with_every_filter(
     assert found(client, status=unconfirmed) == {BLUE_RAY}
     store(client, BLUE_RAY, {"year": 1912})
     assert found(client, status=unconfirmed) == set()
+
+
+def test_works_that_could_not_be_translated_are_found_with_every_filter(
+    client: TestClient,
+) -> None:
+    """Only those that lack something still. That one failed is all that an order keeps
+    of it."""
+    mark = {"folder": "", "kind": "art"}
+    assert client.put("/api/folders/mark", json=mark).status_code == 200
+    for path, title in ((SUNSET, "Sunset"), (BLUE_RAY, "Blue ray")):
+        match_without_a_picture(client, path)
+        store(client, path, {"title": title})
+    failed = [detail(client, path)["id"] for path in (SUNSET, BLUE_RAY)]
+    catalog = client.app.state.catalog
+    with catalog.connect() as connection:
+        connection.executemany(
+            "INSERT INTO untranslated_works SELECT number, 'nl' FROM artworks"
+            " WHERE id = ?",
+            [(one,) for one in failed],
+        )
+
+    assert found(client, untranslated="nl") == {SUNSET, BLUE_RAY}
+    assert found(client, untranslated="nl", q="ray") == {BLUE_RAY}
+    assert found(client, untranslated="en") == set()
+    refused = client.get("/api/art", params={"untranslated": "xx"})
+    assert refused.status_code == 422

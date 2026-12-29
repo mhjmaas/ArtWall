@@ -20,6 +20,7 @@ from artwall.catalog.texts.language import has_switched
 from artwall.catalog.texts.works import hold_back
 from artwall.catalog.translating import orders, queue, turns
 from artwall.catalog.translating.can_ask import CanAsk
+from artwall.catalog.translating.failed import forget_failed_works
 from artwall.catalog.translating.lacking import ToAsk, all_to_ask
 from artwall.catalog.translating.named import GivenName, LackingName
 from artwall.catalog.translating.names import (
@@ -179,9 +180,15 @@ class CuratorsTranslations:
         with open_catalog(self.data_dir, self.db_path) as connection:
             return queue.note_failed_try(connection, one)
 
+    def waits(self, one: Translating) -> bool:
+        """Tell whether a work waits for its translation still."""
+        with open_catalog(self.data_dir, self.db_path, "BEGIN") as connection:
+            return queue.waits(connection, one.work, one.language)
+
     def done(self, one: Translating) -> None:
         """Take a work out of the queue that needs nothing more."""
         with open_catalog(self.data_dir, self.db_path) as connection:
+            forget_failed_works(connection, one.language, [one.work])
             queue.leave(connection, one.language, [one.work])
 
     def leave_without_model(self) -> int:

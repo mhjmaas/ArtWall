@@ -23,4 +23,4 @@ Part of the [design system](../../DESIGN.md), which has the tokens and the rules
 
 ## Filter token
 
-`FilterTokens` are the filters that are on, as small ink tags with a cross that takes them off. The tag is 32px high and its target 44px. They stand in the search field before the words. What does not fit is counted, as in "+3", or "5 filters" when none fits, and that lists all of them in the drawer.
+`FilterTokens` are the filters that are on, as small ink tags with a cross that takes them off. The tag is 32px high and its target 44px. They stand in the search field before the words. What does not fit is counted, as in "+3", or "5 filters" when none fits, and that lists all of them in the drawer. "Not translated" is a filter that no tab offers: only [the Curator's page](curator.md#translating-works) leads to the works that could not be translated. A collection cannot keep it, because its works change by themselves.

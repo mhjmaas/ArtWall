@@ -196,6 +196,12 @@ def test_kinds_statuses_favorites_and_a_search() -> None:
                 "Favorieten",
                 "alleen favorieten",
             ),
+            "{ untranslated: 'nl' }": (
+                "Not translated to Dutch",
+                "not translated to Dutch",
+                "Niet vertaald naar het Nederlands",
+                "niet vertaald naar het Nederlands",
+            ),
             "{ query: ' night ' }": (
                 "“night”",
                 "matching “night”",

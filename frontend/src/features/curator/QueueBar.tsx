@@ -1,12 +1,11 @@
 import { useMessages } from "@/hooks/useMessages";
 import { messages } from "./language/queue/messages";
-import type { QueueStatus } from "./queueApi";
-import { shareDone } from "./queueWords";
+import { shareDone, type Counted } from "./queueWords";
 
 /** How far the Curator is through the queue, as a bar. */
-export default function QueueBar({ status }: { status: QueueStatus }) {
+export default function QueueBar({ counted }: { counted: Counted }) {
   const { progress } = useMessages(messages);
-  const share = shareDone(status);
+  const share = shareDone(counted);
   return (
     <div className="queue-bar" role="img" aria-label={progress.share(share)}>
       {/* Never empty, so that it looks like a bar from the start. */}

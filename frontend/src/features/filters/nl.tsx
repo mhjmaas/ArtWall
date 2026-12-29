@@ -93,6 +93,8 @@ export const nl: typeof en = {
         "Favorieten kunnen niet in een opgeslagen collectie zitten.",
       "saved-search":
         "Een opgeslagen zoekopdracht kan niet in een andere zitten.",
+      untranslated:
+        "Wat niet kon worden vertaald, verandert vanzelf en kan dus niet worden opgeslagen.",
     },
   },
   deleting: {

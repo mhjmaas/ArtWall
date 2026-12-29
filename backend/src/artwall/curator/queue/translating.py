@@ -12,13 +12,16 @@ from artwall.catalog.store import Catalog
 from artwall.catalog.translating.names_queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
 from artwall.core.busy_database import is_busy, once_free
+from artwall.curator.queue.finished import Finished
 from artwall.curator.queue.now import Now
+from artwall.curator.steps import Step
 from artwall.curator.translating.many_names import NamesOutcome
 from artwall.curator.translating.work import Outcome, Result
+from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 logger = logging.getLogger(__name__)
 
-TranslateWork = Callable[[Translating], Awaitable[Outcome]]
+TranslateWork = Callable[[Translating, OnStep, OnDoing], Awaitable[Outcome]]
 TranslateNames = Callable[[TranslatingNames], Awaitable[NamesOutcome]]
 
 One = TypeVar("One", Translating, TranslatingNames)
@@ -28,8 +31,8 @@ Came = TypeVar("Came", Outcome, NamesOutcome)
 class _Kind(Protocol, Generic[One, Came]):
     """What differs between a work and names."""
 
-    async def translate(self, one: One) -> Came:
-        """Have the Curator translate it."""
+    async def translate(self, now: Now, one: One) -> Came:
+        """Have the Curator translate it, and tell what it does."""
 
     def broke(self, one: One, result: Result) -> Came:
         """Return what came of it when that went wrong in another way."""
@@ -38,14 +41,33 @@ class _Kind(Protocol, Generic[One, Came]):
         """Keep how it ended, in one transaction. Return whether pages have something
         new to show."""
 
+    def finished(self, one: One, came: Came, result: Result) -> Finished | None:
+        """Return the work that the page tells of as done, if it is one."""
+
 
 class _Works:
-    def __init__(self, catalog: Catalog, translate: TranslateWork) -> None:
+    def __init__(
+        self, catalog: Catalog, translate: TranslateWork, on_step: Callable[[], None]
+    ) -> None:
+        self._catalog = catalog
         self._store = catalog.translations.by_curator
         self._translate = translate
+        self._on_step = on_step
 
-    async def translate(self, one: Translating) -> Outcome:
-        return await self._translate(one)
+    async def translate(self, now: Now, one: Translating) -> Outcome:
+        busy = now.translating.get(one)
+
+        def stepped(step: Step) -> None:
+            if busy is not None:
+                busy.steps.append(step)
+                self._on_step()
+
+        def does(doing: Doing | None) -> None:
+            if busy is not None:
+                busy.doing = doing
+                self._on_step()
+
+        return await self._translate(one, stepped, does)
 
     def broke(self, one: Translating, result: Result) -> Outcome:
         # Its names can be saved by then.
@@ -62,13 +84,25 @@ class _Works:
         # Its page says that it waits.
         return came.has_saved or has_left
 
+    def finished(
+        self, one: Translating, came: Outcome, result: Result
+    ) -> Finished | None:
+        is_done = result == "done"
+        # Of a work that lacked nothing any more there is nothing to tell.
+        if result not in ("done", "failed") or (is_done and not came.has_saved):
+            return None
+        if self._store.waits(one):
+            return None
+        record = self._catalog.find(one.artwork_id)
+        return None if record is None else Finished(record, is_translated=is_done)
+
 
 class _Names:
     def __init__(self, catalog: Catalog, translate: TranslateNames) -> None:
         self._store = catalog.translations.names
         self._translate = translate
 
-    async def translate(self, one: TranslatingNames) -> NamesOutcome:
+    async def translate(self, now: Now, one: TranslatingNames) -> NamesOutcome:
         return await self._translate(one)
 
     def broke(self, one: TranslatingNames, result: Result) -> NamesOutcome:
@@ -78,6 +112,11 @@ class _Names:
         if result in ("done", "failed"):
             return self._store.keep(one, came.given, came.left)
         return self._store.keep_and_release(one, came.given, put_off=result == "lost")
+
+    def finished(
+        self, one: TranslatingNames, came: NamesOutcome, result: Result
+    ) -> None:
+        return None
 
 
 class TranslatingWorks:
@@ -89,11 +128,12 @@ class TranslatingWorks:
         translate: TranslateWork,
         translate_names: TranslateNames,
         *,
+        on_step: Callable[[], None],
         on_saved: Callable[[], None],
         on_progress: Callable[[], None],
         on_free: Callable[[], None],
     ) -> None:
-        self._works = _Works(catalog, translate)
+        self._works = _Works(catalog, translate, on_step)
         self._names = _Names(catalog, translate_names)
         self._on_saved = on_saved
         self._on_progress = on_progress
@@ -119,7 +159,7 @@ class TranslatingWorks:
         """Do all that goes with either, and return how it ended."""
         try:
             try:
-                came = await kind.translate(one)
+                came = await kind.translate(now, one)
             except Exception as error:  # A model and sources fail in many ways.
                 logger.exception("Translating failed: %s", one)
                 # A busy catalog says nothing about it, so it waits as it was.
@@ -134,13 +174,16 @@ class TranslatingWorks:
                 is_new = await once_free(partial(kind.settle, one, came, result))
             except Exception:  # Or it would stay busy until the next start.
                 logger.exception("What came of a translation could not be kept")
-                came = kind.broke(one, "failed")
-                is_new = await once_free(partial(kind.settle, one, came, "failed"))
+                result = "failed"
+                came = kind.broke(one, result)
+                is_new = await once_free(partial(kind.settle, one, came, result))
             if is_new:
                 self._on_saved()
             else:
                 self._on_progress()
+            if finished := await once_free(partial(kind.finished, one, came, result)):
+                now.finished.appendleft(finished)
             return result
         finally:
-            now.translating.discard(one)
+            now.translating.pop(one, None)
             self._on_free()

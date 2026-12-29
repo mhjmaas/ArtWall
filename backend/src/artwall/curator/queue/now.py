@@ -10,9 +10,9 @@ from artwall.catalog.store import Catalog
 from artwall.catalog.translating.names_queue import TranslatingNames
 from artwall.catalog.translating.queue import Translating
 from artwall.curator.queue.blame import Blame
+from artwall.curator.queue.finished import Finished
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
-from artwall.curator.queue.status import Finished
 from artwall.curator.queue.wikiart_wait import WikiArtWait
 from artwall.curator.queue.works import Busy, Works
 from artwall.curator.wikiart_hour import WikiArtHour
@@ -44,8 +44,9 @@ class Now:
         self.model_wait = model_wait
         self.works = Works()
         self.busy: dict[str, Busy] = {}
-        # The works and names that it translates, which its page does not tell of yet.
-        self.translating: set[Translating | TranslatingNames] = set()
+        # The works and names that it translates. None for names, which are many at once,
+        # and for a work that cannot be told about.
+        self.translating: dict[Translating | TranslatingNames, Busy | None] = {}
         self.finished: deque[Finished] = deque(maxlen=FINISHED_SHOWN)
         self.pace = Pace()
         # Of works alone, because names go many at once.
@@ -69,7 +70,8 @@ class Now:
         before, self._language = self._language, catalog.lists.language()
         if before in (None, self._language):
             return
-        for busy in tuple(self.busy.values()):
+        translated = filter(None, tuple(self.translating.values()))
+        for busy in (*self.busy.values(), *translated):
             if record := catalog.find(busy.artwork_id):
                 busy.title, busy.artist = record.title, record.artist
                 busy.title_language = record.title_language

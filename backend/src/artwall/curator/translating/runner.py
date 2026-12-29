@@ -10,12 +10,15 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
+from functools import partial
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.filters.active import ActiveFilters
 from artwall.catalog.store import Catalog
+from artwall.catalog.translating.can_ask import CanAsk
+from artwall.catalog.translating.store import AgainWhat
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.repeated_failure import RepeatedFailure
 from artwall.core.status_feed import Status, StatusFeed
@@ -89,10 +92,10 @@ class TranslationOrders:
 
         def order() -> None:
             can_ask = self._fetching.can_ask()
-            if self._connected():
-                self._store.order_from_curator(language, can_ask)
-            else:
+            if not self._connected():
                 self._store.order(language, can_ask)
+            elif self._store.order_from_curator(language, can_ask):
+                self._on_changed()
 
         await run_in_threadpool(order)
         self._wanted.set()
@@ -111,15 +114,34 @@ class TranslationOrders:
         far as they lack something. Return how many those are. Raises NoModelError."""
         if not await run_in_threadpool(self._connected):
             raise NoModelError
-        works = await run_in_threadpool(
-            lambda: self._store.order_selection(
-                language, filters, self._fetching.can_ask()
-            )
-        )
-        if works:
+        order = partial(self._store.order_selection, language, filters)
+        return {"works": await self._order_some(order)}
+
+    async def order_again(
+        self, language: str, what: AgainWhat, source: str | None
+    ) -> dict[str, int]:
+        """Have the Curator translate once more what did not work before, of a source
+        that did not answer or of all. Return how many works or names that are, which is
+        none when somebody was sooner. Raises NoModelError."""
+        if not await run_in_threadpool(self._connected):
+            raise NoModelError
+        order = partial(self._store.order_again, language, what, source)
+        return {"again": await self._order_some(order)}
+
+    async def _order_some(self, order: Callable[[CanAsk], tuple[int, bool]]) -> int:
+        """Order what is counted at the same time, and return how much that is."""
+
+        def ordering() -> int:
+            count, has_new_snapshot = order(self._fetching.can_ask())
+            if has_new_snapshot:
+                self._on_changed()
+            return count
+
+        count = await run_in_threadpool(ordering)
+        if count:
             self._wanted.set()
             await self._told()
-        return {"works": works}
+        return count
 
     async def order_work(self, artwork_id: str, language: str) -> bool:
         """Have the Curator translate one work, first in its line, and return whether it

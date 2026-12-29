@@ -35,6 +35,14 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "saving-details": "Bewaart de gegevens",
 };
 
+/** The texts of a work. */
+const TEXTS: Partial<Record<string, string>> = {
+  title: "de titel",
+  description: "de beschrijving",
+  notes: "de notities",
+  reasons: "de redenen",
+};
+
 const found = (works: number) =>
   works === 0 ? "Geen werk" : counted(works, WORKS);
 
@@ -122,7 +130,8 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
     "Werkt zonder afbeeldingen, omdat “Het kan afbeeldingen zien” niet lukte in de test",
   "pictures-not-tested":
     "Werkt zonder afbeeldingen, omdat het model niet getest kon worden",
-  "texts-translated": "De teksten vertaald",
+  "texts-translated": ({ parts }) =>
+    `Vertaald: ${all(parts.map((part) => TEXTS[part] ?? part))}`,
   "names-translated": "Namen vertaald",
   "translation-refused":
     "De vertaling kwam niet door de controle van Artwall, dus de Curator verbetert die",

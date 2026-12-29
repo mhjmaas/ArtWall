@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ from artwall.catalog.lists.artists.entries import artists_with_word, entries_wit
 from artwall.catalog.lists.in_filters import ids_in_filter
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
+from artwall.catalog.translating.untranslated import untranslated_works
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,8 @@ class ActiveFilters:
     statuses: Sequence[StatusFilter] = ()
     favorite: bool | None = None
     title: str = ""
+    # The works that could not be translated into this language.
+    untranslated: str | None = None
     # The very entries that a saved search has, in place of the names of artists, styles,
     # tags, and stored collections, which can mean another entry.
     entries: EntriesToFilter | None = None
@@ -138,6 +142,13 @@ def filter_condition(
     conditions = []
     if filters.favorite is not None:
         conditions.append(Condition("favorite = ?", (filters.favorite,)))
+    if filters.untranslated is not None:
+        failed = untranslated_works(connection, filters.untranslated)
+        conditions.append(
+            Condition(
+                "number IN (SELECT value FROM json_each(?))", (json.dumps(failed),)
+            )
+        )
     if entries.artists is not None:
         conditions.append(has_entry_in("artist_id", entries.artists))
     if periods:

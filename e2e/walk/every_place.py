@@ -7,6 +7,7 @@ from walk.screens.artwork import ARTWORK
 from walk.screens.curator import CURATOR
 from walk.screens.curator_notes import NOTES
 from walk.screens.curator_settings import CURATOR_SETTINGS
+from walk.screens.curator_translating import CURATOR_TRANSLATES
 from walk.screens.edit_languages import EDIT_LANGUAGES
 from walk.screens.first_setup import EMPTY_SETUP, SETUP, TRYING
 from walk.screens.frames import FRAMES, NO_FRAME
@@ -38,6 +39,7 @@ EVERY_PLACE = [
     SAME_NAMES,
     TRANSLATIONS,
     CURATOR,
+    CURATOR_TRANSLATES,
     CURATOR_SETTINGS,
     SETUP,
     EMPTY_SETUP,

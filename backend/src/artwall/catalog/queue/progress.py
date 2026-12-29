@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import get_args
 
 from artwall.artworks.record import CurationStatus
+from artwall.catalog.for_curator.hidden_names import HiddenNames
+from artwall.catalog.queue.following import NOTHING, Following, read_following
+from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.translating.names_queue import count_names
 from artwall.catalog.translating.queue import count_waiting
 
@@ -27,6 +31,8 @@ class QueueProgress:
     to_translate: int = 0
     # The names of artists and lists that wait for that, or that it translates now.
     names_to_translate: int = 0
+    # What is told of that beside curating.
+    following: Following = NOTHING
 
     @property
     def waiting(self) -> int:
@@ -42,8 +48,13 @@ class QueueProgress:
         return self.of - self.waiting
 
 
-def read_progress(connection: sqlite3.Connection) -> QueueProgress:
-    """Count the art by status, in one pass, and read how the queue runs."""
+def read_progress(
+    connection: sqlite3.Connection,
+    hidden: SnapshotCache[HiddenNames],
+    leave_out: Collection[str] = (),
+) -> QueueProgress:
+    """Count the art by status, in one pass, and read how the queue runs, while some of
+    the works wait for something else."""
     counts: dict[CurationStatus, int] = dict.fromkeys(get_args(CurationStatus), 0)
     for status, count in connection.execute(
         "SELECT curation_status, count(*) FROM artworks WHERE kind = 'art'"
@@ -60,4 +71,5 @@ def read_progress(connection: sqlite3.Connection) -> QueueProgress:
         more=counts["not-curated"],
         to_translate=count_waiting(connection),
         names_to_translate=count_names(connection),
+        following=read_following(connection, hidden, leave_out),
     )

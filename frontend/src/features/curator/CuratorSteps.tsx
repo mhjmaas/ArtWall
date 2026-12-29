@@ -26,10 +26,13 @@ function Compared({ done, of }: { done: number; of: number }) {
 
 /** What it does now. Between two steps, the model decides what is next. */
 export function doingNow(
-  { doing, steps }: BusyWork,
-  { now }: QueueWords,
+  { doing, steps, is_translation }: BusyWork,
+  { now, translating }: QueueWords,
   shared: SharedMessages,
 ): string {
+  if (is_translation && !doing) {
+    return translating.now.texts;
+  }
   return doing ? inPlainWords(doing.told, shared) : steps.length ? now.thinking : now.starting;
 }
 

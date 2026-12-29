@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from artwall.artworks.record import CurationStatus
 from artwall.catalog.queue.places import PLACES, REST, Place, next_added
 from artwall.catalog.saving.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
+from artwall.catalog.translating.ended import curates_since
 from artwall.catalog.translating.queue import leave_when_no_art
 
 # A work has a value that came from a source. The Curator left none on a work that it did
@@ -94,6 +95,8 @@ def add(
             (artwork_id,),
         )
         count += 1
+    if count:
+        curates_since(connection)
     return count
 
 
@@ -121,6 +124,8 @@ def add_not_curated(connection: sqlite3.Connection) -> int:
         "UPDATE artworks SET curation_status = 'waiting'"
         " WHERE id IN (SELECT artwork_id FROM curator_queue)"
     )
+    if cursor.rowcount:
+        curates_since(connection)
     return cursor.rowcount
 
 

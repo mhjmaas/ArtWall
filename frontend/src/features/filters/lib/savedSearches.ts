@@ -9,7 +9,7 @@ const ADDRESS = "/api/saved-searches";
 
 const addressOf = (name: string) => `${ADDRESS}/${toAddress(name)}`;
 
-export type SavingObstacle = "favorites" | "saved-search";
+export type SavingObstacle = "favorites" | "saved-search" | "untranslated";
 
 /** What of the filters that are on cannot be saved, or null when all can. */
 export function savingObstacle(filters: FilterState): SavingObstacle | null {
@@ -18,6 +18,10 @@ export function savingObstacle(filters: FilterState): SavingObstacle | null {
   }
   if (filters.selectedCollections.some(({ source }) => source === "saved-search")) {
     return "saved-search";
+  }
+  // What is still in it changes by itself, until nothing is.
+  if (filters.untranslated) {
+    return "untranslated";
   }
   return null;
 }

@@ -54,7 +54,7 @@ class QueueTelling:
                 # Such as those that a user checked meanwhile.
                 gone = waiting - queue.still_waiting(waiting)
                 now.wikiart_wait.remove(gone)
-            return queue.progress(), self._connected()
+            return queue.progress(now.wikiart_wait.works), self._connected()
 
         before = self.translating().waits_for
         self.progress, self.has_model = await run_in_threadpool(read)
@@ -72,12 +72,7 @@ class QueueTelling:
         return queue_status(
             self.progress,
             has_model=self.has_model,
-            lost=self.now.model_wait.lost,
-            busy=list(self.now.busy.values()),
-            finished=list(self.now.finished),
-            seconds_a_work=self.now.pace.seconds_a_work(),
-            retry_in=self.now.model_wait.seconds_left(),
-            wikiart=self.now.wikiart_wait.status(),
+            now=self.now,
             web_spent_until=self._web_spent_until,
         )
 

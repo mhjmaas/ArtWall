@@ -28,6 +28,7 @@ from artwall.catalog.lists.on_works import (
 from artwall.catalog.lists.texts import read_texts as read_entry_texts
 from artwall.catalog.texts.language import shown_language
 from artwall.catalog.texts.works import read_texts, titles_to_show, update_texts
+from artwall.catalog.translating.failed import forget_when_translated
 
 _BY_NUMBER = (
     "artwork_entries",
@@ -35,6 +36,7 @@ _BY_NUMBER = (
     "translation_queue",
     "names_asked",
     "names_unanswered",
+    "untranslated_works",
 )
 """The tables with what is kept about a work by its number. A new work can get the
 number of one that is gone."""
@@ -117,6 +119,7 @@ def update_record(
     connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)
     update_names(connection, number, record, ids)
     update_texts(connection, number, record)
+    forget_when_translated(connection, number, record)
     if values["artist_id"] != artist_id:
         forget_unused_artists(connection, [artist_id])
 

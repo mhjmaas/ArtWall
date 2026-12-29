@@ -1,4 +1,5 @@
 import { dutch } from "@/lib/language/writing";
+import { nl as translating } from "@/features/curator/language/translating/nl";
 import { about } from "@/lib/language/time/nl";
 import type { en } from "./en";
 
@@ -14,6 +15,7 @@ const LOST =
   "Artwall probeert het elke minuut opnieuw. De wachtrij blijft bewaard en er wordt niets overgeslagen.";
 
 export const nl: typeof en = {
+  translating,
   headings: {
     "no-model": "De Curator heeft nog geen model",
     "not-started": "De Curator is nog niet begonnen",

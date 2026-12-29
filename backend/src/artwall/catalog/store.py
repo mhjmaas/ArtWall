@@ -120,7 +120,9 @@ class Catalog:
         self.titles = TitleSearch(data_dir, self.saved_searches)
         self.typed_artists = TypedArtists(data_dir)
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
-        self.queue = CuratorQueueStore(data_dir, self.saved_searches)
+        self.queue = CuratorQueueStore(
+            data_dir, self.saved_searches, self.curators_art.hidden_names
+        )
         self.translations = TranslationStore(
             data_dir,
             self.saved_searches,

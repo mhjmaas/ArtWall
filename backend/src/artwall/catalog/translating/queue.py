@@ -12,6 +12,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from artwall.catalog.queue.places import FIRST
+from artwall.catalog.translating.failed import note_failed_work
 
 CURATORS_STEP = 10
 """The step of a work that waits for the Curator, after all that ask the sources."""
@@ -85,6 +86,27 @@ def next_to_translate(
     ]
 
 
+def first_to_translate(
+    connection: sqlite3.Connection, not_yet: Collection[str]
+) -> tuple[int, int] | None:
+    """Return the place of the first of all works that next_to_translate returns, busy
+    ones too, and when it was added there. Those for which a user asked on their pages
+    do not count."""
+    found = [
+        connection.execute(
+            "SELECT place, added FROM translation_queue JOIN artworks ON number = work"
+            " WHERE step = ? AND busy = ? AND place > ?"
+            " AND (NOT in_order"
+            " OR language NOT IN (SELECT value FROM json_each(?)))"
+            " AND NOT EXISTS (SELECT 1 FROM curator_queue WHERE artwork_id = id)"
+            " ORDER BY place, added LIMIT 1",
+            (CURATORS_STEP, is_busy, FIRST, json.dumps(list(not_yet))),
+        ).fetchone()
+        for is_busy in (0, 1)
+    ]
+    return min(((one[0], one[1]) for one in found if one is not None), default=None)
+
+
 def mark_busy(connection: sqlite3.Connection, taken: Sequence[Translating]) -> None:
     """Keep that the Curator translates these works now."""
     connection.executemany(
@@ -110,8 +132,8 @@ def release_all(connection: sqlite3.Connection) -> None:
 
 
 def note_failed_try(connection: sqlite3.Connection, one: Translating) -> bool:
-    """Count a failed try of a busy work. After the last one it leaves the queue, and
-    nothing else about it changes. Return whether it left."""
+    """Count a failed try of a busy work. After the last one it leaves the queue, which
+    is kept, and nothing else about it changes. Return whether it left."""
     release(connection, one)
     connection.execute(
         "UPDATE translation_queue SET tries = tries + 1"
@@ -119,7 +141,10 @@ def note_failed_try(connection: sqlite3.Connection, one: Translating) -> bool:
         (one.work, one.language),
     )
     which = "work = ? AND language = ? AND tries >= ?"
-    return _leave(connection, which, (one.work, one.language, MOST_TRIES)) > 0
+    has_left = _leave(connection, which, (one.work, one.language, MOST_TRIES)) > 0
+    if has_left:
+        note_failed_work(connection, one.work, one.language)
+    return has_left
 
 
 def leave(
@@ -180,6 +205,35 @@ def count_waiting(connection: sqlite3.Connection) -> int:
     """Count the works that wait for the Curator to translate them, busy ones too."""
     count: int = connection.execute(
         "SELECT count(*) FROM translation_queue WHERE step = ?", (CURATORS_STEP,)
+    ).fetchone()[0]
+    return count
+
+
+def languages_waiting(connection: sqlite3.Connection) -> list[tuple[str, int]]:
+    """Return the languages into which the Curator is to translate works, the first in
+    line first, each with how many works that are."""
+    return [
+        (language, count)
+        for language, count in connection.execute(
+            "SELECT language, count(*) FROM translation_queue"
+            " WHERE by_curator AND step <= ? GROUP BY language"
+            " ORDER BY min(place), min(added)",
+            (CURATORS_STEP,),
+        )
+    ]
+
+
+def count_done_among(
+    connection: sqlite3.Connection, language: str, works: Collection[int]
+) -> int:
+    """Count those of some works that wait for nothing more in the order for their
+    language."""
+    if not works:
+        return 0
+    count: int = connection.execute(
+        "SELECT count(*) FROM translation_queue WHERE language = ? AND in_order"
+        " AND step = ? AND work IN (SELECT value FROM json_each(?))",
+        (language, DONE_STEP, json.dumps(list(works))),
     ).fetchone()[0]
     return count
 

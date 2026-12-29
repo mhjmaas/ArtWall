@@ -6,13 +6,20 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Literal
 
 from artwall.catalog.queue.places import CHOSEN, FIRST, next_added
+from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.translating import names_queue
 from artwall.catalog.translating.can_ask import CanAsk
+from artwall.catalog.translating.ended import forget_ended, keep_ended
+from artwall.catalog.translating.failed import (
+    forget_failed_names,
+    forget_failed_works,
+)
 from artwall.catalog.translating.lacking import (
     Among,
     add_lacking_to_queue,
@@ -81,10 +88,14 @@ def order_from_curator(
     can_ask: CanAsk,
     names: Collection[LackingName],
     among: Among | None = None,
-) -> None:
+) -> bool:
     """Have the Curator translate what is lacking in a language, for all works or among
     some, with the names that go before them. What is lacking joins an order that is
-    there, and the works and names that wait already keep their place."""
+    there, and the works and names that wait already keep their place.
+
+    What an earlier order could not do is told no more, as far as it is asked for again.
+    When that goes for any work, there is a new snapshot, as the wall can show those.
+    Return whether there is."""
     added = next_added(connection, CHOSEN)
     before = _in_order(connection, language)
     add_lacking_to_queue(
@@ -99,21 +110,28 @@ def order_from_curator(
     )
     add_names(connection, language, (one.key for one in names), added)
     if _left(connection, language) == (0, 0):
-        return
+        return False
     _count_in(connection, language, added, before, by_curator=True)
+    forget_ended(connection, language)
+    works = None if among is None else among.works
+    has_forgotten = forget_failed_works(connection, language, works)
+    if has_forgotten:
+        advance_snapshot(connection)
     if among is None:
+        forget_failed_names(connection, language)
         connection.execute(
             "DELETE FROM languages_only_fetched WHERE language = ?", (language,)
         )
         connection.execute(
             "DELETE FROM names_unanswered WHERE language = ?", (language,)
         )
-        return
+        return has_forgotten
     connection.execute(
         "DELETE FROM names_unanswered WHERE language = ?"
         " AND work IN (SELECT value FROM json_each(?))",
         (language, json.dumps(list(among.works))),
     )
+    return has_forgotten
 
 
 def _in_order(connection: sqlite3.Connection, language: str) -> tuple[int, int]:
@@ -141,8 +159,8 @@ def _count_in(
     not, counts once."""
     works, names = _in_order(connection, language)
     connection.execute(
-        "INSERT INTO translation_orders (language, added, works, by_curator, names)"
-        " VALUES (:language, :added, :works, :by_curator, :names)"
+        "INSERT INTO translation_orders (language, added, works, by_curator, names,"
+        " started) VALUES (:language, :added, :works, :by_curator, :names, :started)"
         " ON CONFLICT (language) DO UPDATE SET works = works + :works,"
         " by_curator = max(by_curator, :by_curator), names = names + :names",
         {
@@ -151,6 +169,7 @@ def _count_in(
             "works": works - before[0],
             "names": names - before[1],
             "by_curator": by_curator,
+            "started": time.time(),
         },
     )
 
@@ -180,17 +199,20 @@ def order_work(
         "DELETE FROM names_unanswered WHERE work = ? AND language = ?",
         (work, language),
     )
+    forget_failed_works(connection, language, [work])
 
 
 def stop(connection: sqlite3.Connection) -> None:
-    """Forget every order, and every work that waits. What was found stays."""
+    """Forget every order, and every work that waits. What was found stays, and so does
+    what is known to have failed."""
     connection.execute("DELETE FROM translation_queue")
     connection.execute("DELETE FROM names_to_translate")
     connection.execute("DELETE FROM translation_orders")
 
 
 def end_orders(connection: sqlite3.Connection) -> None:
-    """Forget the orders of which nothing is left, with all that was done of them."""
+    """Forget the orders of which nothing is left, with all that was done of them, but
+    for how much the Curator translated."""
     ended = [
         (language,)
         for (language,) in connection.execute(
@@ -198,6 +220,8 @@ def end_orders(connection: sqlite3.Connection) -> None:
         ).fetchall()
         if _left(connection, language) == (0, 0)
     ]
+    for (language,) in ended:
+        keep_ended(connection, language)
     for table in ("translation_orders", "names_to_translate"):
         connection.executemany(f"DELETE FROM {table} WHERE language = ?", ended)
     # What is still there of them is done. Others can wait beside an order.

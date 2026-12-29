@@ -1,5 +1,6 @@
 """The steps to orders for translations, and to what sources were asked for them, to a
-queue in which the Curator translates too, and to orders that it carries out."""
+queue in which the Curator translates too, to orders that it carries out, and to what
+came of those."""
 
 from __future__ import annotations
 
@@ -99,4 +100,29 @@ def add_names_to_translate(connection: sqlite3.Connection) -> None:
             " INTEGER NOT NULL DEFAULT 0"
         )
     for statement in _NAMES.split(";"):
+        connection.execute(statement)
+
+
+_WHAT_CAME = """
+CREATE TABLE ended_orders (
+    language TEXT PRIMARY KEY, works INTEGER NOT NULL, names INTEGER NOT NULL,
+    seconds REAL, is_latest INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE untranslated_works (
+    work INTEGER NOT NULL, language TEXT NOT NULL, PRIMARY KEY (work, language)
+) WITHOUT ROWID;
+CREATE TABLE untranslated_names (
+    language TEXT NOT NULL, source TEXT NOT NULL, list_name TEXT NOT NULL,
+    entry_id INTEGER NOT NULL, name_key TEXT NOT NULL,
+    PRIMARY KEY (language, source, list_name, entry_id, name_key)
+) WITHOUT ROWID;
+INSERT INTO untranslated_names SELECT language, source, list_name, entry_id, name_key
+    FROM names_to_translate WHERE NOT is_done AND tries >= 3"""
+
+
+def keep_what_came_of_orders(connection: sqlite3.Connection) -> None:
+    """Nothing kept which works failed before, and of an order that still runs, nobody
+    knows when it was asked for. The names that failed in it are known."""
+    connection.execute("ALTER TABLE translation_orders ADD COLUMN started REAL")
+    for statement in _WHAT_CAME.split(";"):
         connection.execute(statement)

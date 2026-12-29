@@ -1,6 +1,7 @@
 import type { CollectionOption } from "@/lib/api";
 import { isKind } from "@/lib/completeArtwork";
 import { isStatusFilter } from "@/lib/curation";
+import { isLanguage } from "@/lib/language/language";
 import { filterKey, type NameField } from "@/lib/nameFilters";
 import { periodsInAddress } from "@/lib/periods";
 import { nameKey } from "@/lib/searchText";
@@ -42,6 +43,9 @@ export function filterParameters(filters: FilterState): URLSearchParams {
   for (const status of filters.selectedStatuses) {
     parameters.append("status", status);
   }
+  if (filters.untranslated) {
+    parameters.set("untranslated", filters.untranslated);
+  }
   return parameters;
 }
 
@@ -49,6 +53,7 @@ export function filterParameters(filters: FilterState): URLSearchParams {
 export function filtersFromParameters(
   parameters: URLSearchParams,
 ): FilterState {
+  const untranslated = parameters.get("untranslated");
   return {
     query: parameters.get("q") ?? "",
     favoritesOnly: parameters.get("favorite") === "true",
@@ -64,6 +69,7 @@ export function filtersFromParameters(
     selectedStyles: distinctFilters(parameters, "style"),
     selectedKinds: distinctValues(parameters, "kind").filter(isKind),
     selectedStatuses: distinctValues(parameters, "status").filter(isStatusFilter),
+    untranslated: isLanguage(untranslated) ? untranslated : null,
   };
 }
 

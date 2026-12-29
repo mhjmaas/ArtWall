@@ -4,6 +4,7 @@
 import type { Kind } from "./completeArtwork";
 import type { StatusFilter } from "./curation";
 import { collectionName } from "./labels";
+import type { Language } from "./language/language";
 import { filteredName, nameInFilter, type FilterCalls, type NameField } from "./nameFilters";
 import { byTime, periodOf, type Period } from "./periods";
 import type { Grouping } from "./wallGroups";
@@ -26,6 +27,7 @@ interface FilteredBy {
 export type HeadingFilter =
   | { [By in keyof FilteredBy]: { by: By; chosen: FilteredBy[By][] } }[keyof FilteredBy]
   | { by: "favorites" }
+  | { by: "untranslated"; language: Language }
   | { by: "search"; words: string };
 
 /** List the search and the filters, except those that make the groups. */
@@ -75,6 +77,9 @@ export function headingFilters(
   const areGroup =
     group === "collection" && filters.selectedCollections.length === 0;
   return [
+    ...(filters.untranslated
+      ? [{ by: "untranslated", language: filters.untranslated } as const]
+      : []),
     ...names.filter(
       (filter) =>
         "chosen" in filter && filter.chosen.length > 0 && filter.by !== group,

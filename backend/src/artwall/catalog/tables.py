@@ -316,8 +316,36 @@ CREATE TABLE IF NOT EXISTS translation_orders (
     -- only asks the sources.
     by_curator INTEGER NOT NULL DEFAULT 0,
     -- How many artists, styles, tags, collections, and suggestions it is about.
-    names INTEGER NOT NULL DEFAULT 0
+    names INTEGER NOT NULL DEFAULT 0,
+    -- When it was asked for, in seconds since 1970, or NULL when nobody knows.
+    started REAL
 );
+-- The latest order of the Curator that was done for each language, until the next one.
+CREATE TABLE IF NOT EXISTS ended_orders (
+    language TEXT PRIMARY KEY,
+    -- How many works and names it translated.
+    works INTEGER NOT NULL,
+    names INTEGER NOT NULL,
+    -- How long it took, or NULL when nobody knows.
+    seconds REAL,
+    -- It is what the Curator did last: nothing was curated or translated since.
+    is_latest INTEGER NOT NULL
+) WITHOUT ROWID;
+-- The works that the Curator could not translate, until they are asked for again.
+CREATE TABLE IF NOT EXISTS untranslated_works (
+    work INTEGER NOT NULL,
+    language TEXT NOT NULL,
+    PRIMARY KEY (work, language)
+) WITHOUT ROWID;
+-- The same for names, which have the columns that tell them apart in names_to_translate.
+CREATE TABLE IF NOT EXISTS untranslated_names (
+    language TEXT NOT NULL,
+    source TEXT NOT NULL,
+    list_name TEXT NOT NULL,
+    entry_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL,
+    PRIMARY KEY (language, source, list_name, entry_id, name_key)
+) WITHOUT ROWID;
 -- The languages of which only the sources were asked for all works, until an order has
 -- the Curator translate the rest.
 CREATE TABLE IF NOT EXISTS languages_only_fetched (

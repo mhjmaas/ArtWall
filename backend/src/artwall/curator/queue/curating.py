@@ -11,8 +11,8 @@ from artwall.catalog.store import Catalog
 from artwall.core.busy_database import once_free
 from artwall.core.codes import told
 from artwall.curator.curating.work import NOT_THERE, WorkResult
+from artwall.curator.queue.finished import GAVE_UP, Finished
 from artwall.curator.queue.now import Now
-from artwall.curator.queue.status import GAVE_UP, Finished
 from artwall.curator.queue.works import Busy, Ended
 from artwall.curator.steps import Step
 from artwall.curator.workbench import Doing, OnDoing, OnStep

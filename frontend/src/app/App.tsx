@@ -25,6 +25,7 @@ import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import { forgetEveryDraft } from "@/features/edit/drafts/drafts";
 import { useAdding } from "@/app/adding/useAdding";
+import { isLanguage } from "@/lib/language/language";
 import { messages } from "./language/messages";
 import { useFirstVisit } from "./useFirstVisit";
 import { useNavigation } from "./useNavigation";
@@ -176,6 +177,16 @@ export default function App() {
         links={{
           status: (status) => {
             const only = { ...initialFilters, selectedStatuses: [status] };
+            return {
+              href: wallPath(only),
+              onOpen: () => navigation.openWall(only),
+            };
+          },
+          untranslated: (language) => {
+            const only = {
+              ...initialFilters,
+              untranslated: isLanguage(language) ? language : null,
+            };
             return {
               href: wallPath(only),
               onOpen: () => navigation.openWall(only),

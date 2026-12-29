@@ -177,6 +177,7 @@ The price is that a model that sees no pictures misses a work whose title is onl
 - **The names go before the works, in a queue of their own.** One name is on hundreds of works, so asking with each work would ask hundreds of times, and in different words. The works wait for that, so a description can use the names.
 - **An order waits for a model, and does not end without one.** Whoever connects another model removes the first one, and would lose days of waiting without a word if it did. The price is an order that can wait for ever, which Settings shows with the way to stop it.
 - **What the model breaks on is told from a model that is away by asking it.** A server that fails on one text looks the same as one that does not work. Counting each time as a failed try would empty an order during a night without the server, and waiting each time would never end one. Whether other works succeed tells nothing about the last one. So Artwall asks a tiny question, with nothing of the collection in it, and only when something had no answer. The price is that a server which is gone for a second can cost one of three tries.
+- **What failed is noted, and what still counts is looked up.** A note would have to be corrected after every way in which a work can get its text or be hidden. The price is that the wall with that filter takes longer when thousands of works failed.
 - **A suggestion keeps its first name as what it is known by**, with the translations beside it. So a page that was open meanwhile can still add it.
 
 ## Considered options

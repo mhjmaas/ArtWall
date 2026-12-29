@@ -89,6 +89,7 @@ class CuratorQueue:
             catalog,
             translate,
             translate_names,
+            on_step=lambda: self.telling.send(),
             on_saved=self._changed_catalog,
             on_progress=on_state,
             on_free=self._work_is_done,
