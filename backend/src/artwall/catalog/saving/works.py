@@ -20,8 +20,8 @@ from artwall.catalog.lists.artists.same_artist import (
     say_same_artist,
 )
 from artwall.catalog.lists.entries import switched_off
+from artwall.catalog.lists.proposing.suggestions import suggest_for_work
 from artwall.catalog.lists.spelling import in_shown_names
-from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.queries import find_row, read_artwork
 from artwall.catalog.queue.entries import add, earlier_status, leave_queue, tidy
 from artwall.catalog.records import detailed_record, update_record

@@ -14,7 +14,7 @@ from artwall.catalog.lists.exceptions import (
     NoProposalError,
     UnknownEntryError,
 )
-from artwall.catalog.lists.replacing import Chosen, ChosenLists
+from artwall.catalog.lists.proposing.replacing import Chosen, ChosenLists
 from artwall.catalog.lists.shown import ListEntry
 from artwall.catalog.lists.store import Lists, ListStore
 from artwall.core.addresses import Addressed

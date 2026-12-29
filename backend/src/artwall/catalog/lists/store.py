@@ -27,23 +27,19 @@ from artwall.catalog.lists.exceptions import (
     UnknownEntryError,
 )
 from artwall.catalog.lists.ids import Entry, find_named, find_shown, forget_unlisted
-from artwall.catalog.lists.proposal import (
+from artwall.catalog.lists.proposing.proposal import (
     Proposal,
     dismiss_proposal,
     keep_proposal,
     waiting_proposal,
 )
-from artwall.catalog.lists.replacing import (
+from artwall.catalog.lists.proposing.replacing import (
     ChosenLists,
     Replacement,
     plan_replacement,
     replace_lists,
 )
-from artwall.catalog.lists.same_names import keep_apart
-from artwall.catalog.lists.shown import ListEntry, read_entries, read_in
-from artwall.catalog.lists.spelling import shown_names
-from artwall.catalog.lists.starters import add_starter_entries
-from artwall.catalog.lists.suggestions import (
+from artwall.catalog.lists.proposing.suggestions import (
     ShownSuggestions,
     SuggestedBefore,
     add_suggestion,
@@ -51,6 +47,10 @@ from artwall.catalog.lists.suggestions import (
     shown_suggestions,
     suggested_before,
 )
+from artwall.catalog.lists.same_names import keep_apart
+from artwall.catalog.lists.shown import ListEntry, read_entries, read_in
+from artwall.catalog.lists.spelling import shown_names
+from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.texts import read_texts
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot

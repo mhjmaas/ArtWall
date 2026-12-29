@@ -14,10 +14,21 @@ from dataclasses import replace
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.for_curator.hidden_names import HiddenNames
-from artwall.catalog.lists.proposal import Proposal, store_proposal, waiting_proposal
-from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists, ProposedTexts
-from artwall.catalog.lists.suggestion_texts import keep_suggestion_texts
-from artwall.catalog.lists.suggestions import shown_suggestions, waiting_suggestions
+from artwall.catalog.lists.proposing.proposal import (
+    Proposal,
+    store_proposal,
+    waiting_proposal,
+)
+from artwall.catalog.lists.proposing.proposed import (
+    ProposedEntry,
+    ProposedLists,
+    ProposedTexts,
+)
+from artwall.catalog.lists.proposing.suggestion_texts import keep_suggestion_texts
+from artwall.catalog.lists.proposing.suggestions import (
+    shown_suggestions,
+    waiting_suggestions,
+)
 from artwall.catalog.translating.names import (
     GivenName,
     LackingName,

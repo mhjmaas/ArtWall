@@ -13,11 +13,11 @@ from artwall.artworks.starter_lists import ListName, find_starter
 from artwall.artworks.texts import text_to_show
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry, say
 from artwall.catalog.lists.ids import find_entries, forget_unlisted
-from artwall.catalog.lists.proposal import Proposal, waiting_proposal
-from artwall.catalog.lists.proposed import ProposedEntry, ProposedTexts
+from artwall.catalog.lists.proposing.proposal import Proposal, waiting_proposal
+from artwall.catalog.lists.proposing.proposed import ProposedEntry, ProposedTexts
+from artwall.catalog.lists.proposing.translated import give_translations
 from artwall.catalog.lists.starters import add_starter_again
 from artwall.catalog.lists.texts import read_texts
-from artwall.catalog.lists.translated import give_translations
 from artwall.catalog.texts.language import shown_language
 
 

@@ -8,8 +8,12 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from artwall.catalog.lists.entries import LIST_NAMES
-from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists, ProposedTexts
-from artwall.catalog.lists.suggestions import suggest
+from artwall.catalog.lists.proposing.proposed import (
+    ProposedEntry,
+    ProposedLists,
+    ProposedTexts,
+)
+from artwall.catalog.lists.proposing.suggestions import suggest
 from artwall.languages.offered import ENGLISH
 
 

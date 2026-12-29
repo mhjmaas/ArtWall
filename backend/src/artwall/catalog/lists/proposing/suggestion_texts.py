@@ -8,7 +8,7 @@ from collections import defaultdict
 
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.proposed import ProposedTexts
+from artwall.catalog.lists.proposing.proposed import ProposedTexts
 
 
 def read_suggestion_texts(

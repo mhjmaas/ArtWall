@@ -18,8 +18,8 @@ from artwall.artworks.starter_lists import (
     starter_entries,
 )
 from artwall.catalog.lists.entries import LIST_NAMES
-from artwall.catalog.lists.proposal import Proposal
-from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposing.proposal import Proposal
+from artwall.catalog.lists.proposing.proposed import ProposedEntry, ProposedLists
 from artwall.core.codes import told
 from artwall.core.text import tidy_name
 from artwall.curator.exceptions import RefusedError

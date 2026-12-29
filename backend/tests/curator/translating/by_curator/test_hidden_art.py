@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.lists.proposal import store_proposal, waiting_proposal
+from artwall.catalog.lists.proposing.proposal import store_proposal, waiting_proposal
 from artwall.catalog.saving.curation import Curation, Suggested
 from support.client import rescan
 from support.edit_requests import save

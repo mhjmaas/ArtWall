@@ -13,13 +13,13 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, find_starter
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry
-from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists
-from artwall.catalog.lists.starters import add_starter_again
-from artwall.catalog.lists.suggestion_texts import (
+from artwall.catalog.lists.proposing.proposed import ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposing.suggestion_texts import (
     forget_suggestion_texts,
     read_suggestion_texts,
 )
-from artwall.catalog.lists.translated import give_translations
+from artwall.catalog.lists.proposing.translated import give_translations
+from artwall.catalog.lists.starters import add_starter_again
 from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.saving.curation import Suggested, with_suggested
 from artwall.languages.offered import ENGLISH

@@ -13,8 +13,8 @@ from pydantic import (
     field_validator,
 )
 
-from artwall.catalog.lists.proposal import Proposal
-from artwall.catalog.lists.proposed import ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposing.proposal import Proposal
+from artwall.catalog.lists.proposing.proposed import ProposedEntry, ProposedLists
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text

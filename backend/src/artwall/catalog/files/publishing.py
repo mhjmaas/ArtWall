@@ -25,7 +25,7 @@ from artwall.catalog.lists.from_files import (
 )
 from artwall.catalog.lists.ids import forget_unlisted
 from artwall.catalog.lists.on_works import copy_names, store_names
-from artwall.catalog.lists.suggestions import copy_suggestions, follow_new_ids
+from artwall.catalog.lists.proposing.suggestions import copy_suggestions, follow_new_ids
 from artwall.catalog.matcher import Matches, match_files
 from artwall.catalog.missing import follow_missing, forget_places_left
 from artwall.catalog.queue.entries import copy_entries, follow_scan

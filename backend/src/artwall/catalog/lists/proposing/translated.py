@@ -8,7 +8,7 @@ from collections.abc import Mapping
 
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.texts import Text, is_missing, with_text
-from artwall.catalog.lists.proposed import ProposedTexts
+from artwall.catalog.lists.proposing.proposed import ProposedTexts
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 
 
