@@ -195,6 +195,37 @@ def translating_not_started(visit: Visit) -> None:
 
 
 @TRANSLATIONS.screen
+def everything_is_translated(visit: Visit) -> None:
+    _shows(visit, has_model=True, can_translate_again=True)
+
+
+@TRANSLATIONS.screen
+def everything_is_translated_without_a_model(visit: Visit) -> None:
+    _shows(visit, can_translate_again=True)
+
+
+@TRANSLATIONS.screen
+def everything_is_translated_while_another_order_runs(visit: Visit) -> None:
+    order = {**CURATORS, "language": "de"}
+    _shows(visit, has_model=True, can_translate_again=True, orders=[order])
+
+
+@TRANSLATIONS.screen
+def not_translated_again(visit: Visit) -> None:
+    visit.page.route("**/api/translations", lambda route: route.fulfill(status=500))
+    everything_is_translated(visit)
+    show = visit.again
+    assert show is not None
+
+    def again() -> None:
+        show()
+        _press_fetch(visit)
+
+    visit.again = again
+    _press_fetch(visit)
+
+
+@TRANSLATIONS.screen
 def gone(visit: Visit) -> None:
     """Nothing is lacking, or nobody ever switched."""
     tell_translations(visit.page)

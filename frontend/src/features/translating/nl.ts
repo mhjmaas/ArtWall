@@ -31,6 +31,10 @@ export const nl: typeof en = {
     `Bij ${counted(works, WORKS)} ontbreekt nog een naam, omdat ${named(source)} geen antwoord gaf.`,
   fetch: "Titels en kunstenaars ophalen",
   connect: "Model verbinden",
+  allDone: (language) => `Alles is in het ${languageName(language)}.`,
+  betterModel:
+    "Voor als je een beter model hebt verbonden. Het vervangt alleen wat de Curator vertaalde.",
+  translateAgain: "Opnieuw vertalen",
   rest: {
     title: (language) =>
       language === "en"

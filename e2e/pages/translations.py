@@ -119,6 +119,7 @@ def tell_translations(page: Page, **told: Any) -> None:
         "has_model": False,
         "seconds": None,
         "can_do_the_rest": False,
+        "can_translate_again": False,
         "can_fetch": False,
         "unanswered": [],
         "orders": [],

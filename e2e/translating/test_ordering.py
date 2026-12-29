@@ -75,7 +75,7 @@ def test_one_press_translates_everything(in_dutch: Opened) -> None:
 
     button_in(page, TRANSLATE).click()
 
-    expect(box).to_have_count(0, timeout=20_000)
+    expect(box).to_contain_text("Alles is in het Nederlands.", timeout=20_000)
     page.goto("/", wait_until="domcontentloaded")
     for name in ("De brug", "De oogst", "The Quayje"):
         expect(page.get_by_role("link", name=name).first).to_be_visible()

@@ -82,6 +82,15 @@ export function offeredWords(status: Translations, words: Words): PartWords {
   };
 }
 
+/** Nothing is lacking. Without a model, nobody can translate anything again. */
+export const doneWords = (
+  { language, has_model }: Translations,
+  words: Words,
+): PartWords => ({
+  title: words.allDone(language),
+  lines: has_model ? [words.betterModel] : [],
+});
+
 /** What is left of an order without a model, beside the one that is connected now. */
 export function restWords(
   { language, works_lacking }: Translations,

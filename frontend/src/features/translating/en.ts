@@ -48,6 +48,12 @@ export const en = {
     `${counted(works, WORKS)} still ${plural(works, { one: "lacks", other: "lack" })} a name, because ${named(source)} did not answer.`,
   fetch: "Fetch titles and artists",
   connect: "Connect a model",
+  /** Once nothing is missing, for who had works translated. */
+  allDone: (language: string) => `Everything is in ${languageName(language)}.`,
+  /** Below that, with a model. */
+  betterModel:
+    "For when you connected a better model. It replaces only what the Curator translated.",
+  translateAgain: "Translate again",
   /** With the Curator's model, once one is connected after an order without one. */
   rest: {
     title: (language: string): string =>
@@ -91,6 +97,7 @@ export const en = {
   stop: "Stop",
   notStarted: (why: string) =>
     `The titles and artists could not be fetched. ${why}`,
-  notTranslated: (why: string) => `The translation could not be started. ${why}`,
+  notTranslated: (why: string) =>
+    `The translation could not be started. ${why}`,
   notStopped: (why: string) => `It could not be stopped. ${why}`,
 };

@@ -41,6 +41,8 @@ export interface Translations {
   seconds: number | null;
   /** An order without a model was done, and the Curator has one now. */
   can_do_the_rest: boolean;
+  /** Nothing is missing, and the Curator could translate again what it translated. */
+  can_translate_again: boolean;
   /** There is something that no source was asked for yet. */
   can_fetch: boolean;
   /** The works that lack a name because a source did not answer. */
@@ -70,6 +72,7 @@ export const isTranslations = (value: unknown): value is Translations =>
   typeof value.has_model === "boolean" &&
   isNullableNumber(value.seconds) &&
   typeof value.can_do_the_rest === "boolean" &&
+  typeof value.can_translate_again === "boolean" &&
   typeof value.can_fetch === "boolean" &&
   Array.isArray(value.unanswered) &&
   value.unanswered.every(
@@ -82,14 +85,17 @@ export const isTranslations = (value: unknown): value is Translations =>
   value.orders.every(isOrder);
 
 /** Order all that is lacking in a language: from the sources, and from the Curator when
- * it has a model. */
-export function orderTranslations(language: Language): Promise<Translations> {
+ * it has a model. Again has it translate once more what it translated before, too. */
+export function orderTranslations(
+  language: Language,
+  again: boolean,
+): Promise<Translations> {
   return requestValidated(
     ADDRESS,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ language }),
+      body: JSON.stringify({ language, again }),
     },
     isTranslations,
   );

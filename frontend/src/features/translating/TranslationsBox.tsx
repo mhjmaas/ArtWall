@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import {
+  doneWords,
   offeredWords,
   restWords,
   runningWords,
@@ -23,7 +24,8 @@ interface TranslationsBoxProps {
 /**
  * Offers to translate what works from before a switch lack in the language of Artwall,
  * or without a model, to fetch what the sources have. It tells how far that is, and what
- * is lacking afterwards. It is not there when nothing is, and for who never switched.
+ * is lacking afterwards. When nothing is, it only offers to translate again what the
+ * Curator translated. It is not there for who never switched.
  */
 export default function TranslationsBox({
   only,
@@ -48,10 +50,11 @@ export default function TranslationsBox({
   }, [isRunning]);
 
   // Right after a choice, the server still tells of the language before.
+  const isOfPage = status?.language === language;
   const isOffered =
-    status?.language === language &&
-    (only ? status.can_do_the_rest : status.is_offered);
-  if (status === null || !(isRunning || isOffered)) {
+    isOfPage && (only ? status.can_do_the_rest : status.is_offered);
+  const isDone = isOfPage && !only && status.can_translate_again;
+  if (status === null || !(isRunning || isOffered || isDone)) {
     return null;
   }
   const canOrder = status.has_model || status.can_fetch;
@@ -115,6 +118,20 @@ export default function TranslationsBox({
           {connect}
         </Part>
       )}
+      {isDone && (
+        <Part {...doneWords(status, words)}>
+          {status.has_model && (
+            <button
+              type="button"
+              className="text-link"
+              aria-disabled={asking}
+              onClick={press(() => order(language, true))}
+            >
+              {words.translateAgain}
+            </button>
+          )}
+        </Part>
+      )}
       {problem && (
         <p role="alert" className="edit-problem">
           {problem}
@@ -124,12 +141,8 @@ export default function TranslationsBox({
   );
 }
 
-/** One of the two: what runs, or what is offered. */
-function Part({
-  title,
-  lines,
-  children,
-}: PartWords & { children: ReactNode }) {
+/** One of the parts: what runs, what is offered, or that nothing is lacking. */
+function Part({ title, lines, children }: PartWords & { children: ReactNode }) {
   return (
     <section>
       {/* Only the title is announced, because the numbers change all the time. */}
@@ -140,7 +153,7 @@ function Part({
         // Each line has its own place, and only its numbers change.
         <p key={place}>{line}</p>
       ))}
-      <div className="translations-actions">{children}</div>
+      {children && <div className="translations-actions">{children}</div>}
     </section>
   );
 }

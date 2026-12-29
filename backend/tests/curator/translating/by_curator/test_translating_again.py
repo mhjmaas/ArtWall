@@ -11,12 +11,15 @@ from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import CURATOR, USER, Origin
 from artwall.artworks.texts import Text
+from artwall.catalog.saving.curation import Curation
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.curator.model.store import ModelStore
 from support.edit_requests import detail, save
 from support.fake_wikidata import Wikidata
 from support.following import ended, failed, shown_as_failed, translating_until
 from support.language_requests import speak
+from support.list_requests import rename
 from support.many_translations import ABOUT_SWELL, carried_out, tag
 from support.queue_requests import ask as tell_queue
 from support.queue_requests import queue_status, queue_until
@@ -29,13 +32,14 @@ from support.translating import (
     finished,
     know,
     orders_in,
+    save_found,
     stop,
     titles,
     translations,
     until,
 )
-from support.translating_works import state, words
-from support.translator import WHOLE, Asked, Translator
+from support.translating_works import NOTES, state, words
+from support.translator import WHOLE, Asked, Translator, dutch
 from support.work_texts import give_texts, stored_texts
 
 TEXTS = ("title", "description", "notes")
@@ -48,8 +52,8 @@ def again(client: TestClient, language: str = "nl") -> dict[str, Any]:
     asked = {"language": language, "again": True}
     answer = client.post("/api/translations", json=asked)
     assert answer.status_code == 202, answer.text
-    told: dict[str, Any] = answer.json()
-    return told
+    found: dict[str, Any] = answer.json()
+    return found
 
 
 def is_offered(client: TestClient) -> bool:
@@ -58,10 +62,19 @@ def is_offered(client: TestClient) -> bool:
 
 
 class Better(Translator):
-    """Another model, which calls everything otherwise."""
+    """Another model, which calls everything otherwise, and adds a word to each text."""
 
     def name_of(self, name: str) -> str:
         return self.called.get(name, f"{name}tje")
+
+    def _translated(self, told: dict[str, Any]) -> dict[str, Any]:
+        given = super()._translated(told)
+        for part in ("description", "notes"):
+            if part in given:
+                given[part] = f"Nu {given[part]}"
+        for one in given.get("reasons", ()):
+            one["text"] = f"Nu {one['text']}"
+        return given
 
 
 @pytest.fixture
@@ -117,6 +130,37 @@ def test_it_makes_again_what_the_curator_translated_and_nothing_else(
     assert is_offered(in_dutch)
 
 
+def test_the_notes_go_with_their_reasons(
+    before: TestClient, translator: Translator
+) -> None:
+    """What the Curator wrote in the language itself is no translation."""
+    why = "It is a photo of a painting, and no painting."
+    own = Text("Dit schreef de Curator zelf, over de molen.", CURATOR)
+    reason = told("no-style-fits", why=why)
+    save_found(
+        before, MILL, Curation("unable-to-match", NOTES, artwalls_notes=(reason,))
+    )
+    give_texts(before, "description", BRIDGE, nl=own, en=Text("Water.", CURATOR))
+    speak(before, "nl")
+    carried_out(before)
+    notes, [first] = words(before, path=MILL)["notes"], reasons(before)
+    assert first == dutch(why)
+    translator.__class__ = Better
+
+    again(before)
+    finished(before)
+
+    assert words(before, path=MILL)["notes"] == f"Nu {notes}"
+    assert reasons(before) == [f"Nu {first}"]
+    assert stored_texts(before, "description", BRIDGE)["nl"] == own
+    speak(before, "en")
+    assert (words(before, "en", MILL)["notes"], reasons(before)) == (NOTES, [why])
+
+
+def reasons(client: TestClient) -> list[str]:
+    return [one["values"]["why"] for one in detail(client, MILL)["artwalls_notes"]]
+
+
 def test_the_sources_are_asked_again_and_go_before_the_curator(
     in_dutch: TestClient, wikidata: Wikidata
 ) -> None:
@@ -151,15 +195,14 @@ def test_what_a_user_types_while_it_runs_stays(
         translator.before = lambda _: None
         mine = {"title": "Mijn brug", "description": "Zelf geschreven.\n"}
         save(in_dutch, mine, BRIDGE)
-        in_dutch.patch(
-            f"/api/lists/tags/{tag(in_dutch, 'Swellje')['id']}",
-            json={"name": "Golfslag"},
-        )
+        rename(in_dutch, "tags", "Swellje", "Golfslag")
 
     translator.before = edits
 
     again(in_dutch)
     finished(in_dutch)
+
+    assert detail(in_dutch, MILL)["tags"] == ["Golfslag"]
 
     bridge = detail(in_dutch, BRIDGE)
     assert (bridge["title"], bridge["description"]) == ("Mijn brug", "Zelf geschreven.")
@@ -178,10 +221,10 @@ def test_the_old_translation_shows_until_there_is_a_new_one_also_after_stopping(
     assert tag(in_dutch, "Swelltje")["description"] != ABOUT_SWELL
     # Nothing is missing, so the page of a work says nothing.
     assert state(in_dutch, MILL) == (False, False)
-    told = stop(in_dutch)
+    now = stop(in_dutch)
 
-    assert (told["works_lacking"], told["names_lacking"]) == (0, 0)
-    assert told["can_translate_again"]
+    assert (now["works_lacking"], now["names_lacking"]) == (0, 0)
+    assert now["can_translate_again"]
     assert nothing_is_lost(in_dutch, before)
     assert swell["name"] != tag(in_dutch, "Swelltje")["name"]
     translator.gate.set()

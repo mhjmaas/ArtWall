@@ -1,5 +1,5 @@
 """How the fake model translates what the Curator asks for: names, and the texts of a
-work. A name ends in "je", and a sentence is Dutch of about the same length."""
+work. A name gets an ending, and a sentence is Dutch of about the same length."""
 
 from __future__ import annotations
 
@@ -35,29 +35,29 @@ def asks_for_translation(tools: list[str], text: str) -> bool:
     return bool(tools) and tools[0] in TOOLS and "as JSON:" in text
 
 
-def translation(tool: str, text: str) -> dict[str, Any]:
+def translation(tool: str, text: str, ending: str) -> dict[str, Any]:
     """Return what it saves for a request."""
     found = re.search(r"as JSON:\n(.+)", text)
     assert found is not None
     told = json.loads(found[1])
     if tool == "save_translation":
-        return _of_work(told)
-    return {"names_given": [_of_name(one) for one in told]}
+        return _of_work(told, ending)
+    return {"names_given": [_of_name(one, ending) for one in told]}
 
 
-def _of_name(one: dict[str, Any]) -> dict[str, Any]:
+def _of_name(one: dict[str, Any], ending: str) -> dict[str, Any]:
     texts = {part: _dutch(one[part]) for part in ("sentence", "reason") if part in one}
-    name = {"name": f"{one['name']}je"} if "name" in one else {}
+    name = {"name": f"{one['name']}{ending}"} if "name" in one else {}
     return {"number": one["number"], **name, **texts}
 
 
-def _of_work(told: dict[str, Any]) -> dict[str, Any]:
+def _of_work(told: dict[str, Any], ending: str) -> dict[str, Any]:
     texts = {
         part: _dutch(told[part]["text"])
         for part in ("description", "notes")
         if part in told
     }
-    title = {"title": f"{told['title']['text']}je"} if "title" in told else {}
+    title = {"title": f"{told['title']['text']}{ending}"} if "title" in told else {}
     reasons = [
         {"number": one["number"], "text": _dutch(one["text"])}
         for one in told.get("reasons", ())

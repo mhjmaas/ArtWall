@@ -23,8 +23,9 @@ interface TranslationsState {
   problem: string | null;
   /** A request is on its way. */
   asking: boolean;
-  /** Tells whether it runs now. */
-  order: (language: Language) => Promise<boolean>;
+  /** Order what is lacking, or with again also what the Curator translated before. Tells
+   * whether it runs now. */
+  order: (language: Language, again?: boolean) => Promise<boolean>;
   /** Tells whether it still runs. */
   stop: () => Promise<boolean>;
 }
@@ -72,9 +73,9 @@ export function useTranslations(): TranslationsState {
     status,
     problem: problem && words[problem.failed](reasonOf(problem.reason, shared)),
     asking,
-    order: (language) =>
+    order: (language, again = false) =>
       ask(
-        () => orderTranslations(language),
+        () => orderTranslations(language, again),
         status?.has_model ? "notTranslated" : "notStarted",
       ),
     stop: () => ask(stopTranslations, "notStopped"),
