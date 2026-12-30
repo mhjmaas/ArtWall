@@ -17,6 +17,7 @@
 @import "../styles/frame-screen.css";
 @import "../styles/passing-frames.css";
 @import "../features/wall/wall.css";
+@import "../features/wall/map.css";
 @import "../features/wall/wall-notice.css";
 @import "../features/filters/drawer.css";
 @import "../features/filters/drawer-motion.css";

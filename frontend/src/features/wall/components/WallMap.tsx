@@ -1,6 +1,7 @@
 import {
   memo,
   useRef,
+  useState,
   useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
@@ -104,18 +105,52 @@ export default function WallMap({
     count - 1,
   );
   const section = hang.sectionOf(current);
-  const { name, count: sectionCount } = sections[section];
+  const { name: currentName, count: sectionCount } = sections[section];
   const sectionStart = hang.sectionStart(section);
   const here: Segment = {
     start: sectionStart / count,
     size: sectionCount / count,
   };
-  const label = bySection
+  const currentLabel = bySection
     ? places.position(current - sectionStart + 1, sectionCount)
     : places.position(current + 1, count);
 
+  // Hovering previews the place under the pointer, without moving the wall.
+  const [preview, setPreview] = useState<number | null>(null);
+  const shownPosition =
+    preview === null ? current : Math.min(Math.max(preview, 0), count - 1);
+  const shownSection = hang.sectionOf(shownPosition);
+  const { name: shownName } = sections[shownSection];
+  const shownSectionStart = hang.sectionStart(shownSection);
+  const shownSectionCount = sections[shownSection].count;
+  const shownLabel = bySection
+    ? places.position(
+        shownPosition - shownSectionStart + 1,
+        shownSectionCount,
+      )
+    : places.position(shownPosition + 1, count);
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  const previewAt = (clientX: number) => {
+    const strip = stripRef.current;
+    if (!strip) {
+      return;
+    }
+    const box = strip.getBoundingClientRect();
+    if (box.width <= 0) {
+      return;
+    }
+    const share = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+    // The range input uses the same endpoints as the marker.
+    setPreview(Math.round(share * Math.max(0, count - 1)));
+  };
+  const movePreview = (event: PointerEvent) => previewAt(event.clientX);
+  const leavePreview = () => setPreview(null);
+
   const pressRef = useRef<Press | null>(null);
-  const startPress = ({ clientX }: PointerEvent) => {
+  const startPress = (event: PointerEvent) => {
+    const { clientX } = event;
+    previewAt(clientX);
     const press: Press = { x: clientX, isDrag: false, went: false };
     pressRef.current = press;
     // The hand can leave the map on a drag.
@@ -166,14 +201,20 @@ export default function WallMap({
       ways.jump(hang.sectionStart(section + step));
     }
   };
+  const keyDown = (event: KeyboardEvent) => {
+    leavePreview();
+    jumpByPage(event);
+  };
 
   return (
     <div className="wall-map">
       <p className="wall-map-words">
-        <span className="wall-map-name">{name}</span>
-        <span>{label}</span>
+        <span className="wall-map-name" key={`name-${shownSection}`}>
+          {shownName}
+        </span>
+        <span className="wall-map-position">{shownLabel}</span>
       </p>
-      <div className="wall-map-strip">
+      <div className="wall-map-strip" ref={stripRef}>
         <MapSegments sections={sections} total={count} />
         <i className="wall-map-segment wall-map-here" style={segmentStyle(here)} />
         <i
@@ -187,10 +228,13 @@ export default function WallMap({
         max={count}
         value={current + 1}
         aria-label={map.name}
-        aria-valuetext={map.place(label, name)}
+        aria-valuetext={map.place(currentLabel, currentName)}
         onChange={(event) => goTo(event.target.valueAsNumber - 1)}
+        onPointerMove={movePreview}
+        onPointerLeave={leavePreview}
+        onPointerCancel={leavePreview}
         onPointerDown={startPress}
-        onKeyDown={jumpByPage}
+        onKeyDown={keyDown}
       />
     </div>
   );

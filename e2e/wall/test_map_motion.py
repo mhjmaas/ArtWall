@@ -10,7 +10,7 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from pages.wall import artwork_link
-from support.folder_walls import DESKTOP, slider
+from support.folder_walls import DESKTOP, open_folders, slider
 from support.numbered_walls import numbered_wall
 
 # The browser fixture leaves out motion, and these tests are about it.
@@ -139,6 +139,30 @@ def test_a_wheel_after_the_drag_takes_over(browser: Browser, tmp_path: Path) -> 
         # The map tells where the wall is again.
         page.keyboard.press("Home")
         expect(slider(page)).to_have_value("1")
+
+
+def test_hovering_the_map_animates_the_section_words(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The section name fades in without animating the position."""
+    with open_folders(browser, tmp_path, {"A": 100, "B": 100}) as page:
+        page.emulate_media(reduced_motion="no-preference")
+        name = page.locator(".wall-map-name")
+        position = page.locator(".wall-map-position")
+        page.mouse.move(*on_map(page, 0.75))
+        expect(name).to_have_text("B")
+        assert (
+            name.evaluate("one => getComputedStyle(one).animationName")
+            == "wall-map-words-come"
+        )
+        assert (
+            position.evaluate("one => getComputedStyle(one).animationName") == "none"
+        )
+
+        page.emulate_media(reduced_motion="reduce")
+        assert (
+            name.evaluate("one => getComputedStyle(one).animationName") == "none"
+        )
 
 
 def test_reduced_motion_goes_there_at_once(browser: Browser, tmp_path: Path) -> None:
