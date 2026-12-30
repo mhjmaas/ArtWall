@@ -12,7 +12,7 @@ from dataclasses import replace
 from artwall.artworks.starter_lists import EntryType
 from artwall.artworks.texts import Texts, text_to_show, text_to_translate
 from artwall.catalog.lists.texts import EntryTexts, read_texts
-from artwall.catalog.saving.artists import ids_of_known_artists
+from artwall.catalog.saving.artists import known_among
 from artwall.catalog.translating.again import NOTHING, PartsOfEntries, entry_as_lacking
 from artwall.catalog.translating.names.artists import lacking_artists
 from artwall.catalog.translating.names.named import (
@@ -48,9 +48,13 @@ def names_lacking(
 ) -> list[LackingName]:
     """Return those of the entries that have a name, but none in a language, or one that
     is to be made again, as far as the Curator may hear of them."""
-    known = entries_known(connection, entry_ids)
-    entry_ids = [one for one in entry_ids if one in known]
-    return all_names_lacking(connection, language, entry_ids, again=again)
+    lacking = all_names_lacking(connection, language, entry_ids, again=again)
+    by_id = {one.key.entry_id: one for one in lacking if isinstance(one.key, ListedKey)}
+    if not by_id:
+        return []
+    # Only now, because this looks at other works too, and most works lack no name.
+    known = entries_known(connection, by_id)
+    return [one for entry_id, one in by_id.items() if entry_id in known]
 
 
 def all_names_lacking(
@@ -175,7 +179,7 @@ def entries_known(
             {"entries": json.dumps(list(entry_ids))},
         )
     }
-    return of_lists | (ids_of_known_artists(connection) & set(entry_ids))
+    return of_lists | known_among(connection, entry_ids)
 
 
 def of_entries(given: Iterable[GivenName]) -> dict[int, GivenName]:

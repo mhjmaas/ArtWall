@@ -3,9 +3,10 @@ spelling of a name the Curator goes on with."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from artwall.artworks.artists.alike import AlikeArtists
@@ -15,9 +16,11 @@ from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.saving.what_stays import why_it_stays
 
-_FILES_IN_ART_FOLDERS = (
-    "SELECT relative_path FROM artwork_files WHERE artwork_id = artworks.id"
-    " AND missing = 0 AND mark = 'art'"
+# By the whole key of a file. With only its artwork, SQLite chooses to go through all
+# files that are there, for each work anew.
+_READ_FROM_AN_ART_FOLDER = (
+    "EXISTS (SELECT 1 FROM artwork_files WHERE artwork_id = artworks.id"
+    " AND relative_path = read_from AND missing = 0 AND mark = 'art')"
 )
 
 
@@ -128,23 +131,32 @@ class KnownArtists:
         ]
 
 
-_OF_THE_ART = (
-    "SELECT artist_id, COUNT(*) AS works, MAX(origin IS 'user') AS by_a_user,"
-    " MIN(origin IS NULL AND read_from IS NOT NULL) AS only_in_file_names FROM ("
-    "SELECT artist_id, json_extract(origins, '$.fields.artist.type') AS origin,"
-    " json_extract(names_read, '$.artist') AS read_from,"
-    " id FROM artworks"
-    " WHERE kind = 'art' AND artist_id IS NOT NULL AND id != ?) AS artworks"
-    " WHERE origin IS NOT NULL OR read_from IS NULL"
-    f" OR read_from IN ({_FILES_IN_ART_FOLDERS})"
-    " GROUP BY artist_id"
-)
-"""The artists that the Curator may know, by all works of art but for one."""
+def _of_the_art(which: str) -> str:
+    """Select the artists that the Curator may know, by the works of art that a condition
+    chooses."""
+    return (
+        "SELECT artist_id, COUNT(*) AS works, MAX(origin IS 'user') AS by_a_user,"
+        " MIN(origin IS NULL AND read_from IS NOT NULL) AS only_in_file_names FROM ("
+        "SELECT artist_id, json_extract(origins, '$.fields.artist.type') AS origin,"
+        " json_extract(names_read, '$.artist') AS read_from,"
+        " id FROM artworks"
+        f" WHERE kind = 'art' AND artist_id IS NOT NULL AND {which}) AS artworks"
+        " WHERE origin IS NOT NULL OR read_from IS NULL"
+        f" OR {_READ_FROM_AN_ART_FOLDER}"
+        " GROUP BY artist_id"
+    )
 
 
-def ids_of_known_artists(connection: sqlite3.Connection) -> set[int]:
-    """Return the IDs of the artists of the art, as far as the Curator may know them."""
-    return {row["artist_id"] for row in connection.execute(_OF_THE_ART, ("",))}
+def known_among(
+    connection: sqlite3.Connection, artist_ids: Collection[int]
+) -> set[int]:
+    """Return those of the artists whom the Curator may know from the art. This looks
+    only at their own works, because the page of an artwork waits for it."""
+    found = connection.execute(
+        _of_the_art("artist_id IN (SELECT value FROM json_each(?))"),
+        (json.dumps(list(artist_ids)),),
+    )
+    return {row["artist_id"] for row in found}
 
 
 def read_known_artists(connection: sqlite3.Connection, without: str) -> KnownArtists:
@@ -152,9 +164,10 @@ def read_known_artists(connection: sqlite3.Connection, without: str) -> KnownArt
 
     Of names that were only read from the names of files, the Curator may only know those
     in folders that count as art."""
+    others_works = _of_the_art("id != ?")
     found = connection.execute(
         "SELECT artist_id, name, works, by_a_user, only_in_file_names"
-        f" FROM ({_OF_THE_ART}) JOIN list_entries ON list_entries.id = artist_id"
+        f" FROM ({others_works}) JOIN list_entries ON list_entries.id = artist_id"
         " ORDER BY works DESC, name",
         (without,),
     ).fetchall()

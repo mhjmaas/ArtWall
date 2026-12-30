@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- With many works, the style, description, and Curator's notes of a translated artwork no longer
+  come seconds after the rest of its label.
+
 ## 0.6.0
 
 Added:
