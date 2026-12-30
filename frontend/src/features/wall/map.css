@@ -1,0 +1,22 @@
+/* The map previews another section under the pointer. Its words arrive gently,
+   while the marker and the current section stay where the wall actually is. */
+
+@layer components {
+  .wall-map-name,
+  .wall-map-position {
+    animation: wall-map-words-come var(--duration-quick) var(--ease-settle);
+  }
+
+  @keyframes wall-map-words-come {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wall-map-name,
+    .wall-map-position {
+      animation: none;
+    }
+  }
+}

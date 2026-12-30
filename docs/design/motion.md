@@ -30,6 +30,8 @@ The logo on the ledge, and "Back to the start" in the menu of a phone, glide the
 
 A press on the wall's map glides the wall to that place as [back to the start](#back-to-the-start), in 0.7 to 1.65 seconds, and the marker goes along. Another press on the map goes on from where the wall is. A press on the wall, Enter, Space, or Escape goes there at once.
 
+Pointing at another part changes the words above the strip in 150ms: they fade in. Leaving the map brings the current section back. Reduced motion leaves out the fade.
+
 On a drag, the marker stays under the hand and the wall goes after it: each 90ms it comes two thirds of the way closer, so it slows down gently once the hand stops. It is never more than three quarters of a screen behind, and what is further away goes by unseen, because on a large wall every pixel of the map is many screens. The wheel takes over at any time. The keys of the map have no motion.
 
 While dragging, the wall loads what it passes with one request at a time, at most every 80ms, and everything once it rests.
