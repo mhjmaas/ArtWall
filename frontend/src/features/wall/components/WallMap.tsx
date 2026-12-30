@@ -212,9 +212,7 @@ export default function WallMap({
         <span className="wall-map-name" key={`name-${shownSection}`}>
           {shownName}
         </span>
-        <span className="wall-map-position" key={`position-${shownSection}`}>
-          {shownLabel}
-        </span>
+        <span className="wall-map-position">{shownLabel}</span>
       </p>
       <div className="wall-map-strip" ref={stripRef}>
         <MapSegments sections={sections} total={count} />
