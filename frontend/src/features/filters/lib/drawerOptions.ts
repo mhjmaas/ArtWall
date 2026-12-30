@@ -74,7 +74,7 @@ export function collectionOptions(
   languages: NameLanguages,
   { query, selectedCollections }: FilterState,
 ): Option<CollectionOption>[] {
-  const find = nameFinder(query);
+  const find = nameFinder(query, true);
   const options = collections.flatMap(
     (collection): Option<CollectionOption>[] => {
       const [filter] = collectionsIn([collection.value]);
@@ -128,7 +128,7 @@ export function nameOptions(
   choices: NamedChoice[],
   filters: FilterState,
 ): Option<string>[] {
-  const find = nameFinder(filters.query);
+  const find = nameFinder(filters.query, true);
   const selected = new Set(
     selectedNames(filters, kind).map((value) => nameId(kind, value)),
   );
@@ -178,7 +178,7 @@ export function foundFolders(
   folders: FolderChoice[],
   query: string,
 ): FolderChoice[] {
-  const hasWords = wordFinder(query);
+  const hasWords = wordFinder(query, true);
   return folders.filter(({ folder }) => hasWords(folderName(folder)));
 }
 

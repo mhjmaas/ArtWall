@@ -94,7 +94,7 @@ export function useOptionLists(
   return useMemo(
     () =>
       ordered && {
-        favorites: wordFinder(filters.query)(labels.favorites)
+        favorites: wordFinder(filters.query, true)(labels.favorites)
           ? favoritesOption(ordered.favorites, filters, labels)
           : null,
         collections: collectionOptions(

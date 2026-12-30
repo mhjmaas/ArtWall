@@ -176,13 +176,17 @@ def filter_condition(
     )
     # Fuzzy matching: a misspelled word still finds the entries whose names have
     # a word spelled like it, and the words of titles that are spelled like it.
-    # Both indexes are built once per call, for all terms.
+    # Both indexes are built once per call, for all terms. A term also finds the
+    # entries whose names have it as a part, as it did before the fuzzy index.
     fuzzy_entries = read_fuzzy_entries(connection)
     fuzzy_title_words = read_fuzzy_title_words(connection)
     conditions += [
         has_search_term(
             term,
-            sorted(fuzzy_entries.matching(term)),
+            sorted(
+                fuzzy_entries.matching(term)
+                | set(entries_with_word(connection, term))
+            ),
             sorted(fuzzy_title_words.alike(term)),
         )
         for term in search_terms(filters.query)

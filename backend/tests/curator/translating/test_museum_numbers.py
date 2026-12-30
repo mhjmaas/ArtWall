@@ -77,11 +77,22 @@ def hang(client: TestClient, wikidata: Wikidata, museum: str, works: int) -> Non
 
 
 def in_dutch(client: TestClient) -> int:
-    """Return how many works show their Dutch title."""
-    return sum(
-        client.get("/api/art", params={"q": word, "limit": 1}).json()["total"]
-        for word in ("Werk",)
-    )
+    """Return how many works show their Dutch title.
+
+    Counted by the language of the title that shows, because a search for the
+    Dutch word also finds an English title that is spelled like it.
+    """
+    count = 0
+    after: str | None = None
+    while True:
+        params: dict[str, Any] = {"limit": 100}
+        if after is not None:
+            params["after"] = after
+        answer = client.get("/api/art", params=params).json()
+        count += sum(one["title_language"] == "nl" for one in answer["items"])
+        if len(answer["items"]) < 100:
+            return count
+        after = answer["items"][-1]["id"]
 
 
 @pytest.mark.parametrize("museum", MUSEUMS)

@@ -26,3 +26,10 @@ def test_misspelled_title_word_finds_its_work(client: TestClient) -> None:
     save(client, {"title": "Sunset over the harbor"})
 
     assert found(client, q="sunest") == [SUNSET]
+
+
+def test_a_part_of_a_name_still_finds_its_works(client: TestClient) -> None:
+    """A short part of a name finds the works too, as it did before fuzzy matching."""
+    save(client, {"artist": "Pierre-Auguste Renoir", "title": "Bal du moulin"})
+
+    assert found(client, q="noi") == [SUNSET]
