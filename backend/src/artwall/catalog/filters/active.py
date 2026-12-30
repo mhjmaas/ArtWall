@@ -18,13 +18,14 @@ from artwall.catalog.filters.conditions import (
     any_of,
     has_entry,
     has_entry_in,
+    has_search_term,
     has_status,
     has_title_words,
-    has_word,
     is_inside,
     is_one_of,
 )
 from artwall.catalog.lists.artists.entries import artists_with_word, entries_with_word
+from artwall.catalog.lists.fuzzy_entries import read_fuzzy_entries, read_fuzzy_title_words
 from artwall.catalog.lists.in_filters import ids_in_filter
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
@@ -173,8 +174,17 @@ def filter_condition(
             }
         )
     )
+    # Fuzzy matching: a misspelled word still finds the entries whose names have
+    # a word spelled like it, and the words of titles that are spelled like it.
+    # Both indexes are built once per call, for all terms.
+    fuzzy_entries = read_fuzzy_entries(connection)
+    fuzzy_title_words = read_fuzzy_title_words(connection)
     conditions += [
-        has_word(term, entries_with_word(connection, term))
+        has_search_term(
+            term,
+            sorted(fuzzy_entries.matching(term)),
+            sorted(fuzzy_title_words.alike(term)),
+        )
         for term in search_terms(filters.query)
     ]
     if chosen:

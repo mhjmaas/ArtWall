@@ -59,6 +59,19 @@ def has_word(term: str, entry_ids: Sequence[int]) -> Condition:
     return any_of([_in_title(term), in_path, *_by_artists(entry_ids)])
 
 
+def has_search_term(
+    term: str, entry_ids: Sequence[int], title_words: Sequence[str]
+) -> Condition:
+    """Match artworks with a search term, also when it is spelled a little different.
+
+    Like `has_word`, but with the words of titles that are spelled like the term,
+    found by a fuzzy index. Each word is looked for with `instr`, so that the
+    condition respects the tables that the Curator may know of the art."""
+    in_path = Condition("instr(search_paths, ?) > 0", (term,))
+    in_titles = [_in_title(word) for word in {term, *title_words}]
+    return any_of([*in_titles, in_path, *_by_artists(entry_ids)])
+
+
 def has_title_words(artists: Mapping[str, Sequence[int]]) -> Condition:
     """Match artworks with every search term in a title. Those that a name of the artist
     has can be there instead, but only beside another term: otherwise the name of an
