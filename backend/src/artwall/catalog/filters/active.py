@@ -18,14 +18,13 @@ from artwall.catalog.filters.conditions import (
     any_of,
     has_entry,
     has_entry_in,
-    has_search_term,
     has_status,
     has_title_words,
+    has_word,
     is_inside,
     is_one_of,
 )
 from artwall.catalog.lists.artists.entries import artists_with_word, entries_with_word
-from artwall.catalog.lists.fuzzy_entries import read_fuzzy_entries, read_fuzzy_title_words
 from artwall.catalog.lists.in_filters import ids_in_filter
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
@@ -164,32 +163,20 @@ def filter_condition(
         conditions.append(has_entry(entries.tags))
     if folders:
         conditions.append(is_inside(folders))
-    in_title = search_terms(filters.title)
+    in_title = saved_searches.spellings_of(connection, search_terms(filters.title))
     # A single word has to be in the title.
     conditions.append(
         has_title_words(
             {
-                term: artists_with_word(connection, term) if len(in_title) > 1 else []
-                for term in in_title
+                word: artists_with_word(connection, word) if len(in_title) > 1 else []
+                for word in in_title.values()
             }
         )
     )
-    # Fuzzy matching: a misspelled word still finds the entries whose names have
-    # a word spelled like it, and the words of titles that are spelled like it.
-    # Both indexes are built once per call, for all terms. A term also finds the
-    # entries whose names have it as a part, as it did before the fuzzy index.
-    fuzzy_entries = read_fuzzy_entries(connection)
-    fuzzy_title_words = read_fuzzy_title_words(connection)
+    in_query = saved_searches.spellings_of(connection, search_terms(filters.query))
     conditions += [
-        has_search_term(
-            term,
-            sorted(
-                fuzzy_entries.matching(term)
-                | set(entries_with_word(connection, term))
-            ),
-            sorted(fuzzy_title_words.alike(term)),
-        )
-        for term in search_terms(filters.query)
+        has_word(word, entries_with_word(connection, word))
+        for word in in_query.values()
     ]
     if chosen:
         conditions.append(any_of(alternatives))

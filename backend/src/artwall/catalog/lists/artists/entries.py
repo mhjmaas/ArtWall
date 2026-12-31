@@ -132,26 +132,33 @@ def is_typed(connection: sqlite3.Connection, artist_id: int) -> bool:
     return bool(found.fetchone()[0])
 
 
-def entries_with_word(connection: sqlite3.Connection, word: str) -> list[int]:
-    """Return the entries that have a word of a search in a name, in any language. Styles
+def entries_with_word(
+    connection: sqlite3.Connection, spellings: Iterable[str]
+) -> list[int]:
+    """Return the entries that have a word of a search in a name, in any language and in
+    one of the spellings that it is looked for as. Styles
     and tags are among them, because leaving those out takes longer than looking for an
     artist who has one of their IDs, whom there never is."""
     return [
         entry_id
+        for spelling in spellings
         for (entry_id,) in connection.execute(
-            "SELECT entry_id FROM entry_texts WHERE instr(search_text, ?) > 0", (word,)
+            "SELECT entry_id FROM entry_texts WHERE instr(search_text, ?) > 0",
+            (spelling,),
         )
     ]
 
 
-def artists_with_word(connection: sqlite3.Connection, word: str) -> list[int]:
-    """Return the artists alone who have a word in a name, in any language."""
+def artists_with_word(
+    connection: sqlite3.Connection, spellings: Iterable[str]
+) -> list[int]:
+    """Return the artists alone who have a word in a name, likewise."""
     return [
         artist_id
         for (artist_id,) in connection.execute(
             "SELECT id FROM list_entries WHERE list_name = 'artist'"
             " AND id IN (SELECT value FROM json_each(?))",
-            (json.dumps(entries_with_word(connection, word)),),
+            (json.dumps(entries_with_word(connection, spellings)),),
         )
     ]
 

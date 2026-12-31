@@ -14,6 +14,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import search_terms
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition
+from artwall.catalog.filters.spellings import Spellings, is_known
 from artwall.catalog.lists.artists.entries import artists_with_word
 from artwall.catalog.queries import count_after, select_places
 from artwall.catalog.records import wall_records
@@ -45,6 +46,8 @@ class TitleMatches:
     found: list[tuple[ArtworkRecord, MatchedTitle | None]]
     total: int
     snapshot: int
+    misspelled: list[str]
+    """The words that nothing has, so that others that are spelled like them count."""
 
 
 @dataclass(frozen=True)
@@ -72,21 +75,27 @@ class TitleSearch:
             snapshot = snapshot_version(connection)
             words = search_terms(filters.title)
             if not words:
-                return TitleMatches([], 0, snapshot)
+                return TitleMatches([], 0, snapshot, [])
+            spellings = self._saved_searches.spellings_of(connection, words)
             matching = filter_condition(connection, filters, self._saved_searches)
-            found, total = _first_matches(connection, matching, words, limit)
+            found, total = _first_matches(
+                connection, matching, list(spellings.values()), limit
+            )
             rows = select_places(connection, [one.order for one in found])
             records = wall_records(connection, rows)
             titles = [one.matched for one in found]
             return TitleMatches(
-                list(zip(records, titles, strict=True)), total, snapshot
+                list(zip(records, titles, strict=True)),
+                total,
+                snapshot,
+                [word for word in words if not is_known(connection, word)],
             )
 
 
 def _first_matches(
     connection: sqlite3.Connection,
     matching: Condition,
-    words: list[str],
+    words: list[Spellings],
     limit: int,
 ) -> tuple[list[_Match], int]:
     """Return the first matches, those with the words on the screen before the others,
@@ -95,10 +104,12 @@ def _first_matches(
 
     # Only worked out for words that a title on the screen lacks, which few do.
     @cache
-    def those_called(word: str) -> frozenset[int]:
+    def those_called(word: Spellings) -> frozenset[int]:
         return frozenset(artists_with_word(connection, word))
 
-    def without_artists(lacking: list[str], artist_id: int | None) -> list[str]:
+    def without_artists(
+        lacking: list[Spellings], artist_id: int | None
+    ) -> list[Spellings]:
         """Leave out the words that the artist has, but not when that are all of the
         search, because those only find a title that has them."""
         if not lacking or all(artist_id in those_called(word) for word in words):
@@ -135,7 +146,7 @@ def _first_matches(
 
 
 def _matched_title(
-    titles: Mapping[str, str], shown: str | None, lacking: list[str]
+    titles: Mapping[str, str], shown: str | None, lacking: list[Spellings]
 ) -> MatchedTitle | None:
     """Return the title that has the words that the shown one lacks, if it lacks any."""
     if shown is None or not lacking:

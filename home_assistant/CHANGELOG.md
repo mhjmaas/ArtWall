@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- A misspelled word in the search field finds what is spelled like it: "renour" finds the works of
+  Renoir, on the wall and in the filters. A word that is spelled right finds only itself.
+
 ## 0.6.1
 
 Fixed:

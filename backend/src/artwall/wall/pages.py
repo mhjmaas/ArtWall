@@ -174,6 +174,7 @@ def titles_payload(matches: TitleMatches) -> dict[str, Any]:
         ],
         "total": matches.total,
         "snapshot": matches.snapshot,
+        "misspelled": matches.misspelled,
     }
 
 

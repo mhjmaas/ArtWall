@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from artwall.artworks.record import StatusFilter
+from artwall.catalog.filters.spellings import Spellings
 
 
 @dataclass(frozen=True)
@@ -52,37 +53,25 @@ def has_status(statuses: Sequence[StatusFilter]) -> Condition:
     return any_of(alternatives)
 
 
-def has_word(term: str, entry_ids: Sequence[int]) -> Condition:
-    """Match artworks with a search term in the title or in the path of one of their
-    files, and those of which the artist is among the entries that have it in a name."""
-    in_path = Condition("instr(search_paths, ?) > 0", (term,))
-    return any_of([_in_title(term), in_path, *_by_artists(entry_ids)])
+def has_word(spellings: Spellings, entry_ids: Sequence[int]) -> Condition:
+    """Match artworks with a word of a search, in one of its spellings, in the title or in
+    the path of one of their files, and those of which the artist is among the entries
+    that have it in a name."""
+    in_paths = [Condition("instr(search_paths, ?) > 0", (one,)) for one in spellings]
+    return any_of([_in_title(spellings), *in_paths, *_by_artists(entry_ids)])
 
 
-def has_search_term(
-    term: str, entry_ids: Sequence[int], title_words: Sequence[str]
-) -> Condition:
-    """Match artworks with a search term, also when it is spelled a little different.
-
-    Like `has_word`, but with the words of titles that are spelled like the term,
-    found by a fuzzy index. Each word is looked for with `instr`, so that the
-    condition respects the tables that the Curator may know of the art."""
-    in_path = Condition("instr(search_paths, ?) > 0", (term,))
-    in_titles = [_in_title(word) for word in {term, *title_words}]
-    return any_of([*in_titles, in_path, *_by_artists(entry_ids)])
-
-
-def has_title_words(artists: Mapping[str, Sequence[int]]) -> Condition:
-    """Match artworks with every search term in a title. Those that a name of the artist
-    has can be there instead, but only beside another term: otherwise the name of an
-    artist would find their titles that have a part of it by chance. Artists has those
-    who have each term in a name."""
-    in_title = [_in_title(term) for term in artists]
+def has_title_words(artists: Mapping[Spellings, Sequence[int]]) -> Condition:
+    """Match artworks with every word of a search in a title. Those that a name of the
+    artist has can be there instead, but only beside another word: otherwise the name of
+    an artist would find their titles that have a part of it by chance. Artists has those
+    who have each word in a name, by its spellings."""
+    in_title = [_in_title(word) for word in artists]
     if not any(artists.values()):
         return all_of(in_title)
     each = [
-        any_of([_in_title(term), *_by_artists(entry_ids)])
-        for term, entry_ids in artists.items()
+        any_of([_in_title(word), *_by_artists(entry_ids)])
+        for word, entry_ids in artists.items()
     ]
     with_all = set.intersection(*map(set, artists.values()))
     if not with_all:
@@ -94,9 +83,9 @@ def has_title_words(artists: Mapping[str, Sequence[int]]) -> Condition:
     return all_of([*each, any_of([by_another, all_of(in_title)])])
 
 
-def _in_title(term: str) -> Condition:
-    """Match artworks with a term in a title, in any language."""
-    return Condition("instr(search_text, ?) > 0", (term,))
+def _in_title(spellings: Spellings) -> Condition:
+    """Match artworks with one of the spellings in a title, in any language."""
+    return any_of([Condition("instr(search_text, ?) > 0", (one,)) for one in spellings])
 
 
 def _by_artists(entry_ids: Sequence[int]) -> list[Condition]:

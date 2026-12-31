@@ -23,26 +23,31 @@ export function searchable(text: string): string {
 export const searchWords = (query: string): string[] =>
   searchable(query).split(/\s+/).filter(Boolean);
 
-/** Whether a searchable text has a word of a search: as a part of it, or, with
- * fuzzy, as a word spelled like it, as the search of the wall has it. */
-export function hasWord(text: string, word: string, fuzzy: boolean): boolean {
-  if (text.includes(word)) {
-    return true;
-  }
+/** Words of a search that nothing has, so that others that are spelled like them count. */
+export type Misspelled = ReadonlySet<string>;
+
+const NONE: Misspelled = new Set();
+
+/** Whether a searchable text has a word of a search as a part of it, or a word that is
+ * spelled like it when it is misspelled. */
+export function hasWord(
+  text: string,
+  word: string,
+  misspelled: Misspelled = NONE,
+): boolean {
   return (
-    fuzzy &&
-    text
-      .split(/\s+/)
-      .filter(Boolean)
-      .some((other) => alikeWord(other, word))
+    text.includes(word) ||
+    (misspelled.has(word) &&
+      [...text.split(/\s+/), ...text.split(/[^\p{L}\p{N}]+/u)].some((other) =>
+        alikeWord(other, word),
+      ))
   );
 }
 
-/** Make a test for names that have all words of a search, as the wall has it.
- * With fuzzy, a word also counts when a word of the name is spelled like it. */
+/** Make a test for names that have all words of a search, as the wall has it. */
 export function wordFinder(
   query: string,
-  fuzzy = false,
+  misspelled?: Misspelled,
 ): (name: string) => boolean {
   const words = searchWords(query);
   if (words.length === 0) {
@@ -50,66 +55,35 @@ export function wordFinder(
   }
   return (name) => {
     const text = searchable(name);
-    return words.every((word) => hasWord(text, word, fuzzy));
+    return words.every((word) => hasWord(text, word, misspelled));
   };
 }
 
-// The LOOSE likeness of the catalog: how alike two spellings of a word have to be
-// for a misspelled word of a search to still find it.
+// The LOOSE likeness of the catalog (`artworks/words.py`).
 const LOOSE_LEAST = 0.75;
 const LOOSE_SHORTEST = 4;
 
-/** Whether a word of a name is spelled like a search term, at the LOOSE likeness
- * the catalog uses for names a user chooses from. Shorter words only match when
- * they are the same, and a word never matches one much shorter or longer, just
- * because they share a prefix. The letters are counted per character, as the
- * catalog's difflib does. */
-export function alikeWord(candidate: string, word: string): boolean {
-  if (candidate === word) {
-    return true;
-  }
-  const one = [...candidate];
-  const other = [...word];
-  const short = Math.min(one.length, other.length);
-  const long = Math.max(one.length, other.length);
-  if (short < LOOSE_SHORTEST || 5 * short < 4 * long) {
-    return false;
-  }
-  if (2 * short < LOOSE_LEAST * (one.length + other.length)) {
+/** Whether two words are spelled alike. The catalog has the same rule (`alike_words` in
+ * `catalog/filters/spellings.py`), so the letters are counted as Python's difflib does. */
+export function alikeWord(one: string, other: string): boolean {
+  const ours = [...one];
+  const theirs = [...other];
+  const short = Math.min(ours.length, theirs.length);
+  const long = Math.max(ours.length, theirs.length);
+  if (
+    short < LOOSE_SHORTEST ||
+    // A much longer word only starts alike, as "watched" does like "watch".
+    5 * short < 4 * long ||
+    // In a number, each digit counts.
+    /^\p{Nd}+$/u.test(one) ||
+    /^\p{Nd}+$/u.test(other)
+  ) {
     return false;
   }
   return (
-    quickRatio(one, other) >= LOOSE_LEAST && ratio(one, other) >= LOOSE_LEAST
+    2 * matchingLetters(ours, theirs) >=
+    LOOSE_LEAST * (ours.length + theirs.length)
   );
-}
-
-/** The part of the letters that two words have in common, as an upper bound for
- * their likeness, as difflib's quick_ratio counts it. */
-function quickRatio(one: string[], other: string[]): number {
-  const present = new Map<string, number>();
-  for (const letter of other) {
-    present.set(letter, (present.get(letter) ?? 0) + 1);
-  }
-  const left = new Map<string, number>();
-  let shared = 0;
-  for (const letter of one) {
-    const count = left.get(letter) ?? present.get(letter) ?? 0;
-    left.set(letter, count - 1);
-    if (count > 0) {
-      shared += 1;
-    }
-  }
-  return proportion(shared, one.length + other.length);
-}
-
-/** How much of the letters two words share in the same order, as difflib's
- * SequenceMatcher.ratio counts it. */
-function ratio(one: string[], other: string[]): number {
-  return proportion(matchingLetters(one, other), one.length + other.length);
-}
-
-function proportion(shared: number, length: number): number {
-  return length === 0 ? 1 : (2 * shared) / length;
 }
 
 /** The letters of the matching blocks of two words, as difflib finds them: the
@@ -129,11 +103,7 @@ function matchingLetters(one: string[], other: string[]): number {
   const parts: [number, number, number, number][] = [
     [0, one.length, 0, other.length],
   ];
-  for (
-    let part = parts.pop();
-    part !== undefined;
-    part = parts.pop()
-  ) {
+  for (let part = parts.pop(); part !== undefined; part = parts.pop()) {
     const [loOne, hiOne, loOther, hiOther] = part;
     // The longest block that the two parts share, as difflib's longest match.
     let bestOne = loOne;

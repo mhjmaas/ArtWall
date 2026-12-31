@@ -2,7 +2,12 @@
  * language. */
 
 import { isRecord } from "./guards";
-import { hasWord, searchable, searchWords } from "./searchText";
+import {
+  hasWord,
+  searchable,
+  searchWords,
+  type Misspelled,
+} from "./searchText";
 
 /** What something is called beside the name on the screen, by language: first English,
  * and last the name of which nobody told the language. */
@@ -25,18 +30,17 @@ export interface NameMatch {
 
 /**
  * Make a test for names that have all words of a search, each in any language, as the
- * wall has it. With fuzzy, a word also counts when a word of a name is spelled like
- * it. Of the other names, the one with most of the words that the name on the screen
- * lacks is told. The server has the same rule for titles.
+ * wall has it. Of the other names, the one with most of the words that the name on the
+ * screen lacks is told. The server has the same rule for titles.
  */
 export function nameFinder(
   query: string,
-  fuzzy = false,
+  misspelled?: Misspelled,
 ): (name: string, alsoCalled?: AlsoCalled) => NameMatch | null {
   const words = searchWords(query);
   return (name, alsoCalled = {}) => {
     const text = searchable(name);
-    const lacking = words.filter((word) => !hasWord(text, word, fuzzy));
+    const lacking = words.filter((word) => !hasWord(text, word, misspelled));
     if (lacking.length === 0) {
       return {};
     }
@@ -45,7 +49,9 @@ export function nameFinder(
     let otherName: OtherName | undefined;
     for (const [language, other] of Object.entries(alsoCalled)) {
       const otherText = searchable(other);
-      const found = lacking.filter((word) => hasWord(otherText, word, fuzzy));
+      const found = lacking.filter((word) =>
+        hasWord(otherText, word, misspelled),
+      );
       found.forEach((word) => missing.delete(word));
       if (found.length > most) {
         most = found.length;
