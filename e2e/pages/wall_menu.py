@@ -32,6 +32,12 @@ def curator_link(page: Page) -> Locator:
     return menu(page).get_by_role("link", name="Curator", exact=True)
 
 
+def curator_part(page: Page) -> Locator:
+    """Return all that the open menu has about the Curator, between two lines."""
+    link = page.get_by_role("link", name="Curator", exact=True)
+    return menu(page).locator(".menu-part").filter(has=link)
+
+
 def rescan_button(page: Page) -> Locator:
     """Return the button in the open menu that scans the art root again."""
     return menu(page).get_by_role("button", name="Rescan art")

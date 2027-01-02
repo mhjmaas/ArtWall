@@ -12,7 +12,7 @@ from playwright.sync_api import Browser, Page, Route, expect
 
 from pages.curator_queue import curator_ready, start_run, telling
 from pages.wall import wait_for_artwork
-from pages.wall_menu import curator_link, menu, open_menu
+from pages.wall_menu import curator_link, curator_part, menu, open_menu
 from support.fake_source import Museum
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, SMALL_PHONE
 from support.told import refusal
@@ -20,6 +20,9 @@ from support.waiting import next_frames
 
 FOUR_DAYS = 4 * 24 * 60 * 60
 PROGRESS = "14,920 of 73,480 works"
+GROUND = "part => getComputedStyle(part).backgroundColor"
+GAP_BELOW = """part => part.nextElementSibling.getBoundingClientRect().top
+    - part.getBoundingClientRect().bottom"""
 ACTIONS = re.compile("^(Pause|Continue|Try again)$")
 
 
@@ -105,6 +108,31 @@ def test_pausing_and_going_on_from_the_menu(
         curator_link(page).click()
         done = page.get_by_role("heading", name="Everything is curated")
         expect(done).to_be_visible()
+
+
+def test_all_of_the_curators_part_leads_to_its_page(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    """Its ground on hover reaches as far as the link, and "Pause" stays a button."""
+    with curator_ready(browser, art_root, tmp_path / "data", museum) as (page, _):
+        told = page.request.get("/api/curator/queue").json()
+        telling(page, {**told, "state": "working", "done": 14920, "of": 73480})
+        open_wall(page)
+        part = curator_part(page)
+        before = part.evaluate(GROUND)
+        box = menu(page).get_by_text(PROGRESS).bounding_box()
+        assert box is not None
+
+        page.mouse.move(box["x"] + 5, box["y"] + box["height"] / 2)
+        expect(part).not_to_have_css("background-color", before)
+        assert part.evaluate(GAP_BELOW) < 1
+        menu(page).get_by_role("button", name="Pause").hover()
+        expect(part).to_have_css("background-color", before)
+
+        page.mouse.click(box["x"] + 5, box["y"] + box["height"] / 2)
+        working = page.get_by_role("heading", name="The Curator is working")
+        expect(working).to_be_visible()
+        expect(menu(page)).to_have_count(0)
 
 
 def test_an_action_is_sent_once_and_says_why_it_failed(
