@@ -4,6 +4,9 @@
 
 @layer components {
   .menu-part {
+    /* Holds the margins of what is in it, so that its ground reaches the next line. */
+    display: flow-root;
+    position: relative;
     border-block-start: 1px solid var(--color-label-line);
   }
 
@@ -45,7 +48,21 @@
     margin-block-start: 4px;
   }
 
-  .menu-link {
+  /* The link reaches over all of its part, also over what stands under the row, such as
+     how far the Curator is. */
+  .menu-link::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  /* Above the reach of the link: its words, for their tooltip, and the buttons. */
+  .menu-link .menu-words,
+  .menu-part .text-link {
+    position: relative;
+  }
+
+  .menu-part:has(> .menu-link) {
     transition: background-color var(--duration-quick);
   }
 
@@ -55,7 +72,7 @@
   }
 
   @media (hover: hover) {
-    .menu-link:hover {
+    .menu-part:has(> .menu-link:hover) {
       background: color-mix(in srgb, var(--surface-ink) 6%, var(--surface));
     }
   }
