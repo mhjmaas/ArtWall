@@ -2,7 +2,12 @@
  * language. */
 
 import { isRecord } from "./guards";
-import { searchable, searchWords } from "./searchText";
+import {
+  hasWord,
+  searchable,
+  searchWords,
+  type Misspelled,
+} from "./searchText";
 
 /** What something is called beside the name on the screen, by language: first English,
  * and last the name of which nobody told the language. */
@@ -30,11 +35,12 @@ export interface NameMatch {
  */
 export function nameFinder(
   query: string,
+  misspelled?: Misspelled,
 ): (name: string, alsoCalled?: AlsoCalled) => NameMatch | null {
   const words = searchWords(query);
   return (name, alsoCalled = {}) => {
     const text = searchable(name);
-    const lacking = words.filter((word) => !text.includes(word));
+    const lacking = words.filter((word) => !hasWord(text, word, misspelled));
     if (lacking.length === 0) {
       return {};
     }
@@ -43,7 +49,9 @@ export function nameFinder(
     let otherName: OtherName | undefined;
     for (const [language, other] of Object.entries(alsoCalled)) {
       const otherText = searchable(other);
-      const found = lacking.filter((word) => otherText.includes(word));
+      const found = lacking.filter((word) =>
+        hasWord(otherText, word, misspelled),
+      );
       found.forEach((word) => missing.delete(word));
       if (found.length > most) {
         most = found.length;

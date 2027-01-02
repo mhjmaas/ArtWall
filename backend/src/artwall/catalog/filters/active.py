@@ -163,19 +163,20 @@ def filter_condition(
         conditions.append(has_entry(entries.tags))
     if folders:
         conditions.append(is_inside(folders))
-    in_title = search_terms(filters.title)
+    in_title = saved_searches.spellings_of(connection, search_terms(filters.title))
     # A single word has to be in the title.
     conditions.append(
         has_title_words(
             {
-                term: artists_with_word(connection, term) if len(in_title) > 1 else []
-                for term in in_title
+                word: artists_with_word(connection, word) if len(in_title) > 1 else []
+                for word in in_title.values()
             }
         )
     )
+    in_query = saved_searches.spellings_of(connection, search_terms(filters.query))
     conditions += [
-        has_word(term, entries_with_word(connection, term))
-        for term in search_terms(filters.query)
+        has_word(word, entries_with_word(connection, word))
+        for word in in_query.values()
     ]
     if chosen:
         conditions.append(any_of(alternatives))

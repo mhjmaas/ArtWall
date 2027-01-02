@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher, get_close_matches
 
@@ -58,6 +58,25 @@ def alikeness(one: str, other: str) -> float:
     """Return how much of their letters two texts share in the same order, from 0 to
     1."""
     return SequenceMatcher(None, one, other).ratio()
+
+
+def likeness_to(word: str) -> Callable[[str], float]:
+    """Return what tells how much of their letters another word and this one share, as
+    alikeness does, or 0 when that is less than LOOSE asks. It is for comparing one word
+    with many thousands."""
+    compared = SequenceMatcher(None, "", word)
+
+    def likeness(other: str) -> float:
+        # Most words are ruled out by their lengths or letters, which is much faster.
+        if 2 * min(len(other), len(word)) < LOOSE.least * (len(other) + len(word)):
+            return 0
+        compared.set_seq1(other)
+        if compared.quick_ratio() < LOOSE.least:
+            return 0
+        score = compared.ratio()
+        return score if score >= LOOSE.least else 0
+
+    return likeness
 
 
 def share_most(ours: set[str], theirs: set[str]) -> bool:

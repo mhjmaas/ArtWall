@@ -8,11 +8,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
-from difflib import SequenceMatcher
 
 from artwall.artworks.artists.names import is_nobody, same_artist, tell_apart
 from artwall.artworks.search_text import searchable
-from artwall.artworks.words import LOOSE, alikeness, names_in
+from artwall.artworks.words import LOOSE, alikeness, likeness_to, names_in
 
 MOST_ALIKE = 5
 """How many names are suggested at most."""
@@ -125,15 +124,7 @@ def _alike_words(
     """Return the words that are spelled like one, with how alike each is. With starts,
     also those that only start like it."""
     found: dict[str, float] = {}
-    compared = SequenceMatcher(None, "", word)
-
-    def score_of(other: str) -> float:
-        # Most words are ruled out by their lengths or letters, which is much faster.
-        if 2 * min(len(other), len(word)) < LOOSE.least * (len(other) + len(word)):
-            return 0
-        compared.set_seq1(other)
-        return compared.ratio() if compared.quick_ratio() >= LOOSE.least else 0
-
+    score_of = likeness_to(word)
     for other in words:
         if other == word or (starts and other.startswith(word)):
             found[other] = 1
@@ -141,6 +132,6 @@ def _alike_words(
             score = score_of(other)
             if starts and len(other) > len(word):
                 score = max(score, score_of(other[: len(word)]))
-            if score >= LOOSE.least:
+            if score:
                 found[other] = score
     return found

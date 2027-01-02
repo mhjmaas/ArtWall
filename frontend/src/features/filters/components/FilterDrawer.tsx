@@ -77,8 +77,8 @@ export default function FilterDrawer({
   const [startFolder] = useState(() =>
     parentOf(filters.selectedFolders[0] ?? ""),
   );
-  const lists = useOptionLists(options, filters, view.order);
   const titles = useTitleMatches(filters, MATCH_LIMIT, snapshot);
+  const lists = useOptionLists(options, filters, view.order, titles.misspelled);
 
   const tabs =
     options && lists

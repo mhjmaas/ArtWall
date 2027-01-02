@@ -24,7 +24,7 @@ import {
   type OtherName,
 } from "@/lib/nameMatches";
 import { collectionsIn } from "@/lib/navigation/filterParameters";
-import { wordFinder } from "@/lib/searchText";
+import { wordFinder, type Misspelled } from "@/lib/searchText";
 import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
 
@@ -73,8 +73,9 @@ export function collectionOptions(
   collections: CollectionChoice[],
   languages: NameLanguages,
   { query, selectedCollections }: FilterState,
+  misspelled: Misspelled,
 ): Option<CollectionOption>[] {
-  const find = nameFinder(query);
+  const find = nameFinder(query, misspelled);
   const options = collections.flatMap(
     (collection): Option<CollectionOption>[] => {
       const [filter] = collectionsIn([collection.value]);
@@ -127,8 +128,9 @@ export function nameOptions(
   kind: NamedKind,
   choices: NamedChoice[],
   filters: FilterState,
+  misspelled: Misspelled,
 ): Option<string>[] {
-  const find = nameFinder(filters.query);
+  const find = nameFinder(filters.query, misspelled);
   const selected = new Set(
     selectedNames(filters, kind).map((value) => nameId(kind, value)),
   );
@@ -177,8 +179,9 @@ export function folderMark(folder: string, selected: string[]): OptionMark {
 export function foundFolders(
   folders: FolderChoice[],
   query: string,
+  misspelled: Misspelled,
 ): FolderChoice[] {
-  const hasWords = wordFinder(query);
+  const hasWords = wordFinder(query, misspelled);
   return folders.filter(({ folder }) => hasWords(folderName(folder)));
 }
 

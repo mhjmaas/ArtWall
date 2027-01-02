@@ -141,6 +141,19 @@ def test_titles_on_the_screen_come_first_and_else_the_order_stays(
     ]
 
 
+def test_a_misspelled_word_finds_titles_as_the_wall_does(gallery: TestClient) -> None:
+    """It is told, so that the browser looks for its options in the same way."""
+    assert matches(gallery, "nihgt") == [("The Night Watch", None)]
+    assert matches(gallery, "nachtwahct") == [("The Night Watch", NACHTWACHT)]
+    assert matches(gallery, "rembrant nihgt") == [("The Night Watch", None)]
+    # The artist alone finds no titles, however the name is spelled.
+    assert matches(gallery, "rembrant") == []
+
+    assert titles(gallery, "rembrant night")["misspelled"] == ["rembrant"]
+    assert titles(gallery, "zzzzzz")["misspelled"] == ["zzzzzz"]
+    assert titles(gallery, " ")["misspelled"] == []
+
+
 def test_filters_narrow_the_titles(gallery: TestClient) -> None:
     save(gallery, {"title": "Night"}, DAWN)
     assert len(matches(gallery, "night")) == 2

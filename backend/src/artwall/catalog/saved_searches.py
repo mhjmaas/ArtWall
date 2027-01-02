@@ -21,6 +21,12 @@ from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType
+from artwall.catalog.filters.spellings import (
+    Spellings,
+    alike_words,
+    is_known,
+    read_words,
+)
 from artwall.catalog.lists.artists.entries import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.ids import Entry
@@ -32,6 +38,7 @@ from artwall.catalog.lists.in_searches import (
     entries_of_search,
 )
 from artwall.catalog.schema import initialize_database
+from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.core.database import connect_database
 
 
@@ -173,6 +180,20 @@ class SavedSearchStore:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
+        # Here, because whatever filters the art has this store at hand.
+        self._words = SnapshotCache(read_words)
+
+    def spellings_of(
+        self, connection: sqlite3.Connection, terms: Iterable[str]
+    ) -> dict[str, Spellings]:
+        """Return what each word of a search is looked for as. One that something has is
+        only itself, so that Monet never finds Manet."""
+        return {
+            term: (term,)
+            if is_known(connection, term)
+            else alike_words(term, self._words.read(connection)) or (term,)
+            for term in terms
+        }
 
     def initialize(self) -> None:
         """Create the catalog when it is missing, or refuse one of another version."""

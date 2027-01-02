@@ -18,6 +18,7 @@ interface MatchedTitle {
 interface TitleList {
   items: (Artwork & { matched_title: MatchedTitle | null })[];
   total: number;
+  misspelled: string[];
 }
 
 const isMatchedTitle = (value: unknown): value is MatchedTitle =>
@@ -34,14 +35,17 @@ const isTitleList = (value: unknown): value is TitleList =>
       isArtwork(item) &&
       (item.matched_title === null || isMatchedTitle(item.matched_title)),
   ) &&
-  isFiniteNumber(value.total);
+  isFiniteNumber(value.total) &&
+  Array.isArray(value.misspelled) &&
+  value.misspelled.every((word) => typeof word === "string");
 
-/** Find the first artworks with the words in a title, and how many there are. */
+/** Find the first artworks with the words in a title, how many there are, and which of
+ * the words nothing in the art has. */
 export async function requestTitles(
   parameters: string,
   signal: AbortSignal,
-): Promise<{ items: TitleMatch[]; total: number }> {
-  const { items, total } = await requestValidated(
+): Promise<{ items: TitleMatch[]; total: number; misspelled: string[] }> {
+  const { items, total, misspelled } = await requestValidated(
     `/api/art/titles?${parameters}`,
     { signal },
     isTitleList,
@@ -54,5 +58,6 @@ export async function requestTitles(
         : undefined,
     })),
     total,
+    misspelled,
   };
 }

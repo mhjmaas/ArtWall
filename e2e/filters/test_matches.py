@@ -13,6 +13,7 @@ from pages.filter_drawer import (
     matches,
     named_option,
     open_library,
+    open_tab,
     option_names,
     show,
 )
@@ -70,6 +71,94 @@ def test_typing_lists_matches_of_every_kind(
         }
         page.reload()
         wait_for_titles(page, ["Étretat"])
+
+
+def test_a_misspelled_word_finds_the_options_of_the_right_spelling(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The drawer finds the options a misspelled word means, as the wall does."""
+    works = {
+        "Bal": {
+            "title": "Bal du moulin",
+            "artist": "Pierre-Auguste Renoir",
+            "year": 1876,
+            "tags": ["Renoir"],
+            "collections": ["Renoir by the sea"],
+        },
+    }
+    hang_works(tmp_path / "art", works)
+    with open_library(browser, tmp_path, {}) as page:
+        search = page.get_by_role("searchbox")
+        for query in ("renour", "renoir"):
+            search.fill(query)
+            expect(page.get_by_role("tab", name="Matches")).to_be_visible()
+            # The wall finds the work of the misspelled name as well.
+            expect(show(page)).to_have_text("Show 1 work")
+            # The drawer finds the options of the right spelling, in every kind.
+            assert matches(page, "Artists") == ["Pierre-Auguste Renoir"]
+            assert matches(page, "Tags") == ["Renoir"]
+            assert matches(page, "Collections") == ["Renoir by the sea"]
+            expect(page.get_by_role("tab", name="Artists")).to_have_text("Artists1")
+            expect(page.get_by_role("tab", name="Tags")).to_have_text("Tags1")
+            expect(page.get_by_role("tab", name="Collections")).to_have_text(
+                "Collections1"
+            )
+
+        # A misspelled period finds it too.
+        search.fill("187s")
+        expect(page.get_by_role("tab", name="Matches")).to_be_visible()
+        assert matches(page, "Years") == ["1870s"]
+
+        # Choosing an option of a misspelled word works as with the right spelling.
+        search.fill("renour")
+        named_option(page, "Artists", "Pierre-Auguste Renoir").check()
+        expect(search).to_have_value("")
+        expect(show(page)).to_have_text("Show 1 work")
+        page.wait_for_url("**artist=*")
+        assert filters_in_address(page) == {"artist": ["Pierre-Auguste Renoir"]}
+
+
+def test_a_word_that_is_spelled_right_finds_nothing_that_is_only_like_it(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """Not on the wall, and in no list, also when only a title has the word."""
+    works = {
+        "Lilies": {"title": "Lilies", "artist": "Auguste Renoir", "year": 1875},
+        "Olympia": {"title": "Olympia", "artist": "Albert Lenoir", "year": 1885},
+        "Horse": {"title": "The Horse", "artist": "Somebody", "tags": ["House"]},
+    }
+    hang_works(tmp_path / "art", works)
+    with open_library(browser, tmp_path, {}) as page:
+        search = page.get_by_role("searchbox")
+        search.fill("renoir")
+        expect(show(page)).to_have_text("Show 1 work")
+        assert matches(page, "Artists") == ["Auguste Renoir"]
+
+        search.fill("1870s")
+        page.locator(".match-column", has_text="Years").wait_for()
+        assert matches(page, "Years") == ["1870s"]
+
+        search.fill("horse")
+        page.get_by_role("link", name="The Horse", exact=True).wait_for()
+        expect(page.locator(".match-column", has_text="Tags")).to_have_count(0)
+
+        # Nothing has this one, so the titles are found by what it is like.
+        search.fill("olimpia")
+        page.get_by_role("link", name="Olympia", exact=True).wait_for()
+        assert matches(page, "Titles") == ["Olympia"]
+
+
+def test_a_misspelled_word_finds_a_folder(browser: Browser, tmp_path: Path) -> None:
+    """A folder whose name is spelled like a word of the search is found too."""
+    with open_library(browser, tmp_path, {"Renoir works": 1}) as page:
+        search = page.get_by_role("searchbox")
+        for query in ("renour", "renoir"):
+            search.fill(query)
+            expect(page.get_by_role("tab", name="Matches")).to_be_visible()
+            assert matches(page, "Folders") == ["Renoir works"]
+            expect(show(page)).to_have_text("Show 1 work")
+        open_tab(page, "Folders")
+        assert option_names(page, "Folders") == ["Renoir works"]
 
 
 def test_lists_are_limited_and_show_all(browser: Browser, tmp_path: Path) -> None:

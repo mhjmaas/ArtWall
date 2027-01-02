@@ -8,6 +8,8 @@ export interface TitleMatches {
   items: TitleMatch[];
   total: number;
   error: Error | null;
+  /** The words that nothing in the art has, or null while that is not known. */
+  misspelled: string[] | null;
   /** The titles that the words ask for are not here yet. */
   loading: boolean;
   reload: () => void;
@@ -17,7 +19,13 @@ interface Answer extends Omit<TitleMatches, "loading" | "reload"> {
   parameters: string | null;
 }
 
-const NONE: Answer = { parameters: null, items: [], total: 0, error: null };
+const NONE: Answer = {
+  parameters: null,
+  items: [],
+  total: 0,
+  error: null,
+  misspelled: null,
+};
 
 /** What asks for the first artworks with the words in a title. */
 function titleParameters(filters: FilterState, limit: number): string {
@@ -50,9 +58,9 @@ export function useTitleMatches(
     }
     const request = new AbortController();
     requestTitles(parameters, request.signal).then(
-      ({ items, total }) => {
+      (found) => {
         if (!request.signal.aborted) {
-          setAnswer({ parameters, items, total, error: null });
+          setAnswer({ parameters, ...found, error: null });
         }
       },
       (reason: unknown) => {
@@ -64,12 +72,15 @@ export function useTitleMatches(
     return () => request.abort();
   }, [parameters, snapshot, reloads]);
 
-  const { items, total, error } = parameters === null ? NONE : answer;
+  const { items, total, error, misspelled } =
+    parameters === null ? NONE : answer;
+  const loading = parameters !== null && answer.parameters !== parameters;
   return {
     items,
     total,
     error,
-    loading: parameters !== null && answer.parameters !== parameters,
+    misspelled: loading ? null : misspelled,
+    loading,
     reload: () => setReloads((count) => count + 1),
   };
 }
